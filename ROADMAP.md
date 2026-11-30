@@ -1,49 +1,45 @@
 # Roadmap | PropCraft
 
-Estado inicial: planejamento documental. Nenhum gerador, UI, API ou exportador está entregue. Prioridades propostas por reuso, utilidade e complexidade, não por pesquisa de mercado. Sem datas prometidas. Catálogo e especificações: [docs/props](docs/props/README.md).
+Estado atual: **Fundação F0 + 3 famílias P0 entregues e validadas** (`furniture.table`, `containers.barrel` e `furniture.chair` — 34 presets oficiais). Demais famílias P0–P3 e estilos artísticos adicionais permanecem planejados. Catálogo e especificações: [docs/props](docs/props/README.md).
 
 ## F0 — Fundação (bloqueia as demais ondas)
 
 - [x] Definir escopo, catálogo, contratos, arquitetura e regras de engenharia em documentação.
-- [ ] Instalar scaffold Vite + TS estrito + Three.js; fixar versões compatíveis, lockfile, scripts e CI.
-- [ ] Contratos versionados, validação externa, PRNG com sub-seeds, schema de opções, registry e diagnósticos; testes de arquitetura.
-- [ ] Primitivas panel/bevel, revolution, sweep, assembly, suportes e sockets; montar apenas o necessário ao primeiro corte.
-- [ ] Workspace responsivo, preview WebGL, câmera, iluminação, catálogo, inspetor, undo/redo e última receita válida.
-- [ ] Comandos headless para listar, gerar, alterar, randomizar, inspecionar e exportar; GLB/OBJ/JSON/HTML com round-trip conforme formato.
-- [ ] Baseline de tempo, memória, triângulos/draw calls; fixtures de referência e auditoria de licenças; publicar somente dist após testes.
-- Saída: mesa padrão reproduzível de ponta a ponta, sem clique obrigatório, sem caminho paralelo de UI e API, receitas inválidas rejeitadas sem destruir cena.
+- [x] Instalar scaffold Vite 6 + TS estrito + Three.js + Tailwind CSS v4; fixar versões compatíveis, scripts e workflow de CI/Pages (`.github/workflows/ci-pages.yml`).
+- [x] Contratos versionados, validação externa, PRNG determinístico (FNV-1a + Mulberry32) com sub-seeds isoladas, schema declarativo, registry e diagnósticos; gate automatizado de arquitetura (`tests/core-architecture.test.ts`).
+- [x] Primitivas reutilizáveis: Panel Engine, Bevel Engine, Revolution Engine, Sweep Engine (`sweep.ts`), Loft Engine (`loft.ts`), Assembly Engine, suportes e sockets.
+- [x] Workspace responsivo, preview WebGL com iluminação 3 pontos + RoomEnvironment IBL, câmera (6 vistas + Reframe + Auto-Rotate), catálogo com miniaturas 3D reais, inspetor derivado do schema, undo/redo, locks, randomização parcial/global e preservação transacional da última cena válida.
+- [x] 23 comandos headless (`src/core/agent-api.ts` + `src/agent/commands.ts`) + adaptador stdio fino (`scripts/mcp-bridge.ts`); exportadores reais GLB 2.0 (com validação round-trip), OBJ+MTL, JSON versionado (export/import) e HTML autônomo zero-CDN.
+- [x] Baseline medido de tempo, triângulos, vértices e draw calls para Table, Barrel e Chair (LOD0–2); build e testes automatizados (33/33) + verificação visual WebGL com 0 erros de console.
+- **Limitação registrada**: ambiente de execução sem repositório `.git` inicializado; commit, tag e push para publicação no GitHub Pages ficam sob ação do mantenedor usando o workflow `.github/workflows/ci-pages.yml` entregue.
 
 ## P0 — Biblioteca essencial (vertical slices)
 
-- [ ] Mesa, cadeira, caixa, barril, garrafa, banco de praça, estante, armário, lixeira urbana, poste de iluminação, monitor, geladeira. Fichas em [L3](docs/props/specs/README.md).
-- [ ] Validar módulo por módulo: default + min/max + combinações inválidas + cinco seeds + travas + LOD + exportação + inspeção headless.
-- [ ] Aceite: cada família oferece pelo menos três presets coerentes, parâmetros operáveis, miniatura real e comparação de silhueta em quatro vistas; sem geometria inválida e sem interpenetração não declarada.
+- [x] **Mesa (`furniture.table`)**: 5 formatos de tampo, 7 bases (`four-legs`, `pedestal`, `trestle`, `monoblock-plastic`, `folding-x`, `bistro-claw`, `hairpin`), perfis/inclinação de pernas, avental/saia moldada, travessa/apoia-pés tubular, ferragens, validação de contorno exata, 15 presets, 3 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação e inspeção visual WebGL.
+- [x] **Barril (`containers.barrel`)**: 3 variantes (`wood`, `metal`, `fantasy`), 3 curvas radiais, aduelas 3D cooperadas, aros contornados aderentes à curva `r(y)`, tampas (`closed`, `open` com cavidade interna real, `removable`), 6 presets, 3 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação e inspeção visual WebGL.
+- [x] **Cadeira (`furniture.chair`)**: 7 bases (`four-legs`, `sled`, `pedestal` giratório 5-pontas/banqueta alta, `monoblock-plastic`, `folding-x`, `rocking` com arcos curvos e `beach-folding` de alumínio), 6 estilos de encosto inclinado (`slatted`, `solid`, `curved-shell`, `open-frame`, `gaming-bucket` com abas/almofadas/ilhoses e `sling-canvas` listrado), braços externos opcionais, estofamento loftado independente (`none`, `fabric`, `leather`), 13 presets, 3 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação GLB round-trip e inspeção visual WebGL.
+- [ ] Demais famílias P0 planejadas: caixa (`containers.crate`), garrafa (`containers.bottle`), banco de praça, estante, armário, lixeira urbana, poste de iluminação, monitor, geladeira. Fichas em [L3](docs/props/specs/README.md).
+- [ ] Estilos artísticos planejados: `realistic-low-poly`, `hand-painted`, `toon-fantasy`, `retro-ps1`.
 
 ## P1 — Expansão universal
 
 - [ ] Demais móveis, utensílios, eletrônicos, luminárias, recipientes, sinalização, armazenamento e ferramentas P1 do catálogo.
-- [ ] Paletas e materiais compartilhados, peças articuladas, encaixes empilháveis e de parede; randomização por grupos.
-- Saída: kits coerentes de interior, escritório e rua; nenhum controle sem comando; reuso comprovado por pelo menos duas famílias.
+- [ ] Peças articuladas, encaixes empilháveis e de parede; kits coerentes de interior, escritório e rua.
 
 ## P2 — Especialização
 
 - [ ] Cozinha e banheiro detalhados, comércio, oficina, logística, indústria, esporte, lazer, rural e temáticos P2.
-- [ ] Geometria de tecido, detalhes repetidos com instancing quando útil, LODs, UVs e material variants; sockets de manutenção e acessórios.
-- Saída: exportação validada para motores externos e presets por tema; medir orçamento de cada família.
+- [ ] Geometria de tecido, instancing onde útil, material variants avançados e sockets de manutenção.
 
 ## P3 — Complexidade e composição
 
 - [ ] Props P3: mecanismos, módulos de playground, quiosques, infraestrutura, máquinas complexas e kits com dependências.
-- [ ] Encaixe por transformação, reservas de movimento, colisão ampla/precisa, arranjos seedados, interoperabilidade PolyCraft/FloraGen.
-- [ ] Adaptadores MCP/bridge, batch export, migrações de receitas e documentação de integração.
-- Saída: conjunto modular de rua e interior com conexões e limites verificáveis, sem transformar PropCraft em gerador de cidades, edifícios ou vegetação.
+- [ ] Encaixe por transformação (`asset.snap`), reservas de movimento, colisão ampla/precisa, interoperabilidade PolyCraft/FloraGen, batch export e migrações de receitas.
 
 ## P4 — Estabilização e publicação
 
-- [ ] Testes de regressão visual controlada e performance, verificação de dispositivos e acessibilidade, documentação de uso e exemplos reais.
-- [ ] Releases semânticos, migrações e catálogo público com estados derivados do registry. Definir critérios de suporte e política de depreciação.
-- Saída: release somente com gates verdes, limitações publicadas e aprovação artística.
+- [ ] Regressão visual automatizada por diffs controlados, auditoria completa de acessibilidade em múltiplos dispositivos e releases semânticos.
 
 ## Ordem de trabalho
 
-Uma fatia vertical por PR. Não implementar todos os motores antecipadamente. Escrever ficha L3 antes da implementação de cada família que entrar na fila. Atualizar caixas acima somente com evidências (teste, commit, benchmark ou aprovação). Documentar bloqueios aqui, não em cópias do catálogo.
+Uma fatia vertical por PR. Escrever ou revisar ficha L3 antes da implementação de cada família que entrar na fila. Atualizar caixas acima somente com evidências (teste, benchmark, inspeção visual ou aprovação). Documentar bloqueios aqui, não em cópias do catálogo.

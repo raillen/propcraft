@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+import {
+  getStyleDescriptor,
+  type ArtisticStyleId,
+  type PartMaterialSpec,
+} from '../../model/assets/contract';
+import {
+  buildProceduralTextureSet,
+  type ProceduralTextureSet,
+} from './procedural-textures';
+import {
+  createPs1ShaderMaterial,
+  createPs1SharedUniforms,
+  syncPs1SharedUniforms,
+  type Ps1EnvironmentState,
+} from './ps1-material';
+
+export interface MaterialLibrary {
+  getMaterial(
+    spec: PartMaterialSpec,
+    style: ArtisticStyleId,
+    wireframe: boolean,
+    isHighlighted: boolean,
+  ): THREE.Material;
+  setPs1Environment(env: Ps1EnvironmentState): void;
+  getCachedCount(): { readonly materials: number; readonly textureSets: number };
+  dispose(): void;
+}
+
+const MAX_CACHE_SIZE = 96;
+
+export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
+  const textureCache = new Map<string, ProceduralTextureSet>();
+  const materialCache = new Map<string, THREE.Material>();
+  const ps1SharedUniforms = createPs1SharedUniforms();
+
+  const buildTextureKey = (spec: PartMaterialSpec, style: ArtisticStyleId): string =>
+    [
+      spec.preset,
+      spec.baseColor,
+      Math.round(spec.roughness * 50),
+      Math.round(spec.textureScale * 20),
+      Math.round(spec.wear * 40),
+      Math.round(spec.rust * 40),
+      Math.round(spec.colorVariation * 40),
+      spec.grainDirection,
+      spec.tintSeed,
+      style,
+    ].join('|');
+
+  const getTextureSet = (spec: PartMaterialSpec, style: ArtisticStyleId): ProceduralTextureSet => {
+    const key = buildTextureKey(spec, style);
+    const existing = textureCache.get(key);
+    if (existing) {
+      return existing;
+    }
+
+    if (textureCache.size >= MAX_CACHE_SIZE) {
+      const oldestKey = textureCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const old = textureCache.get(oldestKey);
+        if (old) {
+          old.albedoMap.dispose();
+          old.bumpMap.dispose();
+          old.roughnessMap.dispose();
+        }
+        textureCache.delete(oldestKey);
+      }
+    }
+
+    const built = buildProceduralTextureSet(spec, style, maxAnisotropy);
+    textureCache.set(key, built);
+    return built;
+  };
+
+  return {
+    getMaterial(
+      spec: PartMaterialSpec,
+      style: ArtisticStyleId,
+      wireframe: boolean,
+      isHighlighted: boolean,
+    ): THREE.Material {
+      const matKey = `${buildTextureKey(spec, style)}|m:${Math.round(spec.metalness * 50)}|f:${spec.finish}|w:${wireframe ? 1 : 0}|h:${isHighlighted ? 1 : 0}`;
+      const cached = materialCache.get(matKey);
+      if (cached) {
+        return cached;
+      }
+
+      if (materialCache.size >= MAX_CACHE_SIZE) {
+        const oldestKey = materialCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          materialCache.get(oldestKey)?.dispose();
+          materialCache.delete(oldestKey);
+        }
+      }
+
+      const textures = getTextureSet(spec, style);
+
+      if (style === 'retro-ps1') {
+        const ps1Material = createPs1ShaderMaterial(
+          spec,
+          textures.albedoMap,
+          ps1SharedUniforms,
+          wireframe,
+          isHighlighted,
+        );
+        materialCache.set(matKey, ps1Material);
+        return ps1Material;
+      }
+
+      const styleDesc = getStyleDescriptor(style);
+
+      const finishRoughDelta =
+        spec.finish === 'gloss'
+          ? -0.22
+          : spec.finish === 'satin'
+            ? -0.06
+            : spec.finish === 'raw'
+              ? 0.1
+              : 0.02;
+      const effectiveRoughness = Math.max(
+        0.08,
+        Math.min(0.98, spec.roughness + styleDesc.roughnessBias + finishRoughDelta),
+      );
+      const isPolymerOrStone = spec.preset === 'plastic-molded' || spec.preset === 'stone-marble';
+      const isFabric = spec.preset === 'fabric-woven';
+      const isLeather = spec.preset === 'leather-grain';
+      const clearcoat = isFabric
+        ? 0.0
+        : spec.finish === 'gloss'
+          ? 0.72
+          : spec.finish === 'satin'
+            ? isPolymerOrStone
+              ? 0.34
+              : isLeather
+                ? 0.08
+                : 0.18
+            : isPolymerOrStone
+              ? 0.1
+              : 0.0;
+      const baseBump = style === 'cartoon-cozy' ? 0.005 : style === 'stylized-hq' ? 0.008 : 0.011;
+      const bumpScale =
+        spec.preset === 'plastic-molded'
+          ? baseBump * 0.45
+          : spec.preset === 'stone-marble'
+            ? baseBump * 0.35
+            : isFabric
+              ? baseBump * 1.15
+              : isLeather
+                ? baseBump * 0.8
+                : baseBump;
+
+      // Always keep material.color white when an albedo map is attached so textures are not double-darkened.
+      const material = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        map: textures.albedoMap,
+        bumpMap: textures.bumpMap,
+        bumpScale,
+        roughnessMap: textures.roughnessMap,
+        roughness: isFabric
+          ? Math.max(0.76, effectiveRoughness)
+          : isLeather
+            ? Math.max(0.54, effectiveRoughness)
+            : effectiveRoughness,
+        metalness: isFabric || isLeather ? 0 : Math.max(0, Math.min(1, spec.metalness)),
+        clearcoat,
+        clearcoatRoughness: spec.preset === 'stone-marble' ? 0.14 : isLeather ? 0.52 : 0.24,
+        sheen: isFabric ? 0.42 : 0,
+        sheenRoughness: isFabric ? 0.78 : 1,
+        envMapIntensity: style === 'cartoon-cozy' ? 0.72 : isFabric ? 0.75 : 1.0,
+        wireframe,
+        emissive: isHighlighted ? new THREE.Color(0xd97706) : new THREE.Color(0x000000),
+        emissiveIntensity: isHighlighted ? 0.28 : 0,
+      });
+
+      materialCache.set(matKey, material);
+      return material;
+    },
+
+    setPs1Environment(env: Ps1EnvironmentState): void {
+      syncPs1SharedUniforms(ps1SharedUniforms, env);
+    },
+
+    getCachedCount() {
+      return {
+        materials: materialCache.size,
+        textureSets: textureCache.size,
+      };
+    },
+
+    dispose(): void {
+      for (const mat of materialCache.values()) {
+        mat.dispose();
+      }
+      materialCache.clear();
+      for (const tex of textureCache.values()) {
+        tex.albedoMap.dispose();
+        tex.bumpMap.dispose();
+        tex.roughnessMap.dispose();
+      }
+      textureCache.clear();
+    },
+  };
+}

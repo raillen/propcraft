@@ -2,49 +2,48 @@
 
 [Specs](README.md) · [Categoria](../categories/containers.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `containers.barrel`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `containers.barrel`. Gerador v1; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly. Classe de orçamento: simples. Eixos e pivô conforme fundação (`Y=0` na base, centro em `X/Z`).
 
 ## Opções específicas
 
 | Chave | Tipo | Default | Domínio / passo | Semântica |
 |---|---|---|---|---|
-| `heightMeters` | float | 0.80 | 0.20–1.40 / 0.01 | altura |
-| `endRadiusMeters` | float | 0.24 | 0.08–0.50 / 0.005 | raio nas pontas |
-| `bulgeRatio` | float | 1.18 | 1.00–1.40 / 0.01 | bojo central |
-| `wallThicknessMeters` | float | 0.02 | 0.006–0.06 / 0.001 | parede |
-| `variant` | enum | wood | wood, metal, fantasy | material |
-| `bandCount` | int | 3 | 0–5 / 1 | aros |
-| `bandWidthMeters` | float | 0.035 | 0.01–0.08 / 0.005 | largura |
-| `staveCount` | int | 16 | 8–32 / 1 | madeira |
-| `topStyle` | enum | closed | closed, open, removable | tampa |
-| `wearRatio` | float | 0.2 | 0–1 / 0.05 | desgaste |
+| `variant` | enum | wood | wood, metal, fantasy | arquétipo estrutural |
+| `profileCurve` | enum | classic-sine | classic-sine, tapered-cask, industrial-drum | curva paramétrica radial `r(y)` |
+| `heightMeters` | float | 0.82 | 0.25–1.40 / 0.01 | altura total |
+| `endRadiusMeters` | float | 0.24 | 0.10–0.50 / 0.005 | raio nas extremidades |
+| `bulgeRatio` | float | 1.18 | 1.00–1.40 / 0.01 | razão de bojo central |
+| `wallThicknessMeters` | float | 0.022 | 0.008–0.06 / 0.001 | espessura real da parede/borda |
+| `staveCount` | int | 16 | 8–32 / 1 | número de aduelas (`wood`/`fantasy`) |
+| `staveGapMeters` | float | 0.002 | 0–0.006 / 0.0005 | sulco controlado entre aduelas |
+| `bandCount` | int | 4 | 0–5 / 1 | número de aros/nervuras |
+| `bandWidthMeters` | float | 0.036 | 0.012–0.08 / 0.002 | largura vertical de cada aro |
+| `bandThicknessMeters` | float | 0.007 | 0.003–0.018 / 0.001 | projeção radial do aro |
+| `topStyle` | enum | closed | closed, open, removable | tampa fechada, cavidade aberta ou tampa removível |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
+Além disso, seed, style, lod, paleta/material por slot (`shell`, `bands`, `lid`), acabamento, desgaste (`wearRatio`), ferrugem (`rustRatio`), variação por aduela (`colorVariation`) e locks seguem contrato comum.
 
-## Presets iniciais
+## Presets oficiais
 
-Madeira: default 3 aros e 16 aduelas. Metal: raio 0.28 m, altura 0.90 m, bojo 1.03, 2 nervuras. Fantasia: raio 0.18 m, altura 0.55 m, bojo 1.30, 4 aros.
+1. `medieval-oak` (Medieval Oak Barrel): madeira rústica, 16 aduelas, 4 aros de ferro forjado, fechado.
+2. `light-wood-cask` (Light Timber Cask): carvalho claro, 18 aduelas, 4 aros em aço escovado, tampa removível.
+3. `aged-weathered` (Weathered Cellar Barrel): perfil `tapered-cask`, aberto com cavidade interna real e aros oxidados.
+4. `industrial-metal` (Industrial Steel Drum): tambor de aço escovado 0.90 m, 2 nervuras de rolagem, tampões industriais.
+5. `painted-oil-drum` (Painted Workshop Drum): tambor esmaltado azul petróleo, 3 aros, tampa removível.
+6. `fantasy-ornate` (Ornate Fantasy Keg): barril estilizado bojo 1.32, 12 aduelas, 4 aros dourados com rebites em cúpula (`stylized-hq`).
 
 ## Construção modular
 
-Amostre perfil r(y)=endRadius*(1+(bulgeRatio-1)*sin(pi*y/height)). Revolucione superfície com costura UV; paredes internas quando aberta, fundo fechado; aros seguem raio local com espessura positiva, posição distribuída sem alcançar bordas. Madeira usa aduelas por UV ou segmentos sem frestas exageradas. IDs shell, band-N, top, bottom.
+Amostra `r(y)` conforme `profileCurve` (`classic-sine`, `tapered-cask` ou `industrial-drum`). Corpo externo usa aduelas 3D cooperadas (`staves`) em LOD0/1 para `wood`/`fantasy` e casca revolucionada (`shell`) em `metal` e LOD2. Fundo (`bottom`) com borda anular em `Y=0` e recesso de chime. Em `open` e `removable`, constrói parede interna real com normais invertidas seguindo `r(y) - wallThicknessMeters`, borda superior real e fundo interno (`interior`); em `removable`, adiciona tampa independente (`lid`) com encaixe e alça. Aros (`band-01..N`) acompanham exatamente a curvatura local `r(y)` sem flutuar nem penetrar.
 
 ## Randomização e restrições
 
-Sortear variante e bojo antes de contagens. wallThickness < endRadius/3; bandCount*bandWidth <0.65*height; aros não se sobrepõem. Desgaste e cor por aduela, sem mudar perfil. LOD não muda contagem lógica.
-
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
+`wallThicknessMeters < endRadiusMeters / 3`; `wallThicknessMeters < 0.2 * heightMeters`; `bandCount * bandWidthMeters < 0.65 * heightMeters`; sulco de aduela `< 25%` do passo circunferencial. Sub-seeds isoladas por componente (`barrel.staves`, `materials.body`, `materials.bands`, `wear.*`). Até 16 tentativas de reparo explícito preservando campos travados.
 
 ## Metadados, materiais e LOD
 
-Support top se fechado, interior-bottom se aberto; stack apenas com tampa fechada e base compatível. Slots shell, bands, lid; LOD1 reduz segmentos, LOD2 bake aduelas.
+Conectores `stack-bottom` em `Y=0`, `stack-top` (quando `closed`) ou `lid-seat` (quando `open`/`removable`). Superfícies de suporte `lid-top` (fechado) ou `interior-bottom` (aberto/removível). Slots `shell`, `bands`, `lid`. LOD1 reduz subdivisões radiais/verticais; LOD2 simplifica aduelas em casca revolucionada e remove detalhes secundários (rebites/tampões/alça) mantendo bounds e sockets.
 
-## Validação específica
+## Integração e testes
 
-Testar zero/cinco aros, extremos de bojo, abertura, espessura inválida, winding interno e raio de aro em cada altura. Base y=0; sem face degenerada nos polos.
-
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
-
-## Integração
-
-Implementar model/families/containers/barrel.ts (schema, defaults, constraints, presets) e generators/containers/barrel/generate.ts (composição; extrair arquivos apenas por responsabilidade). Registrar `containers.barrel` no catálogo e registry; family.describe, preset.apply, recipe.patch, recipe.randomize, asset.generate, asset.inspect, asset.export e, quando aplicável, asset.snap/asset.setPose. Inspector derivado do schema. Testes barrel.test.ts e fixture de round-trip; atualizar roadmap e changelog somente após evidência.
+Contrato em `src/model/families/containers/barrel.ts`, geração em `src/generators/containers/barrel/generate.ts`, testes automatizados em `tests/barrel.test.ts` (3 variantes, 3 modos de tampa, aderência radial de aros, 6 presets, 3 estilos, LOD0–2, 5 seeds fixas e 100 seeds property-based). Estado de entrega e histórico residem em [ROADMAP](../../../ROADMAP.md) e [CHANGELOG](../../../CHANGELOG.md).

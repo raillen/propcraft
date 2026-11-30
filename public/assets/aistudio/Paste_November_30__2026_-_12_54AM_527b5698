@@ -1,0 +1,1916 @@
+# PropCraft Studio — Fase 01: implementação da fundação e dos primeiros geradores procedurais
+
+## 1. Sua missão
+
+Inicie efetivamente o desenvolvimento do PropCraft Studio, implementando sua fundação arquitetônica, seus sistemas essenciais, sua interface gráfica e pelo menos dois geradores procedurais completos, funcionais, personalizáveis, testados e exportáveis.
+
+**Não quero apenas planejamento, propostas, pseudocódigo, demonstrações isoladas ou documentação adicional. Quero uma aplicação funcional que possa abrir no navegador, utilizar, personalizar, testar e avaliar visualmente.**
+
+Repositório de trabalho:
+
+https://github.com/raillen/propcraft
+
+Projetos irmãos que devem servir como referência técnica, arquitetônica, visual e funcional:
+
+**PolyCraft Studio**
+- https://github.com/raillen/polycraft
+- https://raillen.com/polycraft
+
+**FloraGen**
+- https://github.com/raillen/flora-gen
+- https://raillen.com/flora-gen
+
+O PropCraft será o terceiro estúdio deste ecossistema, especializado na geração procedural de props 3D, incluindo mobiliário, eletrônicos, objetos domésticos, objetos urbanos, equipamentos industriais, decoração e elementos temáticos.
+
+---
+
+## 2. Seu papel
+
+Atue como um desenvolvedor sênior autônomo, reunindo competências de:
+
+- Arquitetura de software.
+- Engenharia de geometria procedural.
+- TypeScript.
+- Three.js.
+- Computação gráfica.
+- Technical Art.
+- Game Asset Design.
+- UI/UX.
+- Sistemas modulares.
+- Materiais e texturas.
+- Testes automatizados.
+- Otimização de performance.
+- Integração com agentes de inteligência artificial.
+- Clean code.
+
+Não execute a tarefa como uma simples implementação de protótipo descartável.
+
+O código produzido nesta etapa deverá constituir a fundação real do projeto e permitir a expansão progressiva para centenas de famílias de props.
+
+---
+
+## 3. Leitura obrigatória antes da implementação
+
+Antes de escrever código, analise o estado atual do repositório PropCraft.
+
+Leia integralmente os documentos pertinentes:
+
+- AGENTS.md.
+- README.md.
+- ROADMAP.md.
+- CHANGELOG.md.
+- docs/README.md.
+- docs/ARCHITECTURE.md.
+- docs/CLEAN_CODE.md.
+- docs/props/FOUNDATION.md.
+- docs/props/README.md.
+- docs/props/specs/table.md.
+- docs/props/specs/barrel.md.
+
+Leia também os documentos complementares existentes sobre:
+
+- Motores procedurais.
+- Modularização.
+- Aleatoriedade.
+- Schema de parâmetros.
+- Contratos de assets.
+- Materiais.
+- Direção artística.
+- Estilos.
+- Interface.
+- Exportação.
+- Performance.
+- Testes.
+- API de agentes.
+- Interoperabilidade.
+
+Consulte as skills disponíveis em `.agents/skills/` e siga as instruções pertinentes.
+
+Não presuma que todos os documentos planejados já existem. Verifique o estado real do repositório.
+
+Caso encontre lacunas documentais, tome decisões locais, justificadas e reversíveis, preservando os contratos estabelecidos.
+
+Não interrompa a implementação apenas porque algum documento complementar ainda não foi criado.
+
+---
+
+## 4. Análise dos projetos irmãos
+
+Analise o código existente no PolyCraft e FloraGen antes de implementar os sistemas equivalentes.
+
+Investigue especialmente:
+
+- Configuração do TypeScript.
+- Configuração do Vite.
+- Dependências.
+- Estrutura de pastas.
+- Inicialização da aplicação.
+- Viewport.
+- Câmera.
+- Iluminação.
+- Environment maps.
+- Sistema de materiais.
+- Shaders.
+- Sistema de presets.
+- Sistema de parâmetros.
+- PRNG.
+- Seeds.
+- Exportação GLB.
+- Exportação OBJ.
+- Exportação JSON.
+- Exportação HTML.
+- Controles de interface.
+- Inspetores.
+- Componentes reutilizáveis.
+- Responsividade.
+- Acessibilidade.
+- Catálogo visual.
+- Registro de comandos.
+- Testes.
+- GitHub Actions.
+- Publicação.
+
+Sempre que possível, analise também as aplicações em funcionamento nos navegadores.
+
+Identifique quais soluções podem ser reutilizadas, adaptadas ou reimplementadas de forma mais adequada ao PropCraft.
+
+Não copie integralmente os projetos irmãos.
+
+Não transporte geradores de edifícios ou vegetação que não sejam necessários.
+
+Verifique licenças e permissões antes de reutilizar código ou assets.
+
+Preserve a independência dos três projetos.
+
+---
+
+## 5. Escopo mínimo obrigatório desta entrega
+
+A primeira versão funcional deverá possuir:
+
+1. Scaffold completo da aplicação.
+2. Arquitetura de pastas funcional.
+3. TypeScript estrito.
+4. Viewport 3D interativo.
+5. Sistema de câmera.
+6. Sistema de iluminação.
+7. Catálogo de props.
+8. Sistema declarativo de parâmetros.
+9. Sistema de presets.
+10. Sistema de seeds.
+11. Aleatoriedade determinística.
+12. Travamento de parâmetros.
+13. Sistema de materiais.
+14. Sistema de partes modulares.
+15. Sistema inicial de conectores.
+16. Inspeção de geometria.
+17. Registro de comandos utilizável por agentes.
+18. Exportação de assets.
+19. Importação de receitas.
+20. Testes automatizados.
+21. Interface responsiva.
+22. Pelo menos dois geradores completos.
+23. Configuração de build e publicação.
+24. Documentação atualizada.
+
+As duas props obrigatórias são:
+
+- Mesa procedural.
+- Barril procedural.
+
+Não implemente dezenas de props incompletas para aumentar artificialmente a quantidade de funcionalidades.
+
+Priorize duas props excelentes e extensíveis.
+
+---
+
+## 6. Stack tecnológica
+
+Utilize a stack tecnológica adotada pelos projetos irmãos como referência.
+
+Priorize:
+
+- TypeScript.
+- Three.js.
+- Vite.
+- HTML.
+- CSS.
+- Tailwind CSS, se coerente com os projetos existentes.
+- Node.js.
+- Testes utilizando a infraestrutura compatível com PolyCraft e FloraGen.
+
+Verifique as versões utilizadas atualmente pelos projetos irmãos antes de escolher dependências.
+
+Não atualize bibliotecas indiscriminadamente.
+
+Não introduza frameworks ou dependências pesadas sem necessidade comprovada.
+
+Mantenha o projeto simples, rápido, modular e compatível com publicação estática no GitHub Pages.
+
+A aplicação deverá funcionar sem backend obrigatório.
+
+Não dependa de CDNs externas para funcionalidades essenciais.
+
+---
+
+## 7. Arquitetura obrigatória
+
+Respeite os contratos existentes em `docs/ARCHITECTURE.md`.
+
+Utilize a seguinte estrutura como referência, ajustando-a apenas quando necessário:
+
+```text
+src/
+├── main.ts
+├── app-version.ts
+├── styles.css
+│
+├── model/
+│   ├── assets/
+│   ├── families/
+│   │   ├── furniture/
+│   │   │   └── table.ts
+│   │   └── containers/
+│   │       └── barrel.ts
+│   ├── catalog.ts
+│   ├── presets.ts
+│   ├── settings.ts
+│   └── studio.ts
+│
+├── core/
+│   ├── geometry/
+│   ├── random/
+│   ├── diagnostics.ts
+│   └── agent-api.ts
+│
+├── generators/
+│   ├── shared/
+│   │   ├── panel.ts
+│   │   ├── bevel.ts
+│   │   ├── revolution.ts
+│   │   └── assembly.ts
+│   ├── furniture/
+│   │   └── table/
+│   ├── containers/
+│   │   └── barrel/
+│   └── registry.ts
+│
+├── rendering/
+│   ├── materials/
+│   ├── viewport/
+│   └── adapters/
+│
+├── export/
+│
+├── ui/
+│   ├── components/
+│   ├── catalog/
+│   ├── inspectors/
+│   └── studio/
+│
+├── agent/
+│   ├── protocol.ts
+│   └── commands.ts
+│
+└── assets/
+    └── presets/
+
+tests/
+scripts/
+public/
+.github/workflows/
+```
+
+Não crie pastas vazias apenas para reproduzir a estrutura.
+
+Implemente os módulos necessários para esta etapa e prepare pontos de extensão claros.
+
+### Direção das dependências
+
+- Model deve permanecer independente do navegador e da GPU.
+- Core deve possuir utilitários e contratos reutilizáveis.
+- Generators devem consumir entradas explícitas e produzir resultados determinísticos.
+- Rendering deve adaptar os resultados para visualização.
+- Export deve consumir os contratos de assets.
+- Agent deve orquestrar comandos.
+- UI deve consumir os mesmos comandos disponíveis aos agentes.
+- Main deve atuar como composition root.
+
+Não introduza dependências circulares.
+
+Não coloque regras geométricas diretamente dentro da interface gráfica.
+
+Não coloque manipulação do DOM dentro dos geradores.
+
+---
+
+## 8. Fundação dos motores procedurais
+
+Implemente somente os motores necessários para as duas primeiras props.
+
+### 8.1. Panel Engine
+
+Implemente primitivas reutilizáveis para:
+
+- Painéis retangulares.
+- Chapas.
+- Tampos.
+- Tábuas.
+- Peças extrudadas.
+- Contornos arredondados.
+- Espessura configurável.
+- Chanfros.
+- Normais.
+- UVs.
+
+O motor deverá ser reutilizável posteriormente em:
+
+- Mesas.
+- Cadeiras.
+- Estantes.
+- Armários.
+- Caixas.
+- Bancadas.
+- Eletrônicos.
+- Mobiliário urbano.
+
+Não implemente uma função exclusiva para desenhar o tampo de uma mesa se ela puder ser uma primitiva genérica de painel.
+
+### 8.2. Bevel Engine
+
+Implemente uma estratégia reutilizável de chanfros e arredondamentos.
+
+Garanta:
+
+- Limites coerentes de raio.
+- Relação correta entre espessura e chanfro.
+- Ausência de faces degeneradas.
+- Normais adequadas.
+- Controle de segmentação.
+- Compatibilidade com estilos artísticos.
+- Compatibilidade com LOD.
+
+Evite utilizar cubos com arestas completamente rígidas quando o estilo exigir acabamento arredondado.
+
+### 8.3. Revolution Engine
+
+Implemente geração de malhas a partir de perfis radiais.
+
+Considere:
+
+- Perfis interpolados.
+- Raio variável.
+- Curvatura.
+- Segmentação radial.
+- Segmentação vertical.
+- Superfícies internas.
+- Superfícies externas.
+- Espessura.
+- Bordas.
+- Tampas.
+- Bases.
+- Polos.
+- Costuras UV.
+- Normais.
+- Winding.
+- Cavidades.
+
+O motor deverá servir futuramente para:
+
+- Barris.
+- Garrafas.
+- Vasos.
+- Baldes.
+- Copos.
+- Potes.
+- Postes.
+- Luminárias.
+- Recipientes.
+
+### 8.4. Assembly Engine
+
+Implemente a fundação de um sistema universal de montagem.
+
+Inclua:
+
+- Identificadores semânticos de peças.
+- Hierarquia.
+- Transformações locais.
+- Pivôs.
+- Sockets.
+- Superfícies de apoio.
+- Encaixes.
+- Compatibilidade.
+- Bounding boxes.
+- Slots de materiais.
+- Peças opcionais.
+- Peças substituíveis.
+
+Não crie um sistema gigantesco de montagem antecipadamente.
+
+Implemente a versão mínima necessária para montar corretamente a mesa e o barril, preservando contratos extensíveis.
+
+---
+
+## 9. Sistema de parâmetros
+
+Implemente um schema declarativo compartilhado.
+
+Cada parâmetro deverá possuir, quando aplicável:
+
+- Identificador.
+- Tipo.
+- Nome apresentado.
+- Descrição.
+- Unidade.
+- Valor padrão.
+- Valor mínimo.
+- Valor máximo.
+- Incremento.
+- Grupo.
+- Opções.
+- Condições de visibilidade.
+- Condições de habilitação.
+- Política de aleatoriedade.
+- Dependências.
+- Restrições.
+- Impacto na geometria.
+- Impacto nos materiais.
+
+O schema deverá alimentar:
+
+- Validação.
+- Inspetor de interface.
+- Importação de receitas.
+- Registro de comandos.
+- Randomização.
+- Presets.
+
+Não mantenha cinco definições independentes do mesmo parâmetro.
+
+Implemente controles reutilizáveis:
+
+- Sliders.
+- Campos numéricos.
+- Selects.
+- Checkboxes ou toggles.
+- Seletores de cores.
+- Seletores de materiais.
+- Grupos expansíveis.
+- Botões de restauração.
+- Controles de travamento.
+
+Os campos numéricos deverão permitir edição direta.
+
+Valores inválidos deverão ser sinalizados sem destruir o último modelo válido.
+
+---
+
+## 10. Aleatoriedade determinística
+
+Implemente o sistema de aleatoriedade utilizando as especificações do projeto.
+
+Analise o PRNG existente no FloraGen e mantenha compatibilidade conceitual quando apropriado.
+
+Implemente:
+
+- Seed global.
+- Sub-seeds por família.
+- Sub-seeds por componente.
+- Sub-seeds por materiais.
+- Sub-seeds por detalhes.
+- Versionamento.
+- Randomização total.
+- Randomização parcial.
+- Randomização por grupos.
+- Travamento individual.
+- Travamento por grupos.
+- Distribuições limitadas.
+- Seleção ponderada.
+- Validação de combinações.
+- Diagnósticos.
+
+Não utilize `Math.random()` dentro dos geradores.
+
+A geração deverá obedecer ao seguinte princípio:
+
+**Mesma receita, mesma seed, mesma versão de gerador e mesmo LOD devem produzir o mesmo resultado geométrico e os mesmos metadados determinísticos.**
+
+Alterar uma cor não deverá modificar a geometria.
+
+Alterar uma peça decorativa não deverá modificar a posição de componentes estruturais independentes.
+
+Alterar o LOD não deverá gerar uma nova identidade para o objeto.
+
+Parâmetros travados não deverão ser modificados durante a randomização.
+
+Não permita que a randomização produza objetos estruturalmente incoerentes do ponto de vista visual ou geométrico.
+
+---
+
+# 11. PRIMEIRO GERADOR: Mesa procedural
+
+Implemente a família:
+
+`furniture.table`
+
+A mesa deverá servir como referência de implementação para futuros geradores baseados em painéis, estrutura modular e encaixes.
+
+Não implemente apenas um cubo apoiado sobre quatro cubos.
+
+O resultado deverá possuir qualidade visual suficiente para ser reconhecido como um asset de produção em evolução.
+
+## 11.1. Variantes de tampo
+
+Implemente:
+
+- Retangular.
+- Quadrado.
+- Circular.
+- Oval.
+- Retangular com cantos arredondados.
+
+Cada formato deverá possuir geometria efetivamente diferente.
+
+Considere:
+
+- Largura.
+- Profundidade.
+- Espessura.
+- Raio dos cantos.
+- Chanfro.
+- Arredondamento de bordas.
+- Segmentação.
+- Perfil das bordas.
+
+## 11.2. Variantes de estrutura
+
+Implemente pelo menos:
+
+- Quatro pés.
+- Pedestal central.
+- Estrutura cavalete.
+
+Sempre que possível, adicione:
+
+- Pés cilíndricos.
+- Pés quadrados.
+- Pés afunilados.
+- Pés inclinados.
+- Estruturas metálicas.
+
+Essas opções deverão ser módulos reutilizáveis e não geradores completamente independentes.
+
+## 11.3. Parâmetros
+
+Permita personalizar:
+
+### Dimensões
+
+- Largura.
+- Profundidade.
+- Altura total.
+- Espessura do tampo.
+
+### Tampo
+
+- Formato.
+- Material.
+- Cor.
+- Raio de arredondamento.
+- Chanfro.
+- Acabamento.
+
+### Estrutura
+
+- Tipo de base.
+- Espessura dos pés.
+- Perfil dos pés.
+- Recuo dos pés.
+- Inclinação.
+- Afunilamento.
+- Material.
+- Cor.
+
+### Detalhes
+
+- Travessas.
+- Suportes adicionais.
+- Reforços.
+- Ferragens, quando aplicável.
+- Desgaste.
+- Variação de acabamento.
+
+Consulte os limites e contratos da especificação existente.
+
+Amplie o schema somente quando as novas opções forem realmente implementadas e validadas.
+
+## 11.4. Modularização
+
+Separe semanticamente as peças:
+
+```text
+table
+├── tabletop
+├── base
+│   ├── leg-front-left
+│   ├── leg-front-right
+│   ├── leg-back-left
+│   └── leg-back-right
+├── aprons
+├── supports
+└── hardware
+```
+
+A estrutura deverá mudar conforme o tipo de base.
+
+Não mantenha peças inexistentes como geometria oculta desnecessariamente.
+
+Implemente:
+
+- Socket inferior do tampo.
+- Pontos de fixação da base.
+- Superfície de apoio superior.
+- Pontos de contato com o chão.
+- Identificadores semânticos.
+- Bounds.
+- Slots independentes de materiais.
+
+## 11.5. Presets
+
+Entregue pelo menos seis presets visualmente distintos:
+
+1. Mesa de jantar moderna.
+2. Mesa de jantar rústica.
+3. Mesa de escritório.
+4. Mesa de centro.
+5. Mesa circular de cafeteria.
+6. Mesa industrial com estrutura metálica.
+
+Os presets deverão ser receitas declarativas sobre o mesmo gerador.
+
+Não implemente seis geradores duplicados.
+
+## 11.6. Restrições geométricas
+
+Garanta:
+
+- Pés apoiados no chão.
+- Tampo nivelado.
+- Base conectada ao tampo.
+- Ausência de pés flutuantes.
+- Ausência de pés fora do contorno.
+- Ausência de travessas desconectadas.
+- Espessuras positivas.
+- Chanfros válidos.
+- Compatibilidade entre formatos de tampo e estrutura.
+- Ausência de clipping não intencional.
+- Preservação dos encaixes durante a randomização.
+
+Para tampos circulares e ovais, valide geometricamente se os apoios estão contidos no contorno permitido.
+
+Não utilize apenas uma bounding box retangular para essa validação.
+
+## 11.7. Qualidade artística
+
+A mesa deverá apresentar:
+
+- Silhueta reconhecível.
+- Proporções coerentes.
+- Chanfros perceptíveis.
+- Materiais distinguíveis.
+- Veios de madeira orientados corretamente.
+- Estruturas metálicas convincentes.
+- Acabamentos consistentes.
+- Detalhes proporcionais.
+- Aparência satisfatória em diferentes ângulos.
+
+---
+
+# 12. SEGUNDO GERADOR: Barril procedural
+
+Implemente a família:
+
+`containers.barrel`
+
+O barril deverá servir como referência para futuros geradores baseados em perfis radiais, recipientes ocos, anéis e componentes repetidos.
+
+## 12.1. Variantes principais
+
+Implemente:
+
+- Barril tradicional de madeira.
+- Barril metálico industrial.
+- Barril estilizado de fantasia.
+
+Essas variantes deverão compartilhar a mesma infraestrutura geométrica, utilizando especializações de perfil, materiais e componentes.
+
+## 12.2. Geometria principal
+
+O corpo deverá possuir:
+
+- Perfil radial paramétrico.
+- Altura configurável.
+- Raio inferior.
+- Raio superior.
+- Raio central.
+- Curvatura.
+- Bojo.
+- Espessura.
+- Segmentação radial.
+- Segmentação vertical.
+- Fundo.
+- Tampa opcional.
+- Cavidade interna, quando aberto.
+
+Não utilize apenas um cilindro escalonado ou um cilindro com textura de madeira.
+
+A geometria deverá apresentar um perfil curvo coerente com um barril.
+
+## 12.3. Aduelas de madeira
+
+Para a variante de madeira, implemente:
+
+- Quantidade configurável de aduelas.
+- Distribuição radial.
+- Separação controlada.
+- Variações sutis de cor.
+- Veios de madeira orientados verticalmente.
+- Desgaste.
+- Pequenas irregularidades cosméticas.
+
+Aduelas não deverão se desconectar aleatoriamente.
+
+A estratégia poderá utilizar geometria real nos LODs próximos e detalhes transferidos para materiais ou texturas nos LODs distantes.
+
+## 12.4. Aros metálicos
+
+Implemente:
+
+- Quantidade de aros.
+- Largura.
+- Espessura.
+- Posição vertical.
+- Material.
+- Cor.
+- Desgaste.
+
+Os aros deverão acompanhar o perfil real do barril.
+
+Não utilize aros cilíndricos com raio fixo atravessando a curvatura do corpo.
+
+Calcule os raios locais a partir do perfil radial.
+
+Garanta que:
+
+- Os aros não flutuem.
+- Os aros não atravessem indevidamente a madeira.
+- Os aros não se sobreponham.
+- Os aros acompanhem o bojo.
+- As posições respeitem os limites do corpo.
+
+## 12.5. Tampa e interior
+
+Implemente pelo menos:
+
+- Barril fechado.
+- Barril aberto.
+- Barril com tampa removível ou representada por peça independente.
+
+O barril aberto deverá possuir:
+
+- Cavidade real.
+- Parede interna.
+- Espessura visível na borda.
+- Fundo interno.
+- Normais corretas.
+
+Não utilize apenas uma superfície preta para simular uma cavidade.
+
+## 12.6. Parâmetros
+
+Exponha controles para:
+
+### Dimensões
+
+- Altura.
+- Raio.
+- Bojo.
+- Espessura da parede.
+
+### Estrutura
+
+- Variante.
+- Perfil.
+- Quantidade de aduelas.
+- Quantidade de aros.
+- Largura dos aros.
+- Espessura dos aros.
+- Tipo de tampa.
+
+### Aparência
+
+- Tipo de madeira.
+- Material do corpo.
+- Material dos aros.
+- Cor.
+- Roughness.
+- Metalness, quando aplicável.
+- Desgaste.
+- Ferrugem.
+- Variação de tonalidade.
+
+Controles devem aparecer somente quando aplicáveis à variante selecionada.
+
+## 12.7. Presets
+
+Entregue pelo menos seis presets:
+
+1. Barril medieval de carvalho.
+2. Barril de madeira clara.
+3. Barril antigo e desgastado.
+4. Barril metálico industrial.
+5. Barril metálico pintado.
+6. Barril de fantasia ornamentado.
+
+## 12.8. Modularização
+
+Estruture semanticamente as peças:
+
+```text
+barrel
+├── shell
+├── staves
+├── bands
+│   ├── band-01
+│   ├── band-02
+│   └── band-03
+├── bottom
+├── interior
+└── lid
+```
+
+A presença dessas peças dependerá da variante e das opções efetivamente selecionadas.
+
+Implemente:
+
+- Pivô na base central.
+- Superfície de apoio inferior.
+- Superfície de apoio superior quando fechado.
+- Superfície interna quando aberto.
+- Encaixe da tampa.
+- Conectores de empilhamento quando aplicáveis.
+- Metadados.
+- Slots de materiais.
+
+## 12.9. Qualidade artística
+
+O barril deverá apresentar:
+
+- Perfil característico.
+- Madeira convincente.
+- Aros corretamente posicionados.
+- Chanfros coerentes.
+- Variação artística controlada.
+- Desgaste localizado.
+- Silhueta forte.
+- Cavidade convincente quando aberto.
+- Aparência adequada em vistas próximas e distantes.
+
+---
+
+## 13. Estilos artísticos oficiais
+
+O PropCraft deverá considerar exclusivamente os sete estilos:
+
+1. Realistic PBR.
+2. Realistic Low Poly.
+3. Stylized HQ.
+4. Cartoon Cozy.
+5. Hand Painted.
+6. Toon Fantasy.
+7. Retro PS1.
+
+Não implemente:
+
+- Voxel.
+- Low Poly Faceted.
+
+Realistic Low Poly deverá ser preservado.
+
+### Obrigatório nesta primeira entrega
+
+Implemente completamente pelo menos três estilos:
+
+- Realistic PBR.
+- Stylized HQ.
+- Cartoon Cozy.
+
+Esses três estilos deverão funcionar nas duas props obrigatórias.
+
+Se houver capacidade de implementar os demais estilos com qualidade real, prossiga.
+
+Caso contrário, mantenha os demais explicitamente planejados ou indisponíveis.
+
+Não apresente um estilo como funcional se ele apenas altera superficialmente uma cor ou um shader.
+
+### Realistic PBR
+
+- Proporções realistas.
+- Chanfros coerentes.
+- Materiais fisicamente baseados.
+- Madeira e metal distinguíveis.
+- Desgaste controlado.
+- Texturas com escala apropriada.
+- Iluminação de estúdio.
+
+### Stylized HQ
+
+- Silhuetas expressivas.
+- Chanfros artisticamente reforçados.
+- Materiais estilizados.
+- Paletas harmoniosas.
+- Detalhes geométricos cuidadosamente selecionados.
+
+### Cartoon Cozy
+
+- Formas suaves.
+- Bordas arredondadas.
+- Proporções acolhedoras.
+- Cores agradáveis.
+- Irregularidades cosméticas discretas.
+- Aparência artesanal.
+
+Os estilos deverão influenciar geometria e materiais quando necessário, preservando os encaixes, dimensões funcionais e metadados.
+
+Não trate estilo artístico e LOD como conceitos equivalentes.
+
+---
+
+## 14. Materiais e texturas
+
+Implemente uma biblioteca inicial reutilizável de materiais.
+
+Obrigatoriamente:
+
+- Madeira clara.
+- Madeira escura.
+- Madeira rústica.
+- Madeira pintada.
+- Aço.
+- Ferro.
+- Metal pintado.
+- Metal oxidado.
+- Material estilizado.
+- Material fantástico, quando aplicável.
+
+Exponha controles de:
+
+- Cor base.
+- Roughness.
+- Metalness.
+- Escala de textura.
+- Desgaste.
+- Variação.
+- Acabamento.
+
+Sempre que pertinente, implemente texturas procedurais para:
+
+- Veios de madeira.
+- Variação de tonalidade.
+- Riscos.
+- Desgaste de bordas.
+- Oxidação.
+- Ferrugem.
+- Imperfeições superficiais.
+
+Utilize referências técnicas dos materiais existentes nos projetos irmãos.
+
+Evite texturas externas não licenciadas.
+
+Priorize uma biblioteca compartilhada em vez de materiais exclusivos e duplicados por prop.
+
+Implemente cache e descarte adequado dos recursos.
+
+Não gere novas texturas continuamente quando os parâmetros relevantes não foram modificados.
+
+---
+
+## 15. Interface gráfica
+
+Desenvolva uma interface visualmente coerente com PolyCraft e FloraGen.
+
+Não crie uma interface genérica de demonstração de Three.js.
+
+O resultado deverá parecer um estúdio de criação procedural pertencente ao mesmo ecossistema.
+
+### Workspace
+
+Priorize:
+
+- Canvas 3D dominante.
+- Identidade PropCraft Studio.
+- Cabeçalho compacto.
+- Catálogo visual.
+- Categorias de props.
+- Inspetor lateral.
+- Barra de ferramentas de câmera.
+- Controles de aparência.
+- Ações de randomização.
+- Menu de exportação.
+- Métricas.
+- Diagnósticos.
+
+### Catálogo
+
+Apresente inicialmente:
+
+- Mobiliário.
+- Recipientes.
+
+Com as duas props disponíveis:
+
+- Mesa.
+- Barril.
+
+As demais categorias ou famílias poderão aparecer como planejadas, desde que não sejam apresentadas como funcionais.
+
+Utilize miniaturas geradas a partir dos próprios modelos.
+
+Não utilize imagens externas como se fossem resultados reais do gerador.
+
+### Inspetor
+
+Organize os controles dinamicamente por abas ou grupos:
+
+- Modelo.
+- Preset.
+- Dimensões.
+- Geometria.
+- Estrutura.
+- Módulos.
+- Aparência.
+- Materiais.
+- Detalhes.
+- Desgaste.
+- Aleatoriedade.
+- Avançado.
+
+Mostre apenas grupos relevantes para a prop selecionada.
+
+### Ações essenciais
+
+Implemente:
+
+- Nova seed.
+- Randomizar.
+- Randomizar grupo.
+- Travar parâmetros.
+- Restaurar parâmetros.
+- Aplicar preset.
+- Copiar seed.
+- Importar receita.
+- Exportar receita.
+- Exportar modelo.
+- Undo.
+- Redo.
+
+### Viewport
+
+Implemente:
+
+- Órbita.
+- Pan.
+- Zoom.
+- Reenquadramento.
+- Rotação automática.
+- Grid.
+- Fundo configurável.
+- Iluminação de estúdio.
+- Wireframe.
+- Inspeção de bounds.
+- Inspeção de pivôs.
+- Inspeção de sockets.
+- Inspeção de peças, quando aplicável.
+
+Utilize as soluções dos projetos irmãos como referência.
+
+### Métricas
+
+Exiba:
+
+- Triângulos.
+- Vértices.
+- Quantidade de peças.
+- Quantidade de meshes.
+- Draw calls, quando disponíveis.
+- Tempo de geração medido.
+- LOD.
+- Seed atual.
+
+Não apresente estimativas como medições reais.
+
+### Responsividade
+
+Garanta funcionamento em:
+
+- Desktop.
+- Tablet.
+- Mobile.
+
+No mobile, utilize uma estratégia de drawer ou inspetor recolhível coerente com FloraGen.
+
+Garanta controles utilizáveis por toque e teclado.
+
+---
+
+## 16. Exportação
+
+Implemente efetivamente:
+
+### GLB
+
+Preserve, quando suportado:
+
+- Geometria.
+- Escala.
+- Pivôs.
+- Materiais.
+- Texturas.
+- Normais.
+- UVs.
+- Hierarquia.
+- Partes.
+- Metadados compatíveis.
+
+Valide a integridade do GLB exportado por reimportação.
+
+### OBJ
+
+Exporte a geometria em formato OBJ.
+
+Inclua suporte a materiais quando previsto pela estratégia adotada.
+
+Documente perdas de hierarquia, materiais ou outras informações.
+
+### JSON
+
+Exporte receitas completas e versionadas, incluindo:
+
+- ID da família.
+- Versão do schema.
+- Versão do gerador.
+- Seed.
+- Estilo.
+- LOD.
+- Parâmetros.
+- Materiais.
+- Configurações relevantes.
+
+Implemente importação validada e regeneração do modelo correspondente.
+
+### HTML
+
+Implemente uma apresentação 3D interativa autônoma, utilizando PolyCraft e FloraGen como referência.
+
+A apresentação deverá permitir, conforme aplicável:
+
+- Visualização.
+- Órbita.
+- Pan.
+- Zoom.
+- Reenquadramento.
+- Rotação automática.
+- Exibição de informações do asset.
+
+Não apresente um botão de exportação como funcional se o arquivo não puder ser efetivamente gerado e utilizado.
+
+---
+
+## 17. LOD
+
+Implemente:
+
+- LOD0.
+- LOD1.
+- LOD2.
+
+Nas duas props.
+
+### LOD0
+
+Versão de maior detalhe.
+
+### LOD1
+
+Redução de segmentos e detalhes secundários, preservando silhueta.
+
+### LOD2
+
+Redução mais agressiva, preservando identidade e interfaces funcionais.
+
+Utilize estratégias adequadas para cada família.
+
+Na mesa, reduza principalmente segmentação de chanfros, ferragens e detalhes secundários.
+
+No barril, reduza segmentação radial e vertical, simplifique aduelas e transfira detalhes para texturas quando apropriado.
+
+Preserve:
+
+- Pivô.
+- Dimensões.
+- Identidade.
+- Sockets.
+- Apoios.
+- Materiais relevantes.
+- Limites funcionais.
+
+A mudança de LOD não deverá randomizar o objeto novamente.
+
+---
+
+## 18. API para agentes e LLMs
+
+Esta é uma exigência obrigatória, herdada da arquitetura do PolyCraft.
+
+Toda funcionalidade implementada deverá possuir uma representação como comando estruturado quando aplicável.
+
+A interface gráfica deverá consumir o mesmo registro de comandos disponível aos agentes.
+
+Implemente inicialmente comandos equivalentes a:
+
+```text
+catalog.list
+family.describe
+
+preset.list
+preset.apply
+
+recipe.create
+recipe.validate
+recipe.patch
+recipe.randomize
+recipe.import
+
+asset.generate
+asset.inspect
+asset.getBounds
+asset.getParts
+asset.getConnectors
+asset.getSupportSurfaces
+asset.getMetrics
+asset.getDiagnostics
+asset.export
+
+session.getState
+session.undo
+session.redo
+```
+
+Harmonize os nomes com a documentação existente.
+
+Cada comando deverá possuir:
+
+- Schema de entrada.
+- Validação.
+- Resultado tipado.
+- Erros estruturados.
+- Diagnósticos.
+- Testes.
+
+Implemente o fluxo headless para:
+
+1. Selecionar a família.
+2. Aplicar um preset.
+3. Alterar parâmetros.
+4. Randomizar parâmetros.
+5. Gerar o asset.
+6. Inspecionar geometria.
+7. Consultar metadados.
+8. Exportar o asset.
+
+Tudo isso deverá ser possível sem depender de cliques ou screenshots.
+
+Se houver infraestrutura suficiente, implemente adaptadores iniciais para MCP e Agent Bridge utilizando o registro compartilhado.
+
+Não duplique regras de negócio nos adaptadores.
+
+Não permita execução arbitrária de shell ou acesso irrestrito ao filesystem.
+
+---
+
+## 19. Clean code obrigatório
+
+Siga rigorosamente o AGENTS.md e as regras documentadas em CLEAN_CODE.md.
+
+Exigências:
+
+- TypeScript estrito.
+- Nomes completos e descritivos em inglês.
+- Tipos explícitos quando necessários.
+- Validação nas fronteiras.
+- Responsabilidade única.
+- Funções coesas.
+- Dados declarativos.
+- Dependências explícitas.
+- Ausência de dependências circulares.
+- Ausência de código morto.
+- Ausência de duplicação desnecessária.
+- Ausência de lógica geométrica na UI.
+- Ausência de DOM nos geradores.
+- Ausência de Math.random nos geradores.
+- Gerenciamento de recursos.
+- Diagnósticos estruturados.
+- Testabilidade.
+
+Não utilize `any`, `@ts-ignore` ou coerções indevidas para esconder erros de arquitetura ou tipagem.
+
+Não crie funções gigantescas contendo geração, validação, renderização, interface e exportação simultaneamente.
+
+Não introduza abstrações especulativas para funcionalidades ainda inexistentes.
+
+Reutilize código quando houver responsabilidade compartilhada real.
+
+---
+
+## 20. Testes automatizados obrigatórios
+
+Implemente testes reais, não apenas arquivos de teste vazios.
+
+### Testes da fundação
+
+- Schema.
+- Validação.
+- PRNG.
+- Sub-seeds.
+- Determinismo.
+- Presets.
+- Registro de comandos.
+- Locks.
+- Importação.
+- Exportação.
+- Arquitetura.
+- Diagnósticos.
+
+### Testes geométricos
+
+Verifique:
+
+- Vértices finitos.
+- Índices válidos.
+- Normais coerentes.
+- Winding correto.
+- UVs válidos.
+- Faces degeneradas.
+- Bounds.
+- Pivôs.
+- Superfícies de apoio.
+- Conectores.
+- Contatos.
+- Interseções indevidas.
+
+### Testes da mesa
+
+Inclua:
+
+- Todos os formatos de tampo.
+- Todos os tipos de base.
+- Valores mínimos.
+- Valores máximos.
+- Combinações inválidas.
+- Pés dentro dos limites permitidos.
+- Apoio do tampo.
+- Encaixes.
+- Travessas.
+- Presets.
+- Materiais.
+- Estilos.
+- LODs.
+- Randomização.
+- Exportação.
+
+### Testes do barril
+
+Inclua:
+
+- Variantes de madeira, metal e fantasia.
+- Perfis radiais.
+- Bojo mínimo e máximo.
+- Aros.
+- Aduelas.
+- Tampa.
+- Cavidades.
+- Espessuras.
+- Normais internas.
+- Presets.
+- Estilos.
+- LODs.
+- Randomização.
+- Exportação.
+
+### Testes de propriedades
+
+Execute conjuntos amplos de seeds para identificar combinações inválidas.
+
+Utilize pelo menos:
+
+- Cinco seeds fixas de regressão por família.
+- Cem seeds adicionais por família para verificar propriedades geométricas críticas.
+
+Não ignore falhas encontradas durante a randomização.
+
+Corrija o gerador ou a estratégia de validação.
+
+### Testes de exportação
+
+Verifique:
+
+- GLB reimportável.
+- OBJ válido.
+- JSON reproduzível.
+- HTML funcional.
+
+Garanta que a receita importada produza o mesmo resultado dentro das tolerâncias documentadas.
+
+---
+
+## 21. Inspeção visual obrigatória
+
+Não finalize apenas porque os testes automatizados passaram.
+
+Abra efetivamente a aplicação em um navegador com WebGL.
+
+Avalie as duas props em:
+
+- Vista frontal.
+- Vista lateral.
+- Vista traseira.
+- Vista de três quartos.
+- Vista superior.
+- Vista inferior, quando pertinente.
+
+Teste:
+
+- Todos os presets obrigatórios.
+- Os três estilos artísticos obrigatórios.
+- Randomização.
+- Alteração de dimensões.
+- Alteração de módulos.
+- Alteração de materiais.
+- Alteração de cores.
+- Travamento de parâmetros.
+- Troca de LOD.
+- Exportações.
+- Importação.
+- Undo e redo.
+- Responsividade.
+
+Capture screenshots reais para evidência, quando houver ferramentas disponíveis.
+
+Analise criticamente os resultados.
+
+Caso encontre:
+
+- Geometria excessivamente simples.
+- Chanfros inadequados.
+- Materiais pobres.
+- Texturas mal orientadas.
+- Proporções incoerentes.
+- Sombreamento incorreto.
+- Peças flutuantes.
+- Interseções.
+- Falhas visuais.
+- Problemas de câmera.
+- Problemas de interface.
+
+Corrija antes de considerar a etapa concluída.
+
+Não utilize screenshots gerados artificialmente como evidência de implementação.
+
+Se não houver acesso a navegador ou WebGL, registre explicitamente essa limitação e não declare aprovação visual.
+
+---
+
+## 22. Performance
+
+Meça o comportamento real da aplicação.
+
+Registre:
+
+- Tempo de geração.
+- Tempo de reconstrução.
+- Quantidade de triângulos.
+- Quantidade de vértices.
+- Quantidade de meshes.
+- Quantidade de materiais.
+- Draw calls.
+- Tempo de exportação.
+- Uso de memória, quando mensurável.
+
+Compare LOD0, LOD1 e LOD2.
+
+Teste alterações repetidas de parâmetros.
+
+Garanta que reconstruções sucessivas não acumulem desnecessariamente:
+
+- Geometrias.
+- Materiais.
+- Texturas.
+- Objetos da cena.
+- Event listeners.
+
+Implemente:
+
+- Dispose apropriado.
+- Cache quando necessário.
+- Reutilização de materiais.
+- Reutilização de geometrias quando pertinente.
+- Controle de reconstruções obsoletas.
+
+Não introduza otimizações complexas antes de medir o problema.
+
+---
+
+## 23. GitHub Actions e publicação
+
+Prepare a aplicação para publicação estática.
+
+Utilize os workflows dos projetos irmãos como referência.
+
+Configure, quando apropriado:
+
+- Instalação de dependências.
+- Typecheck.
+- Testes.
+- Build.
+- Publicação do diretório dist.
+- GitHub Pages.
+
+A publicação deverá acontecer somente após as verificações obrigatórias.
+
+Garanta compatibilidade com publicação em subdiretório.
+
+O endereço de referência poderá ser:
+
+https://raillen.github.io/propcraft/
+
+O endereço definitivo desejado futuramente é:
+
+https://raillen.com/propcraft
+
+Não modifique configurações de domínio, DNS ou infraestrutura externa sem autorização.
+
+Se não houver permissão para configurar GitHub Pages, entregue o workflow e documente os passos restantes.
+
+Não declare publicação bem-sucedida sem verificar o estado real.
+
+---
+
+## 24. Ordem de execução
+
+Trabalhe incrementalmente.
+
+### Etapa A — Auditoria
+
+- Ler documentação.
+- Analisar repositórios irmãos.
+- Verificar o estado real do PropCraft.
+- Identificar contratos e decisões existentes.
+- Definir a primeira fatia vertical.
+
+Não permaneça indefinidamente nesta etapa.
+
+### Etapa B — Scaffold
+
+- Configurar projeto.
+- TypeScript.
+- Vite.
+- Three.js.
+- Testes.
+- Build.
+- Arquitetura inicial.
+- Viewport.
+
+### Etapa C — Fundação funcional
+
+- Contratos.
+- Schema.
+- PRNG.
+- Presets.
+- Validação.
+- Registro de comandos.
+- Assembly mínimo.
+- Materiais iniciais.
+
+### Etapa D — Mesa completa
+
+- Panel Engine.
+- Bevel Engine.
+- Geração.
+- Módulos.
+- Materiais.
+- Presets.
+- Inspetor.
+- Randomização.
+- LOD.
+- Inspeção.
+- Exportação.
+- Testes.
+- Avaliação visual.
+
+### Etapa E — Barril completo
+
+- Revolution Engine.
+- Reutilização da fundação.
+- Perfis.
+- Aduelas.
+- Aros.
+- Cavidades.
+- Materiais.
+- Presets.
+- Inspetor.
+- Randomização.
+- LOD.
+- Inspeção.
+- Exportação.
+- Testes.
+- Avaliação visual.
+
+### Etapa F — Consolidação
+
+- Corrigir problemas encontrados.
+- Revisar arquitetura.
+- Eliminar duplicações.
+- Melhorar materiais.
+- Revisar interface.
+- Medir performance.
+- Executar testes completos.
+- Verificar exportações.
+- Atualizar documentação.
+- Preparar publicação.
+
+**Não encerre o trabalho ao terminar apenas o scaffold, a primeira mesa, a interface ou a documentação. Prossiga até completar as duas props obrigatórias, salvo bloqueio real e comprovado.**
+
+---
+
+## 25. Critérios de conclusão
+
+Esta tarefa somente deverá ser considerada integralmente concluída quando todos os itens obrigatórios abaixo estiverem satisfeitos.
+
+### Aplicação
+
+- [ ] Aplicação inicia corretamente.
+- [ ] Viewport funciona.
+- [ ] Interface responsiva.
+- [ ] Catálogo funcional.
+- [ ] Inspetor funcional.
+- [ ] Controles atualizam os modelos.
+- [ ] Presets funcionam.
+- [ ] Seed funciona.
+- [ ] Randomização funciona.
+- [ ] Locks funcionam.
+- [ ] Undo e redo funcionam.
+
+### Mesa
+
+- [ ] Cinco formatos de tampo.
+- [ ] Três tipos de base.
+- [ ] Modularização.
+- [ ] Encaixes válidos.
+- [ ] Materiais.
+- [ ] Pelo menos seis presets.
+- [ ] Três estilos artísticos.
+- [ ] Três LODs.
+- [ ] Randomização determinística.
+- [ ] Testes geométricos.
+- [ ] Inspeção visual.
+
+### Barril
+
+- [ ] Variante de madeira.
+- [ ] Variante metálica.
+- [ ] Variante de fantasia.
+- [ ] Perfil radial configurável.
+- [ ] Aros ajustáveis.
+- [ ] Aduelas.
+- [ ] Cavidade real.
+- [ ] Tampa independente.
+- [ ] Materiais.
+- [ ] Pelo menos seis presets.
+- [ ] Três estilos artísticos.
+- [ ] Três LODs.
+- [ ] Randomização determinística.
+- [ ] Testes geométricos.
+- [ ] Inspeção visual.
+
+### Exportação
+
+- [ ] GLB.
+- [ ] OBJ.
+- [ ] JSON.
+- [ ] HTML.
+- [ ] Importação de receitas.
+- [ ] Testes de round-trip.
+
+### Engenharia
+
+- [ ] TypeScript estrito.
+- [ ] Arquitetura respeitada.
+- [ ] Clean code.
+- [ ] Testes automatizados.
+- [ ] Comandos headless.
+- [ ] Diagnósticos.
+- [ ] Gerenciamento de recursos.
+- [ ] Métricas reais.
+- [ ] Build aprovado.
+- [ ] Documentação atualizada.
+
+Não marque itens como concluídos sem evidência.
+
+Caso algum requisito não possa ser satisfeito, informe exatamente qual é o bloqueio, o trabalho realizado e o que permanece pendente.
+
+---
+
+## 26. Documentação durante a implementação
+
+Atualize continuamente:
+
+- README.md.
+- ROADMAP.md.
+- CHANGELOG.md.
+- Documentos de arquitetura afetados.
+- Contratos afetados.
+- Especificação da mesa.
+- Especificação do barril.
+
+Quando uma decisão técnica alterar um contrato, registre a justificativa.
+
+Não mantenha na documentação opções que não correspondem ao comportamento real da aplicação.
+
+Diferencie:
+
+- Implementado.
+- Planejado.
+- Experimental.
+- Validado.
+- Pendente.
+
+Não transforme o roadmap em um histórico de funcionalidades inventadas.
+
+---
+
+## 27. Commits e GitHub
+
+Trabalhe no repositório PropCraft.
+
+Preserve alterações existentes do mantenedor.
+
+Não modifique PolyCraft ou FloraGen.
+
+Antes de editar, verifique:
+
+- Branch atual.
+- Estado do Git.
+- Commits recentes.
+- Alterações não commitadas.
+- Política de branches.
+- Permissões.
+
+Crie commits coerentes durante a execução.
+
+Exemplos:
+
+```text
+feat: initialize PropCraft Studio application
+
+feat: implement deterministic asset contracts and parameter schema
+
+feat: establish reusable procedural geometry engines
+
+feat: implement modular table generator
+
+feat: implement procedural barrel generator
+
+feat: add shared materials and artistic styles
+
+feat: implement schema-driven prop inspector
+
+feat: add deterministic randomization and parameter locks
+
+feat: implement asset export and recipe import
+
+test: validate procedural geometry and deterministic generation
+
+fix: resolve visual and geometric regressions
+
+docs: update implementation roadmap and asset specifications
+
+ci: configure build validation and GitHub Pages
+```
+
+Não faça force push.
+
+Respeite a política de proteção de branches.
+
+Caso tenha permissão, publique os commits e verifique sua presença no repositório remoto.
+
+---
+
+## 28. Relatório final obrigatório
+
+Ao terminar, apresente um relatório objetivo contendo:
+
+### Funcionalidades entregues
+
+- Sistemas implementados.
+- Motores implementados.
+- Props implementadas.
+- Presets disponíveis.
+- Estilos disponíveis.
+- Formatos de exportação.
+- Comandos disponíveis.
+
+### Evidências
+
+- Screenshots reais, quando possíveis.
+- Links para a aplicação.
+- Links para os commits.
+- Resultados dos testes.
+- Resultado do typecheck.
+- Resultado do build.
+- Validação das exportações.
+- Resultados dos testes em navegador.
+
+### Métricas
+
+Para cada prop e LOD:
+
+- Triângulos.
+- Vértices.
+- Peças.
+- Meshes.
+- Tempo de geração.
+- Draw calls, quando disponíveis.
+
+### Engenharia
+
+- Decisões arquitetônicas.
+- Módulos compartilhados.
+- Reutilização alcançada.
+- Problemas corrigidos.
+- Limitações conhecidas.
+- Pendências reais.
+- Próximas props recomendadas.
+
+Não produza apenas um relatório sobre o código que pretende escrever.
+
+O relatório deverá descrever resultados efetivamente entregues.
+
+---
+
+## 29. Autonomia e continuidade
+
+Não solicite confirmação para cada decisão de implementação.
+
+Tome decisões locais e reversíveis com autonomia.
+
+Quando encontrar erros:
+
+1. Investigue.
+2. Identifique a causa.
+3. Corrija.
+4. Execute novamente os testes.
+5. Verifique regressões.
+6. Prossiga.
+
+Quando encontrar problemas de qualidade visual, refine a implementação.
+
+Quando encontrar duplicação, refatore sem comprometer os contratos.
+
+Quando encontrar uma limitação documental, registre a decisão e continue quando for seguro.
+
+Não pare após apresentar um plano.
+
+Não pare após implementar um protótipo visual.
+
+Não pare após criar apenas uma prop.
+
+Não pare após obter o primeiro build bem-sucedido.
+
+Não reduza silenciosamente os critérios de aceitação para declarar sucesso.
+
+Se houver limite de contexto ou de execução, priorize concluir fatias verticais funcionais e registrar com precisão o estado do trabalho no repositório, permitindo continuidade sem perda de contexto.
+
+---
+
+## OBJETIVO FINAL
+
+Entregar uma primeira versão funcional do PropCraft Studio que seja efetivamente utilizável para criar, personalizar, randomizar, inspecionar e exportar mesas e barris procedurais com qualidade visual, modularidade, determinismo e arquitetura extensível.
+
+Quero abrir a aplicação no navegador e experimentar diferentes combinações de geometria, estilos, materiais, componentes e presets.
+
+A mesa e o barril deverão demonstrar que a fundação arquitetônica funciona na prática e pode ser reutilizada futuramente para cadeiras, estantes, armários, caixas, garrafas, vasos, postes, equipamentos eletrônicos e centenas de outros objetos.
+
+Priorize qualidade artística, qualidade de código, modularização, reutilização, performance e consistência com PolyCraft e FloraGen.
+
+**Comece agora. Analise os repositórios, consulte a documentação e prossiga diretamente com a implementação, execução, testes, correções, refinamento visual e publicação das duas props completas.**

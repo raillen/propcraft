@@ -1,0 +1,30 @@
+{
+  "name": "propcraft-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Procedural 3D prop studio for deterministic, modular, exportable game and architectural props.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --port 3000 --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "vite preview --port 3000 --host 0.0.0.0",
+    "agent:bridge": "tsx scripts/mcp-bridge.ts"
+  },
+  "dependencies": {
+    "lucide": "^0.469.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.14",
+    "@types/node": "^22.10.2",
+    "@types/three": "^0.170.0",
+    "tailwindcss": "^4.0.14",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

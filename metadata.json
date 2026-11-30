@@ -1,0 +1,5 @@
+{
+  "name": "PropCraft Studio",
+  "description": "Procedural 3D prop studio for deterministic, modular, exportable props including tables and barrels with PBR materials, artistic styles, LODs, and headless agent API.",
+  "requestFramePermissions": []
+}
