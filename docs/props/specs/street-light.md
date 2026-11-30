@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/street.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `street.street-light`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Sweep + Assembly. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `street.street-light`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Sweep + Assembly; Panel em cabeçotes planos. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,8 +19,6 @@ ID canônico: `street.street-light`. Gerador v1 proposto; schemaVersion 1. Prior
 | `emissionStrength` | float | 1.0 | 0–4 / 0.1 | emissão visual |
 | `mountStyle` | enum | flanged | flanged, embedded | base |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
 Urbano LED: default. Praça clássica: 2.8 m, lantern, 2 braços, alcance 0.45 m. Boulevard: 6.5 m, LED, 2 braços, alcance 1.2 m.
@@ -33,17 +31,17 @@ Perfil radial de base e haste afunilada; braço sweep com raio e curva válidos,
 
 Escolher headStyle e armCount antes de alcance; baseRadius > poleRadius; taper positivo; cabeçotes separados (distância centros > headWidth+folga); alcance compatível com altura e tipo. Variação de material e emissivo sem mudar geometria. Não sortear braços individualmente em arranjo simétrico.
 
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
-
 ## Metadados, materiais e LOD
 
 Pivot no chão, ground-anchor e head-socket-N; slots pole, base, head, diffuser, emissive. Luz real no viewport opcional e separada da malha; GLB preserva emissivo, sem garantir luz dinâmica. LOD reduz segmentos, parafusos, ornamentos.
 
 ## Validação específica
 
+Três braços de alcance 0,20 m dão distância entre centros de aproximadamente 0,3464 m. Rejeite cabeçotes de largura 0,60 m no mesmo plano. Condicione distância mínima ao envelope real e folga do cabeçote.
+
 Testar 1/3 braços, alcance mínimo com cabeçote máximo (rejeitar se colisão), altura extrema, base > haste, emissivo 0 e 4. Verificar conexão e bounds, sem alegar dimensionamento elétrico/estrutural.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

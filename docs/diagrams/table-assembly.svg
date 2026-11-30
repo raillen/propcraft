@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="370" viewBox="0 0 650 370" role="img" aria-labelledby="title description">
+  <title id="title">Vista explodida da mesa</title>
+  <desc id="description">Tampo acima da base de quatro pés. Os conectores centrais se alinham no eixo Y e têm normais opostas. O piso indica os quatro contatos.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 Z" fill="#2547a5"/>
+    </marker>
+  </defs>
+  <rect width="650" height="370" fill="#ffffff"/>
+  <g fill="none" stroke="#263044" stroke-width="2">
+    <path d="M96 56 L360 56 L431 99 L164 99 Z" fill="#e4c7a2"/>
+    <path d="M96 56 V71 L164 114 L431 114 V99 H164 V114" fill="#cfa16d"/>
+    <path d="M110 274 L360 274 L432 319 L181 319 Z" fill="#edf0f8" stroke="#8b96b2"/>
+    <path d="M121 188 H355 L406 218 H171 Z" fill="#b4c5e7"/>
+    <path d="M121 188 V267 L132 274 L142 270 V198 M355 188 V267 L366 274 L376 271 V201 M171 218 V307 L182 314 L193 310 V219 M385 218 V307 L396 314 L407 310 V218" fill="#d6def2"/>
+    <path d="M171 218 L406 218 V231 H171 Z" fill="#9cb0dc"/>
+  </g>
+  <g fill="none" stroke="#2547a5" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M266 120 V147"/>
+    <path d="M266 189 V162"/>
+    <path d="M66 308 V266"/>
+  </g>
+  <g fill="#151b2a" font-family="sans-serif" font-size="15">
+    <text x="451" y="82">Tampo, face de apoio</text>
+    <text x="284" y="137">Socket inferior, normal −Y</text>
+    <text x="284" y="176">Plug da base, normal +Y</text>
+    <text x="424" y="228">Módulo de base</text>
+    <text x="433" y="315">Plano dos quatro contatos</text>
+    <text x="52" y="259">+Y</text>
+    <text x="94" y="350" font-size="13">Separação ilustrativa para inspeção. Sem escala.</text>
+  </g>
+</svg>

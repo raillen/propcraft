@@ -45,12 +45,8 @@ function calculateLegHeight(dimensions: TableDimensions): number {
 
 Validar entradas na borda antes de chamar funções internas; na API converter erros esperados em diagnósticos tipados. Evitar comentários que apenas repetem código.
 
-## Definition of Done
+## Revisão de escopo e coesão
 
-- [ ] Schema, defaults, limites e regras de combinação validados; opções expostas em UI e registry.
-- [ ] Testes unitários, invariantes de geometria, seeds, travas, exportação e regressão de contrato.
-- [ ] npm test e npm run build aprovados; fluxo WebGL real quando aplicável; orçamento medido e comparado.
-- [ ] Sem violações de arquitetura ou dependências cíclicas; recursos descartados, mensagens acionáveis.
-- [ ] Ficha, roadmap, changelog e README revisados; riscos e exceções explícitos.
+Prefira composição de primitivas puras, injeção de handlers e união discriminada. Uma classe é apropriada quando carrega um ciclo de vida ou invariantes persistentes. Uma extração precisa reduzir acoplamento ou clarificar responsabilidade. Para um módulo com muitos imports, liste os contratos consumidos, relações de dados e efeitos. Dependências bidirecionais e funções que misturam validação, geometria e efeitos exigem revisão na origem. Um enum de UI não pode redefinir restrição geométrica.
 
-A CI deverá automatizar typecheck, arquitetura, lint quando configurado, testes e build. Até o scaffold existir, esses gates são requisitos e não resultados obtidos.
+Consulte a [definição de pronto](quality/DEFINITION_OF_DONE.md) para os gates de implementação e documentação. Saídas de runtime ausentes nesta etapa entram no [roadmap](../ROADMAP.md).

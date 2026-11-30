@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/containers.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `containers.barrel`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `containers.barrel`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly; Tiling em aros e aduelas. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,11 +19,9 @@ ID canônico: `containers.barrel`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `topStyle` | enum | closed | closed, open, removable | tampa |
 | `wearRatio` | float | 0.2 | 0–1 / 0.05 | desgaste |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
-Madeira: default 3 aros e 16 aduelas. Metal: raio 0.28 m, altura 0.90 m, bojo 1.03, 2 nervuras. Fantasia: raio 0.18 m, altura 0.55 m, bojo 1.30, 4 aros.
+Madeira: default 3 aros e 16 aduelas. Metal: variante metal, raio 0.28 m, altura 0.90 m, bojo 1.03, 2 nervuras. Fantasia: variante fantasy, raio 0.18 m, altura 0.55 m, bojo 1.30, 4 aros.
 
 ## Construção modular
 
@@ -33,17 +31,17 @@ Amostre perfil r(y)=endRadius*(1+(bulgeRatio-1)*sin(pi*y/height)). Revolucione s
 
 Sortear variante e bojo antes de contagens. wallThickness < endRadius/3; bandCount*bandWidth <0.65*height; aros não se sobrepõem. Desgaste e cor por aduela, sem mudar perfil. LOD não muda contagem lógica.
 
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
-
 ## Metadados, materiais e LOD
 
 Support top se fechado, interior-bottom se aberto; stack apenas com tampa fechada e base compatível. Slots shell, bands, lid; LOD1 reduz segmentos, LOD2 bake aduelas.
 
 ## Validação específica
 
+Raio do default em y=0,40 m é 0,2832 m. Com espessura de 0,02 m, a parede radial interna tem raio 0,2632 m no bojo. Preserve espessura mínima ao aproximar o perfil em trechos inclinados.
+
 Testar zero/cinco aros, extremos de bojo, abertura, espessura inválida, winding interno e raio de aro em cada altura. Base y=0; sem face degenerada nos polos.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

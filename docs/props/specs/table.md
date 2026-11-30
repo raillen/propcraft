@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/furniture.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `furniture.table`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Assembly. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `furniture.table`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Assembly; Revolution no pedestal. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,21 +19,17 @@ ID canônico: `furniture.table`. Gerador v1 proposto; schemaVersion 1. Prioridad
 | `bevelMeters` | float | 0.006 | 0–0.02 / 0.001 | chanfro limitado pela espessura |
 | `hasApron` | bool | true | true, false | travessas; four-legs |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
 Jantar: 1.40 × 0.80 × 0.75 m, quatro pés, madeira. Café: 0.80 × 0.80 × 0.45 m, round, pedestal. Escritório: 1.60 × 0.75 × 0.74 m, trestle, tampo laminado.
 
 ## Construção modular
 
-Extrudar contorno no plano XZ; tampo ocupa y=[height-topThickness,height]. Calcular legHeight=height-topThickness. Para quatro pés, centros x=±(width/2-legInset), z=±(depth/2-legInset); verificar cada seção dentro do contorno, inclusive oval. Travessas entre centros, descontando metade da seção e contato intencional. Pedestal com base radial suficientemente larga para leitura de estabilidade; trestle usa duas molduras e travessa central. IDs top, leg-front-left, leg-front-right, leg-back-left, leg-back-right, apron-front etc.; trocar base não muda top.
+Extrudar contorno no plano XZ; tampo ocupa y=[height-topThickness,height]. Calcular legHeight=height-topThickness. Para quatro pés, centros x=±(width/2-legInset), z=±(depth/2-legInset); verificar cada seção dentro do contorno, inclusive oval. Cada travessa termina na face interna de dois pés. Para pés com mesma seção, seu comprimento é distância entre centros menos uma largura de pé. Registre os dois contatos intencionais. Pedestal com base radial suficientemente larga para leitura de estabilidade; trestle usa duas molduras e travessa central. IDs top, leg-front-left, leg-front-right, leg-back-left, leg-back-right, apron-front etc.; trocar base não muda top.
 
 ## Randomização e restrições
 
-TopShape e baseStyle antes das dimensões; para round vincular profundidade à largura. Recuo >= legWidth/2 + bevel; para elipse testar quatro cantos dos pés dentro do contorno. Chanfro <= min(topThickness/2, legWidth/2) quando aplicável. Apron somente four-legs; rejeitar/reparar de forma explícita. Sub-seeds top/finish, base/finish, hardware; travar tampo preserva dimensões e material conforme lock. Não introduzir jitter nas posições estruturais.
-
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
+TopShape e baseStyle antes das dimensões; para round vincular profundidade à largura. Recuo de pé ≥ legWidth/2 + bevel. Exija width − 2·legInset > legWidth e depth − 2·legInset > legWidth para centros distintos, com comprimento positivo de travessa. para elipse testar quatro cantos dos pés dentro do contorno. Chanfro <= min(topThickness/2, legWidth/2) quando aplicável. Apron somente four-legs; rejeitar/reparar de forma explícita. Sub-seeds top/finish, base/finish, hardware; travar tampo preserva dimensões e material conforme lock. Não introduzir jitter nas posições estruturais.
 
 ## Metadados, materiais e LOD
 
@@ -41,9 +37,9 @@ Apoio chão com pivô base-centro; support tabletop em y=height; socket undersid
 
 ## Validação específica
 
-Testar rectangle mínimo, round com largura diferente de profundidade (rejeição), oval com pé fora (rejeição), três bases, chanfro máximo. Verificar top bounds y, quatro contatos y=0, suporte plano e ausência de perna atravessando tampo; trocar acabamento preserva posições. Comando snap de objeto sobre tampo.
+No default, tampo começa em y=0,715 m, centros dos pés em x=±0,610 m e z=±0,310 m. Travessas entre faces têm 1,160 m e 0,560 m nos dois eixos. Testar rectangle mínimo, round com largura diferente de profundidade (rejeição), oval com pé fora (rejeição), três bases, chanfro máximo. Verificar top bounds y, quatro contatos y=0, suporte plano e ausência de perna atravessando tampo; trocar acabamento preserva posições. Comando snap de objeto sobre tampo.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/street.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `street.street-bin`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `street.street-bin`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Revolution + Panel + Assembly; Loft no saco e Motion na tampa. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,31 +19,29 @@ ID canônico: `street.street-bin`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `mountHeightMeters` | float | 0.20 | 0.10–0.60 / 0.01 | somente mounted |
 | `hasLiner` | bool | true | true, false | saco visual |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
 Praça: cylindrical, aberta, uma seção. Seletiva: rectangular, 3 seções, largura 0.90 m. Poste: mounted, largura 0.32 m, profundidade 0.30 m.
 
 ## Construção modular
 
-Corpo radial ou painel oco, fundo real, borda e divisórias; tampa separada, abertura real e pivô conforme estilo. Mounted exige poste/suporte e altura final consistente com mountHeight. Saco interno loft limitado à cavidade. IDs shell, rim, divider-N, lid, mount, liner.
+Corpo radial ou painel oco, fundo real, borda e divisórias; tampa separada, abertura real e pivô conforme estilo. Na variante mounted, use suporte posterior para um poste externo. mountHeight é a altura do ponto de fixação relativa ao chão do conjunto hospedeiro. A geometria da lixeira usa o frame de sua própria fixação. Saco interno loft limitado à cavidade. IDs shell, rim, divider-N, lid, mount, liner.
 
 ## Randomização e restrições
 
-Variante antes de compartimentos; cylindrical exige width=depth e slotCount=1; mounted exige slotCount=1; largura interna/slot >=0.12 m. Espessura < min(width,depth)/4. Cor por categoria fictícia (sem norma universal). Poses por grupo; sem aleatoriedade estrutural de suporte.
-
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
+Variante antes de compartimentos; cylindrical exige width=depth e slotCount=1; mounted exige slotCount=1; (width−2·wallThickness−(slotCount−1)·wallThickness)/slotCount ≥0,12 m. Espessura < min(width,depth)/4. Cor por categoria fictícia (sem norma universal). Poses por grupo; sem aleatoriedade estrutural de suporte.
 
 ## Metadados, materiais e LOD
 
-Pivot base-centro para chão; mounted socket back-mount ou poste incluído com chão, documentar opção; support interior-bottom; slots shell, lid, liner, metal. LOD reduz perfurações e nervuras.
+Pivô base-centro para chão. Na variante mounted, pivô e socket back-mount coincidem e a normal segue o frame de parede. support interior-bottom; slots shell, lid, liner, metal. LOD reduz perfurações e nervuras.
 
 ## Validação específica
 
+A seletiva com largura de 0,90 m, parede e divisórias de 0,015 m dá 0,28 m de vão por slot. O default cilíndrico usa diâmetro de 0,42 m.
+
 Testar cilindro inconsistente, 3 seções pequenas, tampa 100°, mounted, cavidade e saco contido, lixeira fechada sem passagem falsa. Verificar pose e bounds de suporte.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

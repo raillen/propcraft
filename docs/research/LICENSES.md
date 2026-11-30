@@ -1,0 +1,5 @@
+# Proveniência e permissões
+
+Em 30/11/2026, os checkouts consultados dos irmãos não apresentaram arquivo de licença na raiz. Alguns manifests de skills mencionam MIT e outros marcam conteúdo como proprietário. Uma declaração parcial vale apenas para o material e contexto a que se refere. Para evitar dependências e atribuições ambíguas, as skills deste projeto são originais. Dos irmãos foram usados nomes de procedimentos, fatos e ideias verificáveis, com referências na [auditoria](PROJECT_AUDIT.md).
+
+Antes de incorporar um recurso externo, registre URL e revisão, autor, arquivos, licença que realmente os abrange, atribuição exigida e compatibilidade com redistribuição do GLB ou HTML. Quando um pacote incluir código e mídia sob termos diferentes, registre ambos. A entrega atual contém documentos, diagramas e exemplos originais e links para fontes. Nenhum asset, textura, script ou skill externa foi transferido. Nomes de fabricantes servem como referência de estudo e não identificam props padrão.

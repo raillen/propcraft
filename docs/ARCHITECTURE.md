@@ -1,6 +1,6 @@
 # Arquitetura de pastas e dependências
 
-**Proposta de scaffold**, baseada na separação model/core/generators/rendering/ui/export do FloraGen e no registro de comandos do PolyCraft. Não confundir árvore alvo com arquivos existentes.
+**Proposta de scaffold.** A árvore abaixo representa o código futuro. Consulte a [auditoria](research/PROJECT_AUDIT.md), o [atlas](ATLAS.md) e as [decisões](decisions/README.md).
 
 ```text
 propcraft/
@@ -22,6 +22,7 @@ propcraft/
   public/
   scripts/                  # bridge, MCP, benchmarks, round-trip
   src/
+    adapters/               # conversão compartilhada de buffers, sem viewport
     main.ts                 # composition root, wiring e bootstrap
     app-version.ts
     styles.css
@@ -59,7 +60,7 @@ propcraft/
     rendering/
       materials/
       viewport/
-      adapters/             # conversão MeshData para Three.js, recursos GPU
+      resources/            # ownership de objetos e recursos GPU
     export/
       asset-glb.ts
       asset-obj.ts
@@ -92,29 +93,18 @@ Não crie diretórios vazios por antecipação. Use arquivos por responsabilidad
 | model | model | core, Three.js, DOM e demais camadas |
 | core | core, model | Three.js, geradores, browser, UI |
 | generators | model, core, shared | UI, rendering, export, DOM, GPU |
-| rendering | model, core, saídas generators, Three.js | UI e agentes |
-| export | model, core, saídas generators; adaptadores de conversão compartilhados quando necessários | UI, estado de sessão global |
-| agent | model, core, generators, export | UI e DOM; comandos não dependem de WebGL |
-| ui | model, core, agent, rendering | chamar geração/exportação diretamente para contornar comandos |
+| adapters | model, core e biblioteca de conversão quando necessária | UI, viewport, export, agent e geradores |
+| rendering | model, core, adapters, Three.js | UI, agentes e implementação de geradores |
+| export | model, core, adapters e codecs | UI, viewport, agent e implementação de geradores |
+| agent | model, core, generators pelo registry, export | UI, DOM e WebGL |
+| ui | model, core e portas de comandos/apresentação injetadas | handlers, geradores e exportadores concretos |
 | main | todas para composição | lógica de domínio |
 
-Core agent-api contém somente interfaces e registro injetável; handlers em agent evitam dependência circular. MeshData serializável é a fronteira preferencial. FloraGen permite Three.js em geradores para buffers; PropCraft começa mais restritivo: adaptador na borda, exceção documentada para uso headless puro de Three.js somente se necessária e testada. Nenhum gerador pode acessar scene ou renderer global. Rendering e export podem consumir o mesmo adaptador puro sem importar viewport; caso surja essa necessidade extrair uma pasta adapters/ neutra e atualizar gate.
+O `core/agent-api` possui interfaces, schemas de comando e registro injetável. Composição instancia os handlers de agent e registra no core. Um registry de famílias conhece descritores do model e builders dos generators. Nenhum descritor importa o registry executável. Exportação e renderização recebem MeshData e metadados do model. Quando necessário, os dois usam o mesmo adaptador de buffers sem importar um ao outro.
 
-## Fluxo
+A UI aciona comandos por interface injetada. A viewport observa snapshot e entrega interações pela interface de apresentação. O ponto de composição injeta implementações de sessão, adaptadores e apresentação. Eventos carregam revisão e recebem dados imutáveis. O dispatcher coordena cancelamento e commit. Descarte o candidato superado e retenha recursos antigos até instalar o snapshot novo. [Diagramas](diagrams/README.md) · [Comandos](systems/AGENT_API.md)
 
-```mermaid
-flowchart TD
-  UI[UI] --> CMD[Registro de comandos]
-  MCP[MCP / Bridge] --> CMD
-  CMD --> VAL[Validar receita]
-  VAL --> GEN[Gerador da família]
-  GEN --> CORE[Primitivas e assembly]
-  GEN --> ASSET[MeshData + Metadata + diagnósticos]
-  ASSET --> VIEW[Adaptador Three.js / viewport]
-  ASSET --> EXP[Exportadores]
-```
-
-Estado de sessão e histórico ficam no composition root/serviço injetado; comandos transacionais validam receita, geram candidato, inspecionam e só então trocam cena. Descartar recursos antigos após substituição bem-sucedida. Erros não substituem o último asset válido. UI atualiza a partir de resultado estruturado. Cancelar reconstruções obsoletas por token de revisão.
+Antes de separar arquivos, liste imports e efeitos de I/O. O gate deverá reprovar ciclos e imports invertidos de registry, export, handlers e render. Inclua imports estáticos, aliases, dinâmicos e reexports. Transportes HTTP/SSE e MCP são bordas da composição e não pertencem a model/core.
 
 ## Stack e publicação
 

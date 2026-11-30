@@ -7,7 +7,10 @@ Estúdio web planejado para gerar props 3D procedurais, modulares e reproduzíve
 - [AGENTS.md](AGENTS.md): constituição de engenharia e fluxo de trabalho.
 - [ROADMAP.md](ROADMAP.md): estado e critérios de entrega.
 - [CHANGELOG.md](CHANGELOG.md): histórico de mudanças entregues.
-- [docs/](docs/README.md): três níveis de documentação, catálogo, arquitetura e clean code.
+- [Biblioteca técnica](docs/README.md) com os três níveis de documentação e contratos.
+- [Atlas de impacto](docs/ATLAS.md) para localizar fontes e validações.
+- [Catálogo de 222 entradas](docs/props/README.md) e [matriz de dependências](docs/props/DEPENDENCIES.md).
+- [Auditoria dos estúdios](docs/research/PROJECT_AUDIT.md) e [decisões de arquitetura](docs/decisions/README.md).
 
 ## Stack planejada
 

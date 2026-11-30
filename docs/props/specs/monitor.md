@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/electronics.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `electronics.monitor`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Revolution + Assembly. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `electronics.monitor`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Assembly; Revolution, Loft, Motion e Decal nas variantes. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,11 +19,9 @@ ID canônico: `electronics.monitor`. Gerador v1 proposto; schemaVersion 1. Prior
 | `curvatureRadiusMeters` | float | 1.5 | 0.8–3.0 / 0.1 | somente curved |
 | `screenState` | enum | off | off, generic-ui, solid-color | aparência |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
-LCD: 24 pol, 16:9, pedestal. CRT: 17 pol, 4:3, corpo 0.38 m, bezel 0.04 m. Ultrawide: 34 pol, 21:9, curved, raio 1.5 m.
+LCD: 24 pol, 16:9, pedestal. CRT: tipo crt, 17 pol, 4:3, corpo 0.38 m, bezel 0.04 m. Ultrawide: 34 pol, 21:9, curved, raio 1.5 m.
 
 ## Construção modular
 
@@ -33,17 +31,17 @@ Converter diagonal D=inch*0.0254; largura D*a/sqrt(a²+b²), altura D*b/sqrt(a²
 
 Tipo e aspecto primeiro; CRT restringe profundidade >=0.18 m e 4:3, curved exige raio válido, lcd não usa curvatura. Base compatível com dimensões; bezel < min(w,h)/4. Tela e material por sub-seed; tilt somente quando suporte permite; locks preservam aspecto e diagonal.
 
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
-
 ## Metadados, materiais e LOD
 
 Suporte sobre mesa ou wall-back; socket stand-mount, vesa-conceptual (não certificação); slots body, bezel, display, stand. LOD reduz ventilação e botões, mantém silhueta e tela.
 
 ## Validação específica
 
+Com 24 pol e aspecto 16:9, a tela ativa mede aproximadamente 0,5313 × 0,2989 m. Meça a moldura separadamente. No CRT de 17 pol, corpo com menos de 0,18 m falha mesmo com diagonal válida.
+
 Testar 10/49 pol, quatro aspectos, CRT incompatível (rejeição), raio insuficiente, tilt extremos, tela sem z-fighting e base apoiada. Conferir proporção e unidade convertida.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

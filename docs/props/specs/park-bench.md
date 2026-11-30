@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/street.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `street.park-bench`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Sweep + Assembly. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `street.park-bench`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Sweep + Tiling + Assembly. Classe de orçamento: médio. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,11 +19,9 @@ ID canônico: `street.park-bench`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `frameStyle` | enum | metal | metal, wood, concrete | estrutura |
 | `hasArms` | bool | true | true, false | braços |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
-Praça: default metal/madeira. Jardim: largura 1.20 m, wood, sem braços. Concreto: largura 1.80 m, concrete, 6 ripas.
+Praça: default metal/madeira. Jardim: largura 1.20 m, wood, sem braços. Concreto: largura 1.80 m, concrete, 6 ripas no assento.
 
 ## Construção modular
 
@@ -33,17 +31,17 @@ Ripas alongadas em X, larguras calculadas por profundidade útil menos gaps. Mon
 
 Escolher frameStyle, largura e profundidade antes de contagens. Largura de ripa >=0.025 m, gaps positivos, apoio central conforme extensão (>1.80 m proposta). Acabamentos por ripa sem deslocar apoios. Tilt limitado por união ao montante.
 
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
-
 ## Metadados, materiais e LOD
 
-Support seat (polígono envelope com indicação de gaps), chão; sockets de fixação ao piso; slots slats, frame, hardware. LOD simplifica chanfro e parafusos; mantém apoios e ripas principais.
+Use um suporte poligonal por ripa do assento. O envelope visual do conjunto é metadado de inspeção e não autoriza apoio sobre frestas. Suportes de chão; sockets de fixação ao piso; slots slats, frame, hardware. LOD simplifica chanfro e parafusos; mantém apoios e ripas principais.
 
 ## Validação específica
 
+Cinco ripas e quatro frestas de 0,012 m em profundidade de 0,45 m dão 0,0804 m de largura por ripa. Verifique as regiões úteis em vez de aceitar todo o envelope do assento.
+
 Testar 3/9 ripas, gap máximo, largura 2.40 m com suporte central, tilt 25°, braços ausentes/presentes; sem frestas excessivas, pés y=0 e encosto conectado.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

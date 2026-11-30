@@ -2,7 +2,7 @@
 
 [Specs](README.md) · [Categoria](../categories/containers.md) · [Fundação](../FOUNDATION.md)
 
-ID canônico: `containers.crate`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Assembly. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
+ID canônico: `containers.crate`. Gerador v1 proposto; schemaVersion 1. Prioridade P0. Motores: Panel + Bevel + Assembly; Tiling em ripas e Motion na tampa articulada. Classe de orçamento: simples. Especificação pré-implementação: medidas propostas para controle artístico, não normas de fabricação. Eixos e pivô conforme fundação.
 
 ## Opções específicas
 
@@ -19,21 +19,17 @@ ID canônico: `containers.crate`. Gerador v1 proposto; schemaVersion 1. Priorida
 | `lidAngleDegrees` | float | 0 | 0–110 / 1 | somente hinged |
 | `hasReinforcements` | bool | true | true, false | madeira/plástico |
 
-Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
-
 ## Presets iniciais
 
-Madeira: default, aberta, ripas e reforços. Papelão: 0.40 × 0.30 × 0.30 m, fechada, sem reforços. Plástico: 0.60 × 0.40 × 0.32 m, aberta.
+Madeira: default, aberta, ripas e reforços. Papelão: variante cardboard, 0.40 × 0.30 × 0.30 m, fechada, sem reforços. Plástico: variante plastic, 0.60 × 0.40 × 0.32 m, aberta.
 
 ## Construção modular
 
-Fundo e quatro paredes com espessura, cavidade real. Madeira divide altura útil em ripas (altura útil - gaps)/count, reforços nos cantos; papelão com abas e vincos; plástico com nervuras e borda. Tampa separada, pivô traseiro eixo X quando hinged. IDs bottom, wall-front/back/left/right, slat-side-N, lid, corner-N.
+Fundo e quatro paredes com espessura, cavidade real. Madeira divide altura útil em ripas (height−wallThickness−(slatCount−1)·slatGap)/slatCount, reforços nos cantos; papelão com abas e vincos; plástico com nervuras e borda. Tampa separada, pivô traseiro eixo X quando hinged. IDs bottom, wall-front/back/left/right, slat-side-N, lid, corner-N.
 
 ## Randomização e restrições
 
 Variante primeiro; espessura < min(width,depth,height)/3; ripas com altura positiva >=0.015 m; não permitir reforços incompatíveis. Trava de dimensão afeta stack; veios/variação de cor por ripa com sub-seed estável; nenhuma ripa fora do contorno.
-
-Aplicar seed por família/versão/componente, travas por campo/grupo, 16 tentativas no máximo e diagnóstico estruturado se restrições não puderem ser satisfeitas. Não alterar campo travado silenciosamente.
 
 ## Metadados, materiais e LOD
 
@@ -41,9 +37,11 @@ Stack-bottom/top com tags e dimensões compatíveis; support interior-bottom, li
 
 ## Validação específica
 
+No default, cada ripa tem 0,080 m. Com altura de 0,10 m, fundo de 0,018 m, oito ripas e folgas de 0,004 m, cada ripa teria 0,00675 m. Rejeite por largura inferior ao mínimo documentado.
+
 Testar três materiais, ripas máximas/folga máxima em altura mínima (rejeitar), tampa aberta/fechada, cavidade, duas caixas empilhadas sem penetração e pivô no chão.
 
-Gate comum: defaults + min/max + pares de restrições inválidas; cinco seeds fixas; determinismo de buffers/metadata; locks; sub-seeds; finitude, índices, winding, UV, normais, degeneração; bounds, pivô, contatos e colisões declaradas; LOD0–2; quatro vistas; orçamento de classe conforme fundação, medir baseline; GLB/OBJ/JSON/HTML conforme capacidades; regressão de import e comandos. Resultado inválido preserva última cena válida. Nenhuma verificação foi executada: código ainda não existe.
+Gate transversal na [definição de pronto](../../quality/DEFINITION_OF_DONE.md).
 
 ## Integração
 

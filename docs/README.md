@@ -1,27 +1,15 @@
-# Biblioteca técnica | PropCraft
+# Biblioteca técnica do PropCraft
 
-PropCraft é o estúdio de objetos: coisas que ocupam, equipam e decoram o espaço criado pelo PolyCraft e FloraGen. A unidade de produto é uma família procedural reutilizável, não um mesh estático isolado. Documentação inicial, não descrição de recursos já disponíveis.
+A unidade de produto é a família procedural. A documentação usa três níveis. **L1** é a fundação e seus contratos compartilhados. **L2** são as categorias com as 222 famílias e kits. **L3** detalha cada família que entra em implementação. Os vínculos entre famílias ficam na matriz. O [roadmap](../ROADMAP.md) registra o estado.
 
-## Três níveis
-
-| Nível | Documento | Uso |
+| Tarefa | Fonte principal | Leia junto |
 |---|---|---|
-| 1 | [Catálogo mestre](props/README.md) e [fundação](props/FOUNDATION.md) | Visão, escopo, taxonomia, contratos e prioridades |
-| 2 | Arquivos de [categorias](props/README.md#categorias) | Ficha compacta de cada família: silhueta, módulos, opções, randomização e aceitação |
-| 3 | [Specs individuais](props/specs/README.md) | Contratos detalhados por gerador ativo ou complexo, plano de geometria, presets e testes |
+| Escolher família, classificação ou reuso | [Catálogo](props/README.md) | [Matriz](props/DEPENDENCIES.md), [fichas L3](props/specs/README.md) |
+| Orientar novo gerador | [Fundação](props/FOUNDATION.md) | [Motores](engines/README.md), [contratos](systems/README.md) |
+| Rever fronteira, arquitetura ou comando | [Arquitetura](ARCHITECTURE.md) | [Clean code](CLEAN_CODE.md), [ADRs](decisions/README.md) |
+| Desenvolver um visual | [Visual](visual/README.md) | [Proveniência](research/README.md), [LOD](quality/LOD.md) |
+| Planejar controles e viewport | [Interface](interface/README.md) | [API de comandos](systems/AGENT_API.md), [diagramas](diagrams/README.md) |
+| Medir qualidade ou checar exportação | [Qualidade](quality/README.md) | [Interoperabilidade](systems/INTEROPERABILITY.md), [diagnósticos](systems/DIAGNOSTICS.md) |
+| Investigar herança dos estúdios | [Pesquisa](research/README.md) | [Auditoria](research/PROJECT_AUDIT.md), [referências visuais](visual/REFERENCES.md) |
 
-Estratégia híbrida: um arquivo gigante é difícil de revisar; um arquivo por cada família futura cria centenas de fichas prematuras e divergentes. Agrupar o backlog por categoria (nível 2); promover a uma ficha individual (nível 3) na entrada do desenvolvimento, ou antes se houver risco geométrico. L3 refina L2 sem alterar o ID; mudanças de contrato atualizam ambos. Regras comuns vivem na fundação. O estado de implementação pertence ao [roadmap](../ROADMAP.md).
-
-## Engenharia
-
-- [Arquitetura de pastas](ARCHITECTURE.md)
-- [Clean code obrigatório](CLEAN_CODE.md)
-- [AGENTS](../AGENTS.md)
-- [Roadmap](../ROADMAP.md)
-- [Changelog](../CHANGELOG.md)
-
-## Referências e limites
-
-- [PolyCraft README](https://github.com/raillen/polycraft/blob/main/README.md), [catálogo](https://github.com/raillen/polycraft/blob/main/docs/props/README.md), [fundação](https://github.com/raillen/polycraft/blob/main/docs/props/FUNDACAO_TECNICA.md).
-- [FloraGen README](https://github.com/raillen/flora-gen/blob/main/README.md), [contratos](https://github.com/raillen/flora-gen/blob/main/src/model/assets/contract.ts), [seed](https://github.com/raillen/flora-gen/blob/main/src/model/assets/seed.ts).
-- Demos indicadas pelo mantenedor: https://raillen.com/polycraft e https://raillen.com/flora-gen. A leitura direta não estava disponível nesta elaboração; decisões se baseiam nos arquivos dos repositórios, não em inspeção visual das demos.
+[Abrir atlas de impacto](ATLAS.md) · [Glossário](GLOSSARY.md) · [Instruções para agentes](../AGENTS.md)
