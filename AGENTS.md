@@ -2,7 +2,7 @@
 
 ## Antes de implementar
 
-1. Leia [README](README.md), [ROADMAP](ROADMAP.md) e as entradas pertinentes de [CHANGELOG](CHANGELOG.md).
+1. Leia [README](README.md), [atlas](docs/ATLAS.md), [ROADMAP](ROADMAP.md) e as entradas pertinentes de [CHANGELOG](CHANGELOG.md).
 2. Leia [arquitetura](docs/ARCHITECTURE.md), [clean code obrigatório](docs/CLEAN_CODE.md), [fundação](docs/props/FOUNDATION.md) e a ficha da família no [catálogo](docs/props/README.md).
 3. Consulte skills pertinentes em .agents/skills/ quando instaladas. Confira código e testes antes de alterar contratos. Não invente capacidades entregues.
 
@@ -25,13 +25,21 @@ Cada opção, função, funcionalidade e menu deve nascer como comando tipado no
 
 ## Skills e governança
 
-Quando disponíveis, use clean-code, lang-typescript, architecture-quality, refactoring, testing-quality, redesign-ui, accessibility, lang-css, nd-explain, docs-governance, living-docs-governance e generate-agents-md. O diretório .agents/skills/ ainda não foi instalado; as regras deste arquivo e de CLEAN_CODE valem imediatamente.
+Consulte as skills locais conforme a tarefa.
+
+| Tarefa | Skills |
+|---|---|
+| Contratos, revisão e refatoração | [clean-code](.agents/skills/clean-code/SKILL.md), [architecture-quality](.agents/skills/architecture-quality/SKILL.md), [lang-typescript](.agents/skills/lang-typescript/SKILL.md), [refactoring](.agents/skills/refactoring/SKILL.md) |
+| Geometria, módulos e seed | [procedural-geometry](.agents/skills/procedural-geometry/SKILL.md), [modular-assembly](.agents/skills/modular-assembly/SKILL.md), [deterministic-randomization](.agents/skills/deterministic-randomization/SKILL.md) |
+| Interface | [lang-css](.agents/skills/lang-css/SKILL.md), [accessibility](.agents/skills/accessibility/SKILL.md), [redesign-ui](.agents/skills/redesign-ui/SKILL.md) |
+| Material, exportação e aceite | [material-authoring](.agents/skills/material-authoring/SKILL.md), [asset-export](.agents/skills/asset-export/SKILL.md), [asset-quality](.agents/skills/asset-quality/SKILL.md), [testing-quality](.agents/skills/testing-quality/SKILL.md) |
+| Documentação e instruções | [docs-governance](.agents/skills/docs-governance/SKILL.md), [living-docs-governance](.agents/skills/living-docs-governance/SKILL.md), [generate-agents-md](.agents/skills/generate-agents-md/SKILL.md), [nd-explain](.agents/skills/nd-explain/SKILL.md) |
 
 README = mapa e comandos; ROADMAP = estado e aceite; CHANGELOG = histórico factual; AGENTS = constituição; docs = especificações. Não replique status em fichas. Atualize documentos afetados no mesmo trabalho, confira links e registre evidências. Use linguagem direta, instruções acionáveis e unidades explícitas.
 
 ## Verificação
 
-Quando o scaffold existir, execute npm test e npm run build; para motor 3D e UI, também teste fluxo em navegador WebGL, uma sessão gráfica por vez. Execute gates de arquitetura, catálogo, contratos e orçamento. Registre comandos, resultados e limitações; nunca declare testes não executados como aprovados.
+Na etapa documental, valide links, IDs, unidades, total do catálogo, tipos propostos e Mermaid. Quando o scaffold existir, execute npm test e npm run build; para motor 3D e UI, também teste fluxo em navegador WebGL, uma sessão gráfica por vez. Execute gates de arquitetura, catálogo, contratos e orçamento. Registre comandos, resultados e limitações; nunca declare testes não executados como aprovados.
 
 ## Referências de origem
 
