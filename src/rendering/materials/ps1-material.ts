@@ -125,6 +125,7 @@ uniform float uFogFar;
 uniform float uAffineStrength;
 uniform vec3 uEmissiveColor;
 uniform float uEmissiveIntensity;
+uniform float uSelfLit;
 
 varying vec2 vAffineUv;
 varying vec2 vPerspUv;
@@ -163,8 +164,9 @@ void main() {
 
   vec4 texel = texture2D(uMap, sampledUv);
 
-  // Combine Gouraud vertex illumination + metallic specular + part selection highlight
-  vec3 litLinear = texel.rgb * vGouraudLight + vGouraudSpec + uEmissiveColor * uEmissiveIntensity;
+  // Combine Gouraud vertex illumination + self-lit screen glow + metallic specular + part selection highlight
+  vec3 effectiveLight = mix(vGouraudLight, vec3(1.15), uSelfLit);
+  vec3 litLinear = texel.rgb * effectiveLight + vGouraudSpec + uEmissiveColor * uEmissiveIntensity;
 
   // Classic PlayStation 1 depth-cueing fog toward studio backdrop
   float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
@@ -197,13 +199,24 @@ export function createPs1ShaderMaterial(
     fragmentShader: PS1_FRAGMENT_SHADER,
     uniforms: {
       uMap: { value: albedoMap },
-      uUvRepeat: { value: new THREE.Vector2(spec.textureScale, spec.textureScale) },
+      uUvRepeat: {
+        value: new THREE.Vector2(
+          spec.preset === 'display-glass' ? 1 : spec.textureScale,
+          spec.preset === 'display-glass' ? 1 : spec.textureScale,
+        ),
+      },
       uMetalness: { value: effectiveMetalness },
       uRoughness: { value: effectiveRoughness },
       uEmissiveColor: {
         value: isHighlighted ? new THREE.Color(0xd97706) : new THREE.Color(0x000000),
       },
       uEmissiveIntensity: { value: isHighlighted ? 0.36 : 0.0 },
+      uSelfLit: {
+        value:
+          spec.preset === 'display-glass' && (spec.emissiveIntensity ?? 0) > 0
+            ? Math.min(1, spec.emissiveIntensity ?? 0)
+            : 0.0,
+      },
       uFogColor: sharedUniforms.uFogColor,
       uFogNear: sharedUniforms.uFogNear,
       uFogFar: sharedUniforms.uFogFar,

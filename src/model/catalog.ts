@@ -1,4 +1,6 @@
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
+import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
+import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
 
@@ -43,8 +45,8 @@ export const PROP_CATEGORIES: readonly PropCategoryDescriptor[] = [
   {
     id: 'electronics',
     label: 'Electronics',
-    description: 'Planned: monitors, terminals, and workstation devices.',
-    isImplemented: false,
+    description: 'Monitors, CRT terminals, retrofuturistic displays, and workstation devices.',
+    isImplemented: true,
   },
   {
     id: 'street',
@@ -92,14 +94,14 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'containers.crate',
+    id: CRATE_GENERATOR_ID,
     categoryId: 'containers',
     name: 'Crate',
-    summary: 'Planned P0 vertical slice: slatted wood, cardboard, and plastic stackable crates.',
-    generatorVersion: 1,
+    summary: 'Stackable modular crate with slatted wood, corrugated cardboard flaps, and ribbed plastic Euro variants, real hollow cavity, and rear-hinged lid articulation.',
+    generatorVersion: CRATE_GENERATOR_VERSION,
     budgetClass: 'simple',
     engines: ['panel', 'bevel', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'containers.bottle',
@@ -112,13 +114,63 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'planned',
   },
   {
-    id: 'electronics.monitor',
-    categoryId: 'electronics',
-    name: 'Monitor',
-    summary: 'Planned P0 vertical slice: display chassis, stand, and modular rear sockets.',
+    id: 'furniture.shelf',
+    categoryId: 'furniture',
+    name: 'Shelf / Bookcase',
+    summary: 'Planned P0 vertical slice: modular upright frame with configurable shelves and back panel.',
     generatorVersion: 1,
     budgetClass: 'simple',
     engines: ['panel', 'bevel', 'assembly'],
     status: 'planned',
+  },
+  {
+    id: 'furniture.cabinet',
+    categoryId: 'furniture',
+    name: 'Cabinet',
+    summary: 'Planned P0 vertical slice: modular storage cabinet with hinged doors, drawers, and handles.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'street.park-bench',
+    categoryId: 'street',
+    name: 'Park Bench',
+    summary: 'Planned P0 vertical slice: urban slatted timber bench with cast-iron or concrete side frames.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'sweep', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'street.street-bin',
+    categoryId: 'street',
+    name: 'Street Bin',
+    summary: 'Planned P0 vertical slice: urban waste bin with hooded opening, liner cavity, and ground anchor.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['revolution', 'panel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'street.street-light',
+    categoryId: 'street',
+    name: 'Street Light',
+    summary: 'Planned P0 vertical slice: urban lamp post with tapered column, curved arm, and luminaire housing.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: MONITOR_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Monitor',
+    summary: 'Parametric display generator supporting flat LCD, ultra-thin OLED, curved ultrawide, portrait vertical, classic CRT, green/amber phosphor terminals, Fallout/Jetsons retrofuturist pods, and broadcast PVM monitors.',
+    generatorVersion: MONITOR_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'revolution', 'sweep', 'assembly'],
+    status: 'implemented',
   },
 ] as const;

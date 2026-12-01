@@ -33,6 +33,8 @@ export type MaterialPresetId =
   | 'stone-marble'
   | 'fabric-woven'
   | 'leather-grain'
+  | 'cardboard-kraft'
+  | 'display-glass'
   | 'stylized-craft'
   | 'fantasy-ornate';
 
@@ -126,7 +128,7 @@ export const ARTISTIC_STYLES: readonly ArtisticStyleDescriptor[] = [
 export interface MaterialPresetDescriptor {
   readonly id: MaterialPresetId;
   readonly label: string;
-  readonly category: 'wood' | 'metal' | 'polymer' | 'stone' | 'textile' | 'stylized';
+  readonly category: 'wood' | 'metal' | 'polymer' | 'stone' | 'textile' | 'paper' | 'glass' | 'stylized';
   readonly defaultColor: string;
   readonly defaultRoughness: number;
   readonly defaultMetalness: number;
@@ -140,6 +142,8 @@ export interface MaterialPresetDescriptor {
     | 'marble'
     | 'fabric'
     | 'leather'
+    | 'cardboard'
+    | 'display-glass'
     | 'stylized'
     | 'ornate';
 }
@@ -263,6 +267,24 @@ export const MATERIAL_PRESETS: readonly MaterialPresetDescriptor[] = [
     grainPattern: 'leather',
   },
   {
+    id: 'cardboard-kraft',
+    label: 'Corrugated Cardboard',
+    category: 'paper',
+    defaultColor: '#b98d5c',
+    defaultRoughness: 0.88,
+    defaultMetalness: 0.0,
+    grainPattern: 'cardboard',
+  },
+  {
+    id: 'display-glass',
+    label: 'Display Screen Glass',
+    category: 'glass',
+    defaultColor: '#141a22',
+    defaultRoughness: 0.16,
+    defaultMetalness: 0.05,
+    grainPattern: 'display-glass',
+  },
+  {
     id: 'stylized-craft',
     label: 'Stylized Craft',
     category: 'stylized',
@@ -338,6 +360,15 @@ export interface PartMaterialSpec {
   readonly finish: SurfaceFinish;
   readonly grainDirection: 'horizontal' | 'vertical';
   readonly tintSeed: number;
+  readonly screenPattern?:
+    | 'off'
+    | 'generic-ui'
+    | 'phosphor-green'
+    | 'phosphor-amber'
+    | 'retro-radar'
+    | 'broadcast-bars'
+    | 'solid-color';
+  readonly emissiveIntensity?: number;
 }
 
 export interface MeshData {

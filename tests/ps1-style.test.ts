@@ -8,9 +8,13 @@ import {
   quantizeRgbaImageBufferPs1,
 } from '../src/core/color/ps1-quantize';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
+import { generateCrateAsset } from '../src/generators/containers/crate/generate';
+import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
+import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
+import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
 import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
 
@@ -139,6 +143,44 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     assert.ok(
       chairPs1.metrics.triangleCount < chairPbr.metrics.triangleCount * 0.65,
       `Expected PS1 chair tris (${chairPs1.metrics.triangleCount}) << PBR (${chairPbr.metrics.triangleCount})`,
+    );
+
+    const cratePbr = generateCrateAsset({
+      ...createDefaultCrateRecipe(0, 'ps1-budget'),
+      style: 'realistic-pbr',
+    });
+    const cratePs1 = generateCrateAsset({
+      ...createDefaultCrateRecipe(0, 'ps1-budget'),
+      style: 'retro-ps1',
+    });
+    assert.ok(
+      cratePs1.metrics.triangleCount < cratePbr.metrics.triangleCount * 0.55,
+      `Expected PS1 crate tris (${cratePs1.metrics.triangleCount}) << PBR (${cratePbr.metrics.triangleCount})`,
+    );
+
+    const monitorBase = createDefaultMonitorRecipe(0, 'ps1-budget');
+    const monitorParams = {
+      ...monitorBase.parameters,
+      displayType: 'retro-futurist' as const,
+      aspectRatio: '4:3' as const,
+      diagonalInches: 17,
+      bodyDepthMeters: 0.34,
+      bezelMeters: 0.032,
+      standStyle: 'swivel-tulip' as const,
+    };
+    const monitorPbr = generateMonitorAsset({
+      ...monitorBase,
+      style: 'realistic-pbr',
+      parameters: monitorParams,
+    });
+    const monitorPs1 = generateMonitorAsset({
+      ...monitorBase,
+      style: 'retro-ps1',
+      parameters: monitorParams,
+    });
+    assert.ok(
+      monitorPs1.metrics.triangleCount < monitorPbr.metrics.triangleCount * 0.65,
+      `Expected PS1 monitor tris (${monitorPs1.metrics.triangleCount}) << PBR (${monitorPbr.metrics.triangleCount})`,
     );
   });
 

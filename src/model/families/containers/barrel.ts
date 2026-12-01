@@ -558,6 +558,40 @@ export interface BarrelPresetDefinition {
 
 export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
   {
+    id: 'base-neutral',
+    name: 'Modelo Base (Neutro)',
+    description: 'Barril neutro mínimo fechado, sem aros metálicos, sem ranhuras, desgaste ou ferrugem, pronto para personalizar do zero.',
+    style: 'realistic-pbr',
+    seed: 'barrel-base-neutral',
+    parameters: {
+      variant: 'wood',
+      profileCurve: 'classic-sine',
+      heightMeters: 0.8,
+      endRadiusMeters: 0.24,
+      bulgeRatio: 1.08,
+      wallThicknessMeters: 0.02,
+      staveCount: 16,
+      staveGapMeters: 0.0,
+      bandCount: 0,
+      bandWidthMeters: 0.032,
+      bandThicknessMeters: 0.006,
+      topStyle: 'closed',
+      bodyMaterial: 'wood-painted',
+      bodyColor: '#9fa7b2',
+      bandMaterial: 'metal-steel',
+      bandColor: '#7c8591',
+      bodyRoughness: 0.74,
+      bodyMetalness: 0.0,
+      bandRoughness: 0.5,
+      bandMetalness: 0.8,
+      textureScale: 1.0,
+      finish: 'matte',
+      wearRatio: 0.0,
+      rustRatio: 0.0,
+      colorVariation: 0.0,
+    },
+  },
+  {
     id: 'medieval-oak',
     name: 'Medieval Oak Barrel',
     description: 'Classic coopered oak cask with 16 staves and 4 forged iron hoops.',
@@ -757,7 +791,7 @@ export function createDefaultBarrelRecipe(
   lod: AssetLod = 0,
   seed = DEFAULT_SEED,
 ): AssetRecipe<BarrelParameters> {
-  const firstPreset = BARREL_PRESETS[0];
+  const firstPreset = BARREL_PRESETS.find((preset) => preset.id === 'medieval-oak') ?? BARREL_PRESETS[0];
   const mergedParams: BarrelParameters = firstPreset
     ? ({ ...BARREL_DEFAULT_PARAMETERS, ...firstPreset.parameters } as BarrelParameters)
     : { ...BARREL_DEFAULT_PARAMETERS };

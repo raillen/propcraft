@@ -832,6 +832,44 @@ export interface TablePresetDefinition {
 
 export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
   {
+    id: 'base-neutral',
+    name: 'Modelo Base (Neutro)',
+    description: 'Mesa neutra mínima (tampo reto + 4 pernas retas, sem saia, travessa, ferragens ou desgaste) para personalizar do zero.',
+    style: 'realistic-pbr',
+    seed: 'table-base-neutral',
+    parameters: {
+      widthMeters: 1.4,
+      depthMeters: 0.8,
+      heightMeters: 0.75,
+      topThicknessMeters: 0.035,
+      topShape: 'rectangle',
+      cornerRadiusMeters: 0.04,
+      bevelMeters: 0.0,
+      baseStyle: 'four-legs',
+      legProfile: 'square',
+      legWidthMeters: 0.05,
+      legInsetMeters: 0.08,
+      legTiltDegrees: 0,
+      legTaperRatio: 1.0,
+      hasApron: false,
+      hasCrossbar: false,
+      hasHardware: false,
+      topMaterial: 'wood-painted',
+      topColor: '#a6adb7',
+      structureMaterial: 'wood-painted',
+      structureColor: '#8d95a1',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#7c8591',
+      topRoughness: 0.72,
+      structureRoughness: 0.72,
+      structureMetalness: 0.0,
+      textureScale: 1.0,
+      finish: 'matte',
+      wearRatio: 0.0,
+      colorVariation: 0.0,
+    },
+  },
+  {
     id: 'modern-dining',
     name: 'Modern Dining Table',
     description: 'Clean rounded-rectangle oak top over tapered dark walnut legs.',
@@ -1362,7 +1400,7 @@ export function createDefaultTableRecipe(
   lod: AssetLod = 0,
   seed = DEFAULT_SEED,
 ): AssetRecipe<TableParameters> {
-  const firstPreset = TABLE_PRESETS[0];
+  const firstPreset = TABLE_PRESETS.find((preset) => preset.id === 'modern-dining') ?? TABLE_PRESETS[0];
   const mergedParams: TableParameters = firstPreset
     ? ({ ...TABLE_DEFAULT_PARAMETERS, ...firstPreset.parameters } as TableParameters)
     : { ...TABLE_DEFAULT_PARAMETERS };

@@ -91,23 +91,37 @@ export function exportAssetToGlb(asset: AssetResult): Uint8Array {
       part.material.baseColor,
       part.material.roughness,
       part.material.metalness,
+      part.material.screenPattern ?? '',
+      part.material.emissiveIntensity ?? 0,
     ]);
     let materialIndex = materialIndexByKey.get(matKey);
     if (materialIndex === undefined) {
       materialIndex = materials.length;
       materialIndexByKey.set(matKey, materialIndex);
+      const baseLinear = hexToLinearRgba(part.material.baseColor);
+      const emissiveScale = Math.max(0, Math.min(1, part.material.emissiveIntensity ?? 0));
       materials.push({
         name: `${part.materialSlot}_${part.material.preset}`,
         pbrMetallicRoughness: {
-          baseColorFactor: hexToLinearRgba(part.material.baseColor),
+          baseColorFactor: baseLinear,
           metallicFactor: Math.max(0, Math.min(1, part.material.metalness)),
           roughnessFactor: Math.max(0.04, Math.min(1, part.material.roughness)),
         },
+        ...(emissiveScale > 0
+          ? {
+              emissiveFactor: [
+                baseLinear[0] * emissiveScale,
+                baseLinear[1] * emissiveScale,
+                baseLinear[2] * emissiveScale,
+              ],
+            }
+          : {}),
         extras: {
           preset: part.material.preset,
           finish: part.material.finish,
           wear: part.material.wear,
           rust: part.material.rust,
+          ...(part.material.screenPattern ? { screenPattern: part.material.screenPattern } : {}),
         },
       });
     }

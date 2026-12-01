@@ -2,6 +2,34 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.7-monitor] — 2026-11-30
+
+### Added
+- **Família 5 — Monitor (`electronics.monitor`) (`src/model/families/electronics/monitor.ts`, `src/generators/electronics/monitor/`)**:
+  - **7 arquiteturas distintas**: `lcd` (tela plana moderna com moldura recuada e traseira ventilada), `ultra-thin` (OLED ultrafino quase sem borda com perfil lâmina), `curved` (tela curva widescreen/ultrawide com arco cilíndrico real e raio `0.8–3.0 m`), `crt` (monitor CRT bege clássico anos 90 com tubo convexo, carcaça loftada afunilada, botões OSD e base giratória), `retro-terminal` (terminal de fósforo verde P1 / âmbar P3 estilo anos 70/80 com grade frontal, dials rotativos e console inclinado), `retro-futurist` (arquétipos Atompunk estilo Fallout com quebra-sol blindado/aletas/interruptores e Space-Age estilo Jetsons/Philco Predicta em cápsula arredondada sobre pedestal tulipa cromado) e `broadcast-pvm` (monitor CRT de estúdio estilo Sony PVM/BVM com tubo cilíndrico, alças cromadas tubulares, 5 potenciômetros de calibração e barras SMPTE).
+  - **Orientação, ergonomia e suportes**: alternância `landscape` / `portrait` (monitor vertical), diagonais `10"–49"` convertidas com precisão métrica nas proporções `4:3`, `16:9`, `21:9` e `32:9`, inclinação `-10°` a `+20°` com proteção automática contra penetração no piso, quebra-sol opcional (`hasHood`) e **7 suportes** (`pedestal`, `dual-feet`, `swivel-tulip`, `tripod-atomic`, `ergonomic-arm`, `desk-console` e `wall` com conector `wall-back`).
+  - **Material emissivo compartilhado `display-glass` e 7 padrões procedurais de tela (`src/model/assets/contract.ts`, `src/rendering/materials/procedural-textures.ts`, `material-library.ts`, `ps1-material.ts`, `src/export/asset-glb.ts`)**: `off`, `generic-ui`, `phosphor-green` (CLI fósforo P1 com scanlines), `phosphor-amber` (CLI fósforo P3), `retro-radar` (radar/osciloscópio retrofuturista), `broadcast-bars` (barras de cor SMPTE) e `solid-color`, com emissão PBR, suporte self-lit no shader `retro-ps1` e exportação `emissiveFactor` em GLB 2.0 (totalizando 17 materiais compartilhados).
+  - **12 presets oficiais (totalizando 58 presets no catálogo)** com `base-neutral` (`Modelo Base (Neutro)`) na primeira posição (`modern-lcd-24`, `ultrathin-oled-27`, `curved-ultrawide-34`, `super-ultrawide-49`, `vertical-dev-27`, `classic-crt-90s`, `green-phosphor-terminal`, `amber-phosphor-terminal`, `fallout-atompunk-terminal`, `jetsons-spaceage-pod` e `broadcast-pvm-sony`).
+  - **Suíte dedicada `tests/monitor.test.ts`** e atualização de `tests/core-architecture.test.ts`, `tests/export.test.ts` e `tests/ps1-style.test.ts` (**49/49 testes aprovados**), cobrindo diagonais/proporções/orientações, 7 arquiteturas × 7 suportes × inclinações extremas, validações semânticas, 4 estilos, redução progressiva LOD0–2, 5 seeds fixas, 100 seeds property-based e round-trip GLB 2.0.
+
+### Fixed
+- **Polimento geométrico do Monitor após inspeção WebGL**: ancoragem firme das aletas laterais e crista superior retrofuturistas sobre a carenagem frontal larga, encaixe das aletas de ventilação do CRT clássico sobre o colar superior sem flutuação, dimensionamento interno do quebra-sol do `broadcast-pvm` entre as alças cromadas externas sem intersecção, e ajuste da base giratória do CRT clássico.
+
+## [0.1.6-crate] — 2026-11-30
+
+### Added
+- **Família 4 — Caixa (`containers.crate`) (`src/model/families/containers/crate.ts`, `src/generators/containers/crate/generate.ts`)**:
+  - **3 variantes estruturais**: `wood` (paredes ripadas com frestas reais, postes internos nos cantos, travessas perimetrais externas, diagonais faceadas e cantoneiras metálicas em L), `cardboard` (papelão kraft ondulado com abas fechadas + fita adesiva polimérica lisa + etiqueta de envio, 4 abas abertas inclinadas ou tampa articulada tipo mailer) e `plastic` (caixa logística padrão Euro com alças laterais vazadas abaixo do colar de empilhamento, nervuras estruturais verticais/cinturão central e tampa encaixada com travas).
+  - **3 modos de tampa e articulação real**: `open` (cavidade interna oca visível em LOD0–2), `closed` (com suporte superior `lid-top`) e `hinged` (articulação angular `0°–120°` em eixo X traseiro com dobradiças metálicas e fecho frontal).
+  - **Empilhamento e conectores**: `stack-bottom` (`Y=0`) e `stack-top` (`Y=height`), além de `interior-bottom` e `lid-top` condicional, validados em empilhamento vertical sem penetração.
+  - **9 presets oficiais (totalizando 46 presets no catálogo)** com `base-neutral` (`Modelo Base (Neutro)`) na primeira posição (`wooden-cargo`, `cardboard-parcel`, `plastic-euro`, `hinged-supply`, `fruit-market`, `cardboard-open`, `plastic-tool-tote` e `fantasy-cargo`).
+  - **Novo material PBR compartilhado (`cardboard-kraft`)**: textura procedural de papelão ondulado com micro-ondulação e fibras recicladas (`src/model/assets/contract.ts`, `src/rendering/materials/procedural-textures.ts`), totalizando 16 materiais compartilhados.
+  - **Suíte dedicada `tests/crate.test.ts`** e atualização de `tests/core-architecture.test.ts`, `tests/export.test.ts` e `tests/ps1-style.test.ts` (**43/43 testes aprovados**), cobrindo 3×3 variantes/tampas, empilhamento vertical, validações semânticas, 4 estilos (incluindo `retro-ps1`), LOD2 ≤ 300 triângulos (`96 tris`), 5 seeds fixas, 100 seeds property-based e round-trip GLB 2.0.
+
+### Fixed
+- **Invariante de chanfro em cantos arredondados (`src/generators/shared/panel.ts`)**: `buildExtrudedPanelMesh` agora limita `safeBevelHalfSpan` ao raio de curvatura do canto para evitar inversão de winding em tábuas estreitas sob `cartoon-cozy` e `stylized-hq`.
+- **Polimento geométrico da Caixa após inspeção WebGL**: alinhamento exato das diagonais de madeira ao plano das travessas externas, reposicionamento do recorte vazado das alças plásticas abaixo do colar superior e acabamento polimérico liso para fita adesiva nas caixas de papelão.
+
 ## [0.1.5-retro-ps1] — 2026-11-30
 
 ### Added
@@ -12,6 +40,7 @@ Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm cont
   - **Shader GLSL GTE/GPU (`src/rendering/materials/ps1-material.ts`)**: vertex snapping em espaço de tela estilo GTE, mapeamento de textura afim (sem correção de perspectiva), iluminação Gouraud por vértice, névoa de distância sincronizada ao tema e quantização RGB555 com dithering 4×4.
   - **Rasterização ~256p pixelada no viewport (`src/rendering/viewport/studio-viewport.ts`)**: escala automática para resolução interna estilo PS1 com `image-rendering: pixelated` e névoa de distância PS1, restaurando renderização HD ao trocar para estilos modernos.
   - **Suíte dedicada `tests/ps1-style.test.ts`** (37/37 testes passando) cobrindo matriz 4×4, quantização RGB555, redução de triângulos nas 3 famílias e round-trip de exportação GLB/OBJ/JSON/HTML.
+- **Modelo Base (Neutro) (`base-neutral`) adicionado no topo de `Modelos prontos` de cada categoria** (`furniture.table`, `containers.barrel` e `furniture.chair`, totalizando 16 mesas, 7 barris e 14 cadeiras): presets neutros em acabamento fosco sem opcionais ativos (sem saia, travessas, ferragens, aros metálicos, braços, estofamento, inclinação ou desgaste) para começar personalizações do zero sem precisar desligar controles.
 
 ## [0.1.4-studio-ui] — 2026-11-30
 

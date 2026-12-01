@@ -56,11 +56,13 @@ function configureTexture(
   repeat: number,
   maxAnisotropy: number,
   pixelated = false,
+  clampEdge = false,
 ): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(repeat, repeat);
+  const wrap = clampEdge ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  texture.wrapS = wrap;
+  texture.wrapT = wrap;
+  texture.repeat.set(clampEdge ? 1 : repeat, clampEdge ? 1 : repeat);
   if (pixelated) {
     texture.minFilter = THREE.NearestFilter;
     texture.magFilter = THREE.NearestFilter;
@@ -387,6 +389,295 @@ export function buildProceduralTextureSet(
       roughCtx.arc(cx, cy, rad, 0, Math.PI * 2);
       roughCtx.fill();
     }
+  } else if (preset.grainPattern === 'cardboard') {
+    // Corrugated kraft paper: subtle micro-fluting lines + recycled pulp fiber flecks
+    const flutePitch = 6;
+    for (let p = 0; p < size; p += flutePitch) {
+      albedoCtx.fillStyle = 'rgba(62, 40, 20, 0.055)';
+      bumpCtx.fillStyle = 'rgba(104, 104, 104, 0.34)';
+      if (isHorizontal) {
+        albedoCtx.fillRect(0, p, size, 2.2);
+        bumpCtx.fillRect(0, p, size, 2.6);
+      } else {
+        albedoCtx.fillRect(p, 0, 2.2, size);
+        bumpCtx.fillRect(p, 0, 2.6, size);
+      }
+      albedoCtx.fillStyle = 'rgba(250, 232, 202, 0.04)';
+      bumpCtx.fillStyle = 'rgba(150, 150, 150, 0.28)';
+      if (isHorizontal) {
+        albedoCtx.fillRect(0, p + 3, size, 1.8);
+        bumpCtx.fillRect(0, p + 3, size, 2.0);
+      } else {
+        albedoCtx.fillRect(p + 3, 0, 1.8, size);
+        bumpCtx.fillRect(p + 3, 0, 2.0, size);
+      }
+    }
+    // Recycled kraft paper pulp flecks & fibrous mottling
+    for (let i = 0; i < 650; i += 1) {
+      const fx = rng.nextFloat() * size;
+      const fy = rng.nextFloat() * size;
+      const len = rng.nextRange(1.2, 5.5);
+      const dark = rng.nextBoolean(0.62);
+      albedoCtx.fillStyle = dark ? 'rgba(54, 34, 18, 0.085)' : 'rgba(246, 224, 192, 0.07)';
+      albedoCtx.fillRect(fx, fy, len, rng.nextRange(0.7, 1.6));
+      bumpCtx.fillStyle = dark ? 'rgba(112, 112, 112, 0.22)' : 'rgba(142, 142, 142, 0.22)';
+      bumpCtx.fillRect(fx, fy, len, 1.2);
+    }
+  } else if (preset.grainPattern === 'display-glass') {
+    const pattern = spec.screenPattern ?? 'off';
+    if (pattern === 'off') {
+      const grad = albedoCtx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, `rgb(${clampByte(baseR + 10)},${clampByte(baseG + 14)},${clampByte(baseB + 18)})`);
+      grad.addColorStop(0.55, `rgb(${baseR},${baseG},${baseB})`);
+      grad.addColorStop(1, `rgb(${clampByte(baseR - 8)},${clampByte(baseG - 8)},${clampByte(baseB - 6)})`);
+      albedoCtx.fillStyle = grad;
+      albedoCtx.fillRect(0, 0, size, size);
+    } else if (pattern === 'solid-color') {
+      albedoCtx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+      albedoCtx.fillRect(0, 0, size, size);
+      const vig = albedoCtx.createRadialGradient(size * 0.5, size * 0.5, size * 0.2, size * 0.5, size * 0.5, size * 0.72);
+      vig.addColorStop(0, 'rgba(255,255,255,0.08)');
+      vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+      albedoCtx.fillStyle = vig;
+      albedoCtx.fillRect(0, 0, size, size);
+    } else if (pattern === 'generic-ui') {
+      // Modern dark-mode studio workspace (generic non-trademarked UI layout)
+      albedoCtx.fillStyle = '#0f1722';
+      albedoCtx.fillRect(0, 0, size, size);
+      // Top app bar
+      albedoCtx.fillStyle = '#182436';
+      albedoCtx.fillRect(0, 0, size, 18);
+      albedoCtx.fillStyle = '#38bdf8';
+      albedoCtx.fillRect(8, 6, 16, 6);
+      albedoCtx.fillStyle = '#475569';
+      albedoCtx.fillRect(32, 7, 26, 4);
+      albedoCtx.fillRect(66, 7, 22, 4);
+      albedoCtx.fillRect(96, 7, 28, 4);
+      // Left sidebar
+      albedoCtx.fillStyle = '#131d2c';
+      albedoCtx.fillRect(0, 18, 52, size - 32);
+      for (let row = 0; row < 10; row += 1) {
+        const y = 26 + row * 18;
+        albedoCtx.fillStyle = row === 2 ? '#0ea5e9' : '#334155';
+        albedoCtx.fillRect(8, y, 24 + ((row * 13) % 14), 5);
+        albedoCtx.fillStyle = '#1e293b';
+        albedoCtx.fillRect(8, y + 7, 34, 3);
+      }
+      // Center canvas/editor card
+      albedoCtx.fillStyle = '#162233';
+      albedoCtx.fillRect(60, 26, 128, 140);
+      albedoCtx.strokeStyle = '#25354c';
+      albedoCtx.lineWidth = 1;
+      albedoCtx.strokeRect(60.5, 26.5, 127, 139);
+      // Abstract wireframe / chart graphic in main viewport
+      albedoCtx.strokeStyle = '#38bdf8';
+      albedoCtx.lineWidth = 2;
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(72, 136);
+      albedoCtx.lineTo(96, 102);
+      albedoCtx.lineTo(122, 118);
+      albedoCtx.lineTo(148, 66);
+      albedoCtx.lineTo(176, 84);
+      albedoCtx.stroke();
+      albedoCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(72, 136);
+      albedoCtx.lineTo(96, 102);
+      albedoCtx.lineTo(122, 118);
+      albedoCtx.lineTo(148, 66);
+      albedoCtx.lineTo(176, 84);
+      albedoCtx.lineTo(176, 152);
+      albedoCtx.lineTo(72, 152);
+      albedoCtx.closePath();
+      albedoCtx.fill();
+      // Right inspector pane
+      albedoCtx.fillStyle = '#131d2c';
+      albedoCtx.fillRect(194, 26, 54, 140);
+      for (let row = 0; row < 6; row += 1) {
+        const y = 34 + row * 20;
+        albedoCtx.fillStyle = '#64748b';
+        albedoCtx.fillRect(200, y, 28, 3);
+        albedoCtx.fillStyle = '#0f1722';
+        albedoCtx.fillRect(200, y + 6, 42, 6);
+        albedoCtx.fillStyle = row % 2 === 0 ? '#14b8a6' : '#38bdf8';
+        albedoCtx.fillRect(200, y + 6, 14 + ((row * 9) % 24), 6);
+      }
+      // Bottom timeline / console strip
+      albedoCtx.fillStyle = '#111a28';
+      albedoCtx.fillRect(60, 174, 188, 64);
+      for (let track = 0; track < 4; track += 1) {
+        const ty = 182 + track * 13;
+        albedoCtx.fillStyle = '#1e293b';
+        albedoCtx.fillRect(66, ty, 176, 8);
+        albedoCtx.fillStyle = track === 0 ? '#14b8a6' : track === 1 ? '#f59e0b' : '#38bdf8';
+        albedoCtx.fillRect(74 + track * 18, ty + 1, 56 + ((track * 17) % 34), 6);
+      }
+      // Bottom status bar
+      albedoCtx.fillStyle = '#0c4a6e';
+      albedoCtx.fillRect(0, size - 12, size, 12);
+    } else if (pattern === 'phosphor-green' || pattern === 'phosphor-amber') {
+      const isGreen = pattern === 'phosphor-green';
+      const bgHex = isGreen ? '#04140a' : '#180c02';
+      const fgBright = isGreen ? '#38ff7a' : '#ffba3b';
+      const fgMid = isGreen ? '#19b852' : '#d6821c';
+      const fgDim = isGreen ? '#0b4d24' : '#5e3409';
+
+      albedoCtx.fillStyle = bgHex;
+      albedoCtx.fillRect(0, 0, size, size);
+      // Phosphor central glow
+      const glow = albedoCtx.createRadialGradient(size * 0.5, size * 0.5, 10, size * 0.5, size * 0.5, size * 0.66);
+      glow.addColorStop(0, isGreen ? 'rgba(42, 255, 118, 0.22)' : 'rgba(255, 174, 48, 0.22)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0.65)');
+      albedoCtx.fillStyle = glow;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Header frame box
+      albedoCtx.strokeStyle = fgMid;
+      albedoCtx.lineWidth = 2;
+      albedoCtx.strokeRect(14, 14, size - 28, size - 28);
+      albedoCtx.fillStyle = fgMid;
+      albedoCtx.fillRect(14, 14, size - 28, 16);
+      albedoCtx.fillStyle = bgHex;
+      albedoCtx.fillRect(22, 19, 64, 6);
+      albedoCtx.fillRect(184, 19, 44, 6);
+
+      // Simulated monospace terminal text lines + blinking block cursor
+      for (let line = 0; line < 14; line += 1) {
+        const y = 42 + line * 13;
+        if (line === 6) {
+          albedoCtx.fillStyle = fgDim;
+          albedoCtx.fillRect(22, y + 3, size - 44, 2);
+          continue;
+        }
+        albedoCtx.fillStyle = line === 0 || line === 13 ? fgBright : fgMid;
+        // Prompt chevron block
+        albedoCtx.fillRect(22, y, 6, 5);
+        // Segmented monospace words
+        let x = 34;
+        const segments = 2 + Math.floor(rng.nextFloat() * 4);
+        for (let s = 0; s < segments && x < size - 42; s += 1) {
+          const w = 14 + Math.floor(rng.nextFloat() * 38);
+          albedoCtx.fillRect(x, y, Math.min(w, size - 32 - x), 5);
+          x += w + 8;
+        }
+        if (line === 13) {
+          albedoCtx.fillStyle = fgBright;
+          albedoCtx.fillRect(Math.min(x + 2, size - 34), y - 1, 8, 7);
+        }
+      }
+
+      // Authentic horizontal CRT scanlines
+      albedoCtx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      for (let sy = 0; sy < size; sy += 3) {
+        albedoCtx.fillRect(0, sy, size, 1.2);
+      }
+    } else if (pattern === 'retro-radar') {
+      // Atompunk / Fallout / Space-Age glowing vector scope & diagnostic bars
+      albedoCtx.fillStyle = '#041610';
+      albedoCtx.fillRect(0, 0, size, size);
+      const glow = albedoCtx.createRadialGradient(size * 0.42, size * 0.5, 8, size * 0.5, size * 0.5, size * 0.68);
+      glow.addColorStop(0, 'rgba(54, 255, 168, 0.24)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
+      albedoCtx.fillStyle = glow;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Outer bezel frame
+      albedoCtx.strokeStyle = '#2cf59b';
+      albedoCtx.lineWidth = 2;
+      albedoCtx.strokeRect(12, 12, size - 24, size - 24);
+
+      // Left circular vector radar scope
+      const cx = 92;
+      const cy = 114;
+      albedoCtx.strokeStyle = 'rgba(44, 245, 155, 0.42)';
+      albedoCtx.lineWidth = 1.4;
+      for (const rad of [20, 40, 60]) {
+        albedoCtx.beginPath();
+        albedoCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        albedoCtx.stroke();
+      }
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(cx - 64, cy);
+      albedoCtx.lineTo(cx + 64, cy);
+      albedoCtx.moveTo(cx, cy - 64);
+      albedoCtx.lineTo(cx, cy + 64);
+      albedoCtx.stroke();
+      // Sweeping radar wedge + glowing blips
+      albedoCtx.fillStyle = 'rgba(56, 255, 168, 0.26)';
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(cx, cy);
+      albedoCtx.arc(cx, cy, 60, -0.85, -0.2);
+      albedoCtx.closePath();
+      albedoCtx.fill();
+      albedoCtx.fillStyle = '#7dffbf';
+      for (const [bx, by] of [[cx + 26, cy - 28], [cx - 32, cy + 16], [cx + 12, cy + 36]]) {
+        albedoCtx.beginPath();
+        albedoCtx.arc(bx ?? cx, by ?? cy, 3.2, 0, Math.PI * 2);
+        albedoCtx.fill();
+      }
+
+      // Right diagnostic gauges
+      for (let g = 0; g < 6; g += 1) {
+        const gy = 30 + g * 24;
+        albedoCtx.strokeStyle = '#25c982';
+        albedoCtx.lineWidth = 1.2;
+        albedoCtx.strokeRect(168, gy, 64, 14);
+        const fillW = 18 + ((g * 23) % 42);
+        albedoCtx.fillStyle = g === 4 ? '#facc15' : '#38ff9e';
+        albedoCtx.fillRect(171, gy + 3, fillW, 8);
+      }
+
+      // Bottom oscilloscope sine wave
+      albedoCtx.strokeStyle = '#6bffb8';
+      albedoCtx.lineWidth = 2.2;
+      albedoCtx.beginPath();
+      for (let x = 22; x <= size - 22; x += 4) {
+        const t = (x - 22) / (size - 44);
+        const y = 210 + Math.sin(t * Math.PI * 6) * 14 * Math.sin(t * Math.PI);
+        if (x === 22) albedoCtx.moveTo(x, y);
+        else albedoCtx.lineTo(x, y);
+      }
+      albedoCtx.stroke();
+
+      // CRT scanlines
+      albedoCtx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      for (let sy = 0; sy < size; sy += 3) {
+        albedoCtx.fillRect(0, sy, size, 1.2);
+      }
+    } else if (pattern === 'broadcast-bars') {
+      // Classic SMPTE studio calibration color bars + lower pluge strip
+      const topColors = ['#c8c8c8', '#d4d428', '#28d4d4', '#28c828', '#c828c8', '#d42828', '#2828d4'];
+      const barW = size / topColors.length;
+      const topH = Math.round(size * 0.68);
+      topColors.forEach((col, idx) => {
+        albedoCtx.fillStyle = col;
+        albedoCtx.fillRect(idx * barW, 0, Math.ceil(barW), topH);
+      });
+      const midColors = ['#2828d4', '#161616', '#c828c8', '#161616', '#28d4d4', '#161616', '#c8c8c8'];
+      const midH = Math.round(size * 0.1);
+      midColors.forEach((col, idx) => {
+        albedoCtx.fillStyle = col;
+        albedoCtx.fillRect(idx * barW, topH, Math.ceil(barW), midH);
+      });
+      const botY = topH + midH;
+      const botH = size - botY;
+      albedoCtx.fillStyle = '#0e284c';
+      albedoCtx.fillRect(0, botY, size * 0.18, botH);
+      albedoCtx.fillStyle = '#ececec';
+      albedoCtx.fillRect(size * 0.18, botY, size * 0.18, botH);
+      albedoCtx.fillStyle = '#2d145c';
+      albedoCtx.fillRect(size * 0.36, botY, size * 0.18, botH);
+      albedoCtx.fillStyle = '#141414';
+      albedoCtx.fillRect(size * 0.54, botY, size * 0.46, botH);
+      // Aperture-grille scanlines
+      albedoCtx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      for (let sy = 0; sy < size; sy += 3) {
+        albedoCtx.fillRect(0, sy, size, 1);
+      }
+    }
+    // Display glass is optically smooth (flat neutral bump & low uniform roughness)
+    bumpCtx.fillStyle = 'rgb(128,128,128)';
+    bumpCtx.fillRect(0, 0, size, size);
   } else {
     // Painted subtle eggshell micro-texture
     for (let i = 0; i < 180; i += 1) {
@@ -401,8 +692,10 @@ export function buildProceduralTextureSet(
     }
   }
 
+  const isDisplayGlass = preset.grainPattern === 'display-glass';
+
   // Controlled edge wear & surface scratches
-  if (spec.wear > 0.02) {
+  if (!isDisplayGlass && spec.wear > 0.02) {
     const scratchCount = Math.round(spec.wear * 85);
     for (let s = 0; s < scratchCount; s += 1) {
       const x0 = rng.nextFloat() * size;
@@ -432,7 +725,7 @@ export function buildProceduralTextureSet(
   }
 
   // Rust & oxidation patina overlay with soft feathered radial falloff (avoids hard roughness spots)
-  if (spec.rust > 0.03) {
+  if (!isDisplayGlass && spec.rust > 0.03) {
     const rustBlobs = Math.round(spec.rust * 75);
     for (let r = 0; r < rustBlobs; r += 1) {
       const cx = rng.nextFloat() * size;
@@ -466,45 +759,47 @@ export function buildProceduralTextureSet(
   }
 
   if (style === 'retro-ps1') {
-    // Classic late-90s PS1 baked grime & edge darkening so 64x64 textures stay punchy without normal maps
-    const grimeCount = 110;
-    for (let g = 0; g < grimeCount; g += 1) {
-      const gx = Math.floor(rng.nextFloat() * 64) * 4;
-      const gy = Math.floor(rng.nextFloat() * 64) * 4;
-      const gw = Math.floor(rng.nextRange(1, 3.5)) * 4;
-      const gh = Math.floor(rng.nextRange(1, 3.5)) * 4;
-      const dark = rng.nextBoolean(0.62);
-      albedoCtx.fillStyle = dark ? 'rgba(14, 12, 10, 0.13)' : 'rgba(242, 232, 214, 0.08)';
-      albedoCtx.fillRect(gx, gy, gw, gh);
+    if (!isDisplayGlass) {
+      // Classic late-90s PS1 baked grime & edge darkening so 64x64 textures stay punchy without normal maps
+      const grimeCount = 110;
+      for (let g = 0; g < grimeCount; g += 1) {
+        const gx = Math.floor(rng.nextFloat() * 64) * 4;
+        const gy = Math.floor(rng.nextFloat() * 64) * 4;
+        const gw = Math.floor(rng.nextRange(1, 3.5)) * 4;
+        const gh = Math.floor(rng.nextRange(1, 3.5)) * 4;
+        const dark = rng.nextBoolean(0.62);
+        albedoCtx.fillStyle = dark ? 'rgba(14, 12, 10, 0.13)' : 'rgba(242, 232, 214, 0.08)';
+        albedoCtx.fillRect(gx, gy, gw, gh);
+      }
+
+      // Subtle baked border crevice AO along tile seams (iconic PSX texture-page feel)
+      const edgeGradTop = albedoCtx.createLinearGradient(0, 0, 0, 20);
+      edgeGradTop.addColorStop(0, 'rgba(10, 8, 6, 0.24)');
+      edgeGradTop.addColorStop(1, 'rgba(10, 8, 6, 0)');
+      albedoCtx.fillStyle = edgeGradTop;
+      albedoCtx.fillRect(0, 0, size, 20);
+
+      const edgeGradBot = albedoCtx.createLinearGradient(0, size - 20, 0, size);
+      edgeGradBot.addColorStop(0, 'rgba(10, 8, 6, 0)');
+      edgeGradBot.addColorStop(1, 'rgba(10, 8, 6, 0.24)');
+      albedoCtx.fillStyle = edgeGradBot;
+      albedoCtx.fillRect(0, size - 20, size, 20);
     }
-
-    // Subtle baked border crevice AO along tile seams (iconic PSX texture-page feel)
-    const edgeGradTop = albedoCtx.createLinearGradient(0, 0, 0, 20);
-    edgeGradTop.addColorStop(0, 'rgba(10, 8, 6, 0.24)');
-    edgeGradTop.addColorStop(1, 'rgba(10, 8, 6, 0)');
-    albedoCtx.fillStyle = edgeGradTop;
-    albedoCtx.fillRect(0, 0, size, 20);
-
-    const edgeGradBot = albedoCtx.createLinearGradient(0, size - 20, 0, size);
-    edgeGradBot.addColorStop(0, 'rgba(10, 8, 6, 0)');
-    edgeGradBot.addColorStop(1, 'rgba(10, 8, 6, 0.24)');
-    albedoCtx.fillStyle = edgeGradBot;
-    albedoCtx.fillRect(0, size - 20, size, 20);
 
     const ps1Size = 64;
     const ps1Albedo = downsampleCanvasToPs1(albedoCanvas, ps1Size, true);
     const ps1Bump = downsampleCanvasToPs1(bumpCanvas, ps1Size, false);
     const ps1Rough = downsampleCanvasToPs1(roughCanvas, ps1Size, false);
     return {
-      albedoMap: configureTexture(ps1Albedo, true, spec.textureScale, 1, true),
-      bumpMap: configureTexture(ps1Bump, false, spec.textureScale, 1, true),
-      roughnessMap: configureTexture(ps1Rough, false, spec.textureScale, 1, true),
+      albedoMap: configureTexture(ps1Albedo, true, spec.textureScale, 1, true, isDisplayGlass),
+      bumpMap: configureTexture(ps1Bump, false, spec.textureScale, 1, true, isDisplayGlass),
+      roughnessMap: configureTexture(ps1Rough, false, spec.textureScale, 1, true, isDisplayGlass),
     };
   }
 
   return {
-    albedoMap: configureTexture(albedoCanvas, true, spec.textureScale, maxAnisotropy),
-    bumpMap: configureTexture(bumpCanvas, false, spec.textureScale, maxAnisotropy),
-    roughnessMap: configureTexture(roughCanvas, false, spec.textureScale, maxAnisotropy),
+    albedoMap: configureTexture(albedoCanvas, true, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
+    bumpMap: configureTexture(bumpCanvas, false, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
+    roughnessMap: configureTexture(roughCanvas, false, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
   };
 }

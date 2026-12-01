@@ -184,10 +184,32 @@ export function buildExtrudedPanelMesh(options: ExtrudedPanelOptions): MeshData 
   );
   const count = contour.length;
 
+  const minHalfSpan = Math.min(widthMeters, depthMeters) * 0.5;
+  const cozyCorner =
+    shape === 'rectangle' || shape === 'square'
+      ? style === 'cartoon-cozy'
+        ? minHalfSpan * 0.08
+        : style === 'stylized-hq'
+          ? minHalfSpan * 0.025
+          : 0
+      : 0;
+  const activeCornerRadius =
+    shape === 'rounded-rectangle' && cornerRadiusMeters > 1e-4
+      ? Math.min(cornerRadiusMeters, minHalfSpan * 0.96)
+      : cozyCorner > 0.002
+        ? cozyCorner
+        : 0;
+
+  // Prevent corner arcs from inverting when radial bevel inset exceeds corner arc radius.
+  const safeBevelHalfSpan =
+    activeCornerRadius > 0
+      ? Math.min(minHalfSpan, activeCornerRadius * 0.82 / 0.35)
+      : minHalfSpan;
+
   const bevel = resolveBevelProfile({
     requestedBevelMeters: bevelMeters,
     thicknessMeters,
-    minHalfSpanMeters: Math.min(widthMeters, depthMeters) * 0.5,
+    minHalfSpanMeters: safeBevelHalfSpan,
     lod,
     style,
   });

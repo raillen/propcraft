@@ -101,8 +101,9 @@ describe('Prop Family 1: furniture.table', () => {
     }
   });
 
-  it('validates and generates all 15 official table presets without errors', () => {
-    assert.equal(TABLE_PRESETS.length, 15);
+  it('validates and generates all 16 official table presets without errors', () => {
+    assert.equal(TABLE_PRESETS.length, 16);
+    assert.equal(TABLE_PRESETS[0]?.id, 'base-neutral');
     for (const preset of TABLE_PRESETS) {
       const asset = assertHealthyTable(preset.parameters, {
         style: preset.style,
@@ -110,6 +111,16 @@ describe('Prop Family 1: furniture.table', () => {
       });
       assert.ok(asset.parts.length >= 2, `Preset ${preset.id} should have multiple semantic parts`);
     }
+
+    // Verify neutral base preset disables all optional menus & wear
+    const neutralTable = TABLE_PRESETS[0];
+    assert.ok(neutralTable);
+    assert.equal(neutralTable.parameters.hasApron, false);
+    assert.equal(neutralTable.parameters.hasCrossbar, false);
+    assert.equal(neutralTable.parameters.hasHardware, false);
+    assert.equal(neutralTable.parameters.bevelMeters, 0);
+    assert.equal(neutralTable.parameters.legTiltDegrees, 0);
+    assert.equal(neutralTable.parameters.wearRatio, 0);
 
     // Verify plastic bar and iron bar presets expose expected structural parts
     const plasticBar = TABLE_PRESETS.find((p) => p.id === 'plastic-bar-square');

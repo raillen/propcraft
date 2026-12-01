@@ -177,8 +177,9 @@ describe('Prop Family 3: furniture.chair', () => {
     assert.equal(basePartsSnapshot[1], basePartsSnapshot[2]);
   });
 
-  it('validates and generates all 13 official chair presets without errors', () => {
-    assert.equal(CHAIR_PRESETS.length, 13);
+  it('validates and generates all 14 official chair presets without errors', () => {
+    assert.equal(CHAIR_PRESETS.length, 14);
+    assert.equal(CHAIR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CHAIR_PRESETS) {
       const asset = assertHealthyChair(preset.parameters, {
         style: preset.style,
@@ -191,6 +192,16 @@ describe('Prop Family 3: furniture.chair', () => {
         `Preset ${preset.id} exceeds medium LOD0 budget: ${asset.metrics.triangleCount} tris`,
       );
     }
+
+    const neutralChair = CHAIR_PRESETS[0];
+    assert.ok(neutralChair);
+    assert.equal(neutralChair.parameters.hasArms, false);
+    assert.equal(neutralChair.parameters.upholstery, 'none');
+    assert.equal(neutralChair.parameters.hasStretcher, false);
+    assert.equal(neutralChair.parameters.hasHardware, false);
+    assert.equal(neutralChair.parameters.backTiltDegrees, 0);
+    assert.equal(neutralChair.parameters.legTiltDegrees, 0);
+    assert.equal(neutralChair.parameters.wearRatio, 0);
 
     // Verify pub bar stool exposes footrest ring
     const stool = CHAIR_PRESETS.find((p) => p.id === 'pub-bar-stool');

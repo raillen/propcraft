@@ -19,6 +19,17 @@ import {
   type BarrelParameters,
 } from '../model/families/containers/barrel';
 import {
+  computeCrateUsableWallHeight,
+  CRATE_DEFAULT_PARAMETERS,
+  CRATE_GENERATOR_ID,
+  CRATE_GENERATOR_VERSION,
+  CRATE_PARAMETER_SCHEMA,
+  createDefaultCrateRecipe,
+  validateCrateSemantics,
+  type CrateLidStyle,
+  type CrateParameters,
+} from '../model/families/containers/crate';
+import {
   CHAIR_DEFAULT_PARAMETERS,
   CHAIR_GENERATOR_ID,
   CHAIR_GENERATOR_VERSION,
@@ -27,6 +38,20 @@ import {
   validateChairSemantics,
   type ChairParameters,
 } from '../model/families/furniture/chair';
+import {
+  computeMonitorDisplayDimensions,
+  createDefaultMonitorRecipe,
+  isCrtMonitorType,
+  MONITOR_DEFAULT_PARAMETERS,
+  MONITOR_GENERATOR_ID,
+  MONITOR_GENERATOR_VERSION,
+  MONITOR_PARAMETER_SCHEMA,
+  validateMonitorSemantics,
+  type MonitorAspectRatio,
+  type MonitorDisplayType,
+  type MonitorOrientation,
+  type MonitorParameters,
+} from '../model/families/electronics/monitor';
 import {
   createDefaultTableRecipe,
   TABLE_DEFAULT_PARAMETERS,
@@ -37,6 +62,8 @@ import {
   type TableParameters,
 } from '../model/families/furniture/table';
 import { generateBarrelAsset } from './containers/barrel/generate';
+import { generateCrateAsset } from './containers/crate/generate';
+import { generateMonitorAsset } from './electronics/monitor/generate';
 import { generateChairAsset } from './furniture/chair/generate';
 import { generateTableAsset } from './furniture/table/generate';
 import {
@@ -398,6 +425,239 @@ export const CHAIR_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<ChairParameters>
   generate: generateChairAsset,
 };
 
+function repairCrateCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const variant = candidate['variant'];
+  const width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.55;
+  const depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.4;
+  const height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.35;
+  const lidStyle: CrateLidStyle =
+    candidate['lidStyle'] === 'closed' || candidate['lidStyle'] === 'hinged'
+      ? candidate['lidStyle']
+      : 'open';
+
+  // Enforce cardboard cannot have wood/plastic reinforcements without mutating locked fields
+  if (variant === 'cardboard' && !lockedSet.has('hasReinforcements')) {
+    candidate['hasReinforcements'] = false;
+  }
+
+  // Keep material presets coherent with variant when unlocked
+  if (variant === 'cardboard') {
+    if (!lockedSet.has('bodyMaterial')) candidate['bodyMaterial'] = 'cardboard-kraft';
+    if (!lockedSet.has('trimMaterial')) candidate['trimMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('bodyRoughness')) candidate['bodyRoughness'] = 0.88;
+    if (!lockedSet.has('wallThicknessMeters')) {
+      const curWall = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : 0.008;
+      candidate['wallThicknessMeters'] = Math.min(0.012, Math.max(0.005, curWall));
+    }
+  } else if (variant === 'plastic') {
+    if (!lockedSet.has('bodyMaterial')) candidate['bodyMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('trimMaterial')) candidate['trimMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('hardwareMaterial')) candidate['hardwareMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('hardwareMetalness')) candidate['hardwareMetalness'] = 0.0;
+    if (!lockedSet.has('bodyRoughness')) {
+      const curR = typeof candidate['bodyRoughness'] === 'number' ? candidate['bodyRoughness'] : 0.36;
+      candidate['bodyRoughness'] = Math.min(0.48, Math.max(0.24, curR));
+    }
+  } else if (variant === 'wood') {
+    const mat = candidate['bodyMaterial'];
+    if (!lockedSet.has('bodyMaterial') && typeof mat === 'string' && !mat.startsWith('wood-') && mat !== 'stylized-craft') {
+      candidate['bodyMaterial'] = 'wood-rustic';
+    }
+  }
+
+  // Keep wallThickness < min(w, d, h) / 3
+  const minDim = Math.min(width, depth, height);
+  const maxWall = Math.max(0.005, Math.floor((minDim / 3 - 0.002) * 1000) / 1000);
+  const curWall = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : 0.018;
+  if (!lockedSet.has('wallThicknessMeters') && curWall > maxWall) {
+    candidate['wallThicknessMeters'] = Math.max(0.005, maxWall);
+  }
+
+  // Ensure wood slat height >= 0.015 m
+  if (variant === 'wood') {
+    const safeWall = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : curWall;
+    const usableWallH = computeCrateUsableWallHeight(height, safeWall, lidStyle);
+    let slatCount = typeof candidate['slatCount'] === 'number' ? candidate['slatCount'] : 4;
+    let slatGap = typeof candidate['slatGapMeters'] === 'number' ? candidate['slatGapMeters'] : 0.004;
+
+    const slatHeightOf = (count: number, gap: number): number =>
+      (usableWallH - Math.max(0, count - 1) * gap) / Math.max(1, count);
+
+    if (slatHeightOf(slatCount, slatGap) < 0.015) {
+      if (!lockedSet.has('slatGapMeters')) {
+        slatGap = 0.002;
+        candidate['slatGapMeters'] = slatGap;
+      }
+      if (slatHeightOf(slatCount, slatGap) < 0.015 && !lockedSet.has('slatCount')) {
+        const maxSlats = Math.max(2, Math.floor((usableWallH + slatGap) / (0.016 + slatGap)));
+        slatCount = Math.min(slatCount, Math.max(2, maxSlats));
+        candidate['slatCount'] = slatCount;
+      }
+    }
+  }
+}
+
+export const CRATE_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<CrateParameters> = {
+  id: CRATE_GENERATOR_ID,
+  version: CRATE_GENERATOR_VERSION,
+  name: 'Crate',
+  schema: CRATE_PARAMETER_SCHEMA,
+  defaultParameters: CRATE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultCrateRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      CRATE_GENERATOR_ID,
+      CRATE_GENERATOR_VERSION,
+      CRATE_PARAMETER_SCHEMA,
+      validateCrateSemantics,
+    ) as ValidationResult<CrateParameters>,
+  validateSemantics: validateCrateSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      CRATE_PARAMETER_SCHEMA,
+      validateCrateSemantics,
+      repairCrateCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateCrateAsset,
+};
+
+function repairMonitorCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const displayType: MonitorDisplayType =
+    candidate['displayType'] === 'ultra-thin' ||
+    candidate['displayType'] === 'crt' ||
+    candidate['displayType'] === 'curved' ||
+    candidate['displayType'] === 'retro-terminal' ||
+    candidate['displayType'] === 'retro-futurist' ||
+    candidate['displayType'] === 'broadcast-pvm'
+      ? candidate['displayType']
+      : 'lcd';
+
+  const isCrt = isCrtMonitorType(displayType);
+
+  if (isCrt) {
+    if (!lockedSet.has('aspectRatio')) {
+      candidate['aspectRatio'] = '4:3';
+    }
+    if (!lockedSet.has('bodyDepthMeters')) {
+      const curD = typeof candidate['bodyDepthMeters'] === 'number' ? candidate['bodyDepthMeters'] : 0.36;
+      candidate['bodyDepthMeters'] = Math.max(0.24, Math.min(0.46, curD));
+    }
+    if (!lockedSet.has('diagonalInches')) {
+      const curDiag = typeof candidate['diagonalInches'] === 'number' ? candidate['diagonalInches'] : 17;
+      candidate['diagonalInches'] = Math.max(12, Math.min(21, Math.round(curDiag)));
+    }
+    if (!lockedSet.has('orientation')) {
+      candidate['orientation'] = 'landscape';
+    }
+    if (!lockedSet.has('bezelMeters')) {
+      const curB = typeof candidate['bezelMeters'] === 'number' ? candidate['bezelMeters'] : 0.032;
+      candidate['bezelMeters'] = Math.max(0.02, Math.min(0.045, curB));
+    }
+    if (!lockedSet.has('standHeightMeters')) {
+      const curH = typeof candidate['standHeightMeters'] === 'number' ? candidate['standHeightMeters'] : 0.08;
+      candidate['standHeightMeters'] = Math.max(0.05, Math.min(0.18, curH));
+    }
+  } else if (displayType === 'curved') {
+    if (!lockedSet.has('orientation')) {
+      candidate['orientation'] = 'landscape';
+    }
+    if (!lockedSet.has('aspectRatio') && candidate['aspectRatio'] === '4:3') {
+      candidate['aspectRatio'] = '21:9';
+    }
+    if (!lockedSet.has('diagonalInches')) {
+      const curDiag = typeof candidate['diagonalInches'] === 'number' ? candidate['diagonalInches'] : 34;
+      candidate['diagonalInches'] = Math.max(24, Math.min(49, Math.round(curDiag)));
+    }
+    if (!lockedSet.has('bodyDepthMeters')) {
+      candidate['bodyDepthMeters'] = 0.045;
+    }
+  } else if (displayType === 'ultra-thin') {
+    if (!lockedSet.has('bodyDepthMeters')) {
+      candidate['bodyDepthMeters'] = 0.016;
+    }
+    if (!lockedSet.has('bezelMeters')) {
+      candidate['bezelMeters'] = 0.004;
+    }
+  } else {
+    if (!lockedSet.has('bodyDepthMeters')) {
+      const curD = typeof candidate['bodyDepthMeters'] === 'number' ? candidate['bodyDepthMeters'] : 0.042;
+      candidate['bodyDepthMeters'] = Math.min(0.07, Math.max(0.025, curD));
+    }
+  }
+
+  const aspect: MonitorAspectRatio =
+    candidate['aspectRatio'] === '4:3' ||
+    candidate['aspectRatio'] === '21:9' ||
+    candidate['aspectRatio'] === '32:9'
+      ? candidate['aspectRatio']
+      : '16:9';
+  const orientation: MonitorOrientation =
+    candidate['orientation'] === 'portrait' ? 'portrait' : 'landscape';
+  const diag = typeof candidate['diagonalInches'] === 'number' ? candidate['diagonalInches'] : 24;
+  const dims = computeMonitorDisplayDimensions(diag, aspect, orientation);
+
+  if (displayType === 'curved' && !lockedSet.has('curvatureRadiusMeters')) {
+    const minRadius = Math.max(0.8, Math.ceil((dims.screenWidthMeters * 0.65) * 10) / 10);
+    const curR =
+      typeof candidate['curvatureRadiusMeters'] === 'number'
+        ? candidate['curvatureRadiusMeters']
+        : 1.5;
+    candidate['curvatureRadiusMeters'] = Math.min(3.0, Math.max(minRadius, curR));
+  }
+
+  const maxBezel = Math.max(0.003, Math.floor((Math.min(dims.screenWidthMeters, dims.screenHeightMeters) / 4 - 0.002) * 1000) / 1000);
+  const curBezel = typeof candidate['bezelMeters'] === 'number' ? candidate['bezelMeters'] : 0.012;
+  if (!lockedSet.has('bezelMeters') && curBezel > maxBezel) {
+    candidate['bezelMeters'] = Math.max(0.003, maxBezel);
+  }
+}
+
+export const MONITOR_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<MonitorParameters> = {
+  id: MONITOR_GENERATOR_ID,
+  version: MONITOR_GENERATOR_VERSION,
+  name: 'Monitor',
+  schema: MONITOR_PARAMETER_SCHEMA,
+  defaultParameters: MONITOR_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultMonitorRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      MONITOR_GENERATOR_ID,
+      MONITOR_GENERATOR_VERSION,
+      MONITOR_PARAMETER_SCHEMA,
+      validateMonitorSemantics,
+    ) as ValidationResult<MonitorParameters>,
+  validateSemantics: validateMonitorSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      MONITOR_PARAMETER_SCHEMA,
+      validateMonitorSemantics,
+      repairMonitorCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateMonitorAsset,
+};
+
 export interface GeneratorRegistry {
   listFamilies(): readonly FamilyGeneratorDescriptor[];
   getFamily(id: string): FamilyGeneratorDescriptor | undefined;
@@ -409,6 +669,8 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [BARREL_FAMILY_DESCRIPTOR.id, BARREL_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [CHAIR_FAMILY_DESCRIPTOR.id, CHAIR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [CRATE_FAMILY_DESCRIPTOR.id, CRATE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [MONITOR_FAMILY_DESCRIPTOR.id, MONITOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
   ]);
 
   return {

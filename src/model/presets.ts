@@ -4,6 +4,14 @@ import {
   BARREL_PRESETS,
 } from './families/containers/barrel';
 import {
+  CRATE_GENERATOR_ID,
+  CRATE_PRESETS,
+} from './families/containers/crate';
+import {
+  MONITOR_GENERATOR_ID,
+  MONITOR_PRESETS,
+} from './families/electronics/monitor';
+import {
   CHAIR_GENERATOR_ID,
   CHAIR_PRESETS,
 } from './families/furniture/chair';
@@ -44,6 +52,24 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...CHAIR_PRESETS.map((preset) => ({
     id: preset.id,
     generatorId: CHAIR_GENERATOR_ID,
+    name: preset.name,
+    description: preset.description,
+    style: preset.style,
+    seed: preset.seed,
+    parameters: preset.parameters as Partial<ParameterRecord>,
+  })),
+  ...CRATE_PRESETS.map((preset) => ({
+    id: preset.id,
+    generatorId: CRATE_GENERATOR_ID,
+    name: preset.name,
+    description: preset.description,
+    style: preset.style,
+    seed: preset.seed,
+    parameters: preset.parameters as Partial<ParameterRecord>,
+  })),
+  ...MONITOR_PRESETS.map((preset) => ({
+    id: preset.id,
+    generatorId: MONITOR_GENERATOR_ID,
     name: preset.name,
     description: preset.description,
     style: preset.style,

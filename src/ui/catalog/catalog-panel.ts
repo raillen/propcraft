@@ -9,6 +9,8 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'furniture.table': 'Mesas',
   'containers.barrel': 'Barris',
   'furniture.chair': 'Cadeiras',
+  'containers.crate': 'Caixas',
+  'electronics.monitor': 'Monitores',
 };
 
 export function getFamilyDisplayLabel(familyId: string, fallbackName: string): string {

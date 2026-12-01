@@ -129,8 +129,9 @@ describe('Prop Family 2: containers.barrel', () => {
     }
   });
 
-  it('validates and generates all 6 official barrel presets without errors', () => {
-    assert.equal(BARREL_PRESETS.length, 6);
+  it('validates and generates all 7 official barrel presets without errors', () => {
+    assert.equal(BARREL_PRESETS.length, 7);
+    assert.equal(BARREL_PRESETS[0]?.id, 'base-neutral');
     for (const preset of BARREL_PRESETS) {
       const asset = assertHealthyBarrel(preset.parameters, {
         style: preset.style,
@@ -138,6 +139,13 @@ describe('Prop Family 2: containers.barrel', () => {
       });
       assert.ok(asset.parts.length >= 2, `Preset ${preset.id} should have multiple parts`);
     }
+
+    const neutralBarrel = BARREL_PRESETS[0];
+    assert.ok(neutralBarrel);
+    assert.equal(neutralBarrel.parameters.bandCount, 0);
+    assert.equal(neutralBarrel.parameters.wearRatio, 0);
+    assert.equal(neutralBarrel.parameters.rustRatio, 0);
+    assert.equal(neutralBarrel.parameters.staveGapMeters, 0);
   });
 
   it('rejects semantically invalid barrel parameters', () => {
