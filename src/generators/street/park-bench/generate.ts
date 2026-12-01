@@ -1,0 +1,616 @@
+import {
+  degreesToRadians,
+  mergeMeshes,
+  rotateMeshEulerXYZ,
+  translateMesh,
+} from '../../../core/geometry/mesh-math';
+import { createComponentRng } from '../../../core/random/prng';
+import {
+  getMaterialPresetDescriptor,
+  type ArtisticStyleId,
+  type AssetLod,
+  type AssetRecipe,
+  type AssetResult,
+  type Diagnostic,
+  type MaterialPresetId,
+  type MeshData,
+  type PartMaterialSpec,
+  type VectorTuple,
+} from '../../../model/assets/contract';
+import {
+  computeParkBenchSlatWidths,
+  PARK_BENCH_GENERATOR_ID,
+  PARK_BENCH_GENERATOR_VERSION,
+  type ParkBenchParameters,
+} from '../../../model/families/street/park-bench';
+import { createAssemblyBuilder } from '../../shared/assembly';
+import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
+import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function buildBox(
+  w: number,
+  h: number,
+  d: number,
+  cx: number,
+  yBottom: number,
+  cz: number,
+  bevel: number,
+  lod: AssetLod,
+  style: ArtisticStyleId,
+): MeshData {
+  const effectiveStyle: ArtisticStyleId = lod === 2 ? 'realistic-pbr' : style;
+  const raw = buildExtrudedPanelMesh({
+    widthMeters: Math.max(0.002, w),
+    depthMeters: Math.max(0.002, d),
+    thicknessMeters: Math.max(0.002, h),
+    shape: 'rectangle',
+    bevelMeters: lod === 2 ? 0 : Math.min(bevel, Math.min(w, h, d) * 0.22),
+    lod,
+    style: effectiveStyle,
+    yBottomMeters: 0,
+  });
+  return translateMesh(raw, cx, yBottom, cz);
+}
+
+function buildMaterialSpec(
+  preset: MaterialPresetId,
+  baseColor: string,
+  roughness: number,
+  metalness: number,
+  p: ParkBenchParameters,
+  grainDirection: 'horizontal' | 'vertical',
+  tintSeed: number,
+): PartMaterialSpec {
+  const desc = getMaterialPresetDescriptor(preset);
+  const isMetal = desc.category === 'metal' || preset === 'fantasy-ornate';
+  return {
+    preset,
+    baseColor,
+    roughness: clamp(roughness, 0.12, 0.96),
+    metalness: isMetal ? clamp(metalness, 0, 1) : 0,
+    textureScale: p.textureScale,
+    wear: p.wearRatio,
+    rust: preset === 'metal-oxidized' ? clamp(p.wearRatio * 0.7, 0, 0.75) : 0,
+    colorVariation: p.colorVariation,
+    finish: p.finish,
+    grainDirection,
+    tintSeed,
+  };
+}
+
+function buildSideFrameMesh(
+  xPos: number,
+  p: ParkBenchParameters,
+  slatThick: number,
+  tiltRad: number,
+  seatFrontZ: number,
+  seatRearZ: number,
+  isOuter: boolean,
+  lod: AssetLod,
+  style: ArtisticStyleId,
+): { readonly frame: MeshData; readonly arm: MeshData | null } {
+  const seatUnderY = p.seatHeightMeters - slatThick;
+  const backTopY = seatUnderY + Math.cos(tiltRad) * (p.backHeightMeters + 0.06);
+  const backTopZ = seatRearZ - Math.sin(tiltRad) * (p.backHeightMeters + 0.06);
+  const backMidY = seatUnderY + Math.cos(tiltRad) * (p.backHeightMeters * 0.45);
+  const backMidZ = seatRearZ - Math.sin(tiltRad) * (p.backHeightMeters * 0.45);
+
+  if (p.frameStyle === 'metal') {
+    const tubeR = lod === 2 ? 0.017 : 0.018;
+    const legFrontZ = seatFrontZ - 0.04;
+    const legRearZ = seatRearZ + 0.025;
+    const footFlare = 0.032;
+    const padH = 0.012;
+    const parts: MeshData[] = [];
+
+    // Main swept cast-iron side leg + seat carrier + reclined backrest upright
+    const spinePath = buildFilletedPolyline({
+      points: [
+        [xPos, padH, legFrontZ + footFlare],
+        [xPos, seatUnderY - tubeR * 0.6, legFrontZ],
+        [xPos, seatUnderY - tubeR * 0.6, seatRearZ - 0.01],
+        [xPos, backTopY - 0.02, backTopZ],
+      ],
+      bendRadiusMeters: 0.055,
+      segmentsPerBend: lod === 0 ? 5 : 3,
+    });
+    parts.push(
+      buildSweepTubeMesh({
+        path: spinePath,
+        radiusXMeters: tubeR,
+        radiusYMeters: tubeR * 1.15,
+        crossSection: 'rounded-rect',
+        lod,
+        style,
+      }),
+    );
+
+    // Rear angled leg meeting seat rear & splayed back to floor
+    const rearLegPath = buildFilletedPolyline({
+      points: [
+        [xPos, seatUnderY - tubeR * 0.6, seatRearZ - 0.005],
+        [xPos, seatUnderY * 0.5, legRearZ - 0.02],
+        [xPos, padH, legRearZ - footFlare * 1.4],
+      ],
+      bendRadiusMeters: 0.045,
+      segmentsPerBend: lod === 0 ? 4 : 2,
+    });
+    parts.push(
+      buildSweepTubeMesh({
+        path: rearLegPath,
+        radiusXMeters: tubeR,
+        radiusYMeters: tubeR * 1.1,
+        crossSection: 'rounded-rect',
+        lod,
+        style,
+      }),
+    );
+
+    // Horizontal lower leg cross-strut tying front and rear legs
+    const tieY = seatUnderY * 0.36;
+    parts.push(
+      buildStrutMesh({
+        start: [xPos, tieY, legFrontZ + 0.01],
+        end: [xPos, tieY, legRearZ - 0.02],
+        radiusMeters: tubeR * 0.62,
+        lod,
+        style,
+      }),
+    );
+
+    // Cast-iron ground anchor footpads flush on Y=0
+    parts.push(
+      buildBox(0.068, padH, 0.082, xPos, 0, legFrontZ + footFlare, 0.002, lod, style),
+      buildBox(0.068, padH, 0.082, xPos, 0, legRearZ - footFlare * 1.4, 0.002, lod, style),
+    );
+
+    let armMesh: MeshData | null = null;
+    if (isOuter && p.hasArms) {
+      const armTopY = p.seatHeightMeters + Math.min(0.21, Math.max(0.15, p.backHeightMeters * 0.45));
+      const armPath = buildFilletedPolyline({
+        points: [
+          [xPos, seatUnderY, legFrontZ + 0.015],
+          [xPos, armTopY, legFrontZ + 0.015],
+          [xPos, armTopY, backMidZ + 0.01],
+          [xPos, backMidY, backMidZ],
+        ],
+        bendRadiusMeters: 0.045,
+        segmentsPerBend: lod === 0 ? 4 : 2,
+      });
+      armMesh = buildSweepTubeMesh({
+        path: armPath,
+        radiusXMeters: tubeR * 0.85,
+        radiusYMeters: tubeR * 1.05,
+        crossSection: 'rounded-rect',
+        lod,
+        style,
+      });
+    }
+
+    return { frame: mergeMeshes(parts), arm: armMesh };
+  }
+
+  if (p.frameStyle === 'wood') {
+    const postW = 0.055;
+    const postD = 0.058;
+    const legFrontZ = seatFrontZ - postD * 0.7;
+    const legRearZ = seatRearZ + postD * 0.6;
+    const bevel = lod === 0 ? 0.004 : 0.002;
+    const parts: MeshData[] = [];
+
+    // Front & rear sturdy timber legs touching Y=0
+    parts.push(buildBox(postW, seatUnderY, postD, xPos, 0, legFrontZ, bevel, lod, style));
+    parts.push(buildBox(postW, seatUnderY, postD, xPos, 0, legRearZ, bevel, lod, style));
+
+    // Seat bearer beam spanning front-to-back under slats
+    const bearerD = p.seatDepthMeters + 0.02;
+    parts.push(
+      buildBox(
+        postW * 0.92,
+        0.052,
+        bearerD,
+        xPos,
+        seatUnderY - 0.052,
+        (seatFrontZ + seatRearZ) * 0.5,
+        bevel,
+        lod,
+        style,
+      ),
+    );
+
+    // Lower side stretcher
+    parts.push(
+      buildBox(
+        postW * 0.75,
+        0.042,
+        Math.max(0.08, legFrontZ - legRearZ),
+        xPos,
+        seatUnderY * 0.3,
+        (legFrontZ + legRearZ) * 0.5,
+        bevel * 0.6,
+        lod,
+        style,
+      ),
+    );
+
+    // Inclined timber backrest upright
+    const backBeamLen = p.backHeightMeters + 0.09;
+    const rawBackPost = buildBox(postW * 0.9, backBeamLen, postD * 0.86, 0, -0.04, 0, bevel, lod, style);
+    const tiltedBack = translateMesh(
+      rotateMeshEulerXYZ(rawBackPost, -tiltRad, 0, 0),
+      xPos,
+      seatUnderY,
+      seatRearZ - postD * 0.2,
+    );
+    parts.push(tiltedBack);
+
+    let armMesh: MeshData | null = null;
+    if (isOuter && p.hasArms) {
+      const armTopY = p.seatHeightMeters + Math.min(0.21, Math.max(0.15, p.backHeightMeters * 0.45));
+      const armH = armTopY - p.seatHeightMeters + slatThick;
+      const armParts: MeshData[] = [
+        buildBox(postW * 0.85, armH, postD * 0.85, xPos, seatUnderY, legFrontZ, bevel, lod, style),
+        buildBox(
+          postW * 1.15,
+          0.036,
+          Math.max(0.16, legFrontZ - backMidZ + 0.05),
+          xPos,
+          armTopY - 0.018,
+          (legFrontZ + backMidZ) * 0.5,
+          bevel,
+          lod,
+          style,
+        ),
+      ];
+      armMesh = mergeMeshes(armParts);
+    }
+
+    return { frame: mergeMeshes(parts), arm: armMesh };
+  }
+
+  // Concrete architectural monolith piers
+  const pierW = 0.095;
+  const pierD = p.seatDepthMeters + 0.04;
+  const pierZ = (seatFrontZ + seatRearZ) * 0.5;
+  const bevel = lod === 0 ? 0.008 : 0.004;
+  const parts: MeshData[] = [];
+
+  // Stepped solid concrete plinth base + main pier body flush at Y=0
+  parts.push(buildBox(pierW * 1.14, 0.05, pierD * 1.04, xPos, 0, pierZ, bevel, lod, style));
+  parts.push(buildBox(pierW, Math.max(0.05, seatUnderY - 0.045), pierD, xPos, 0.045, pierZ, bevel, lod, style));
+
+  // Heavy angled backrest cheek/stanchion cast onto rear of pier
+  const backStanchionLen = p.backHeightMeters + 0.06;
+  const rawStanchion = buildBox(pierW * 0.72, backStanchionLen, 0.062, 0, -0.02, 0, bevel * 0.7, lod, style);
+  parts.push(
+    translateMesh(
+      rotateMeshEulerXYZ(rawStanchion, -tiltRad, 0, 0),
+      xPos,
+      seatUnderY,
+      seatRearZ - 0.015,
+    ),
+  );
+
+  let armMesh: MeshData | null = null;
+  if (isOuter && p.hasArms) {
+    const armTopY = p.seatHeightMeters + Math.min(0.19, Math.max(0.14, p.backHeightMeters * 0.4));
+    armMesh = buildBox(
+      pierW * 0.82,
+      armTopY - seatUnderY,
+      pierD * 0.88,
+      xPos,
+      seatUnderY,
+      pierZ - 0.01,
+      bevel,
+      lod,
+      style,
+    );
+  }
+
+  return { frame: mergeMeshes(parts), arm: armMesh };
+}
+
+export function generateParkBenchAsset(
+  recipe: AssetRecipe<ParkBenchParameters>,
+  extraDiagnostics: readonly Diagnostic[] = [],
+): AssetResult<ParkBenchParameters> {
+  const startMs = performance.now();
+  const p = recipe.parameters;
+  const lod = recipe.lod;
+  const style = recipe.style;
+  const builder = createAssemblyBuilder();
+
+  const slatMetrics = computeParkBenchSlatWidths(p);
+  const tiltRad = degreesToRadians(p.backTiltDegrees);
+  const slatThick = 0.026;
+  const bevel = lod === 0 ? 0.004 : lod === 1 ? 0.002 : 0;
+
+  const seatFrontZ = p.seatDepthMeters * 0.5;
+  const seatRearZ = -p.seatDepthMeters * 0.5;
+  const seatBottomY = p.seatHeightMeters - slatThick;
+
+  const frameInset = p.frameStyle === 'concrete' ? 0.12 : 0.11;
+  const leftX = -p.widthMeters * 0.5 + frameInset;
+  const rightX = p.widthMeters * 0.5 - frameInset;
+
+  const frameRng = createComponentRng(
+    recipe.seed,
+    PARK_BENCH_GENERATOR_ID,
+    PARK_BENCH_GENERATOR_VERSION,
+    'bench.frame',
+  );
+  const frameMat = buildMaterialSpec(
+    p.frameMaterial,
+    p.frameColor,
+    p.frameStyle === 'concrete' ? 0.82 : p.frameStyle === 'wood' ? p.slatRoughness : 0.44,
+    p.frameStyle === 'metal' ? p.frameMetalness : 0,
+    p,
+    'vertical',
+    frameRng.nextInt(1, 9999),
+  );
+
+  const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
+  const hardwareMat = buildMaterialSpec(
+    p.hardwareMaterial,
+    p.hardwareColor,
+    hwDesc.defaultRoughness,
+    hwDesc.defaultMetalness,
+    p,
+    'horizontal',
+    frameRng.nextInt(1, 9999),
+  );
+
+  // Side frames + optional arms + center support for wide benches (>1.80 m)
+  const leftRes = buildSideFrameMesh(leftX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style);
+  const rightRes = buildSideFrameMesh(rightX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style);
+
+  builder.addPart({
+    partId: 'frame-left',
+    parentId: null,
+    label: 'Left Side Frame',
+    materialSlot: 'frame',
+    material: frameMat,
+    mesh: leftRes.frame,
+  });
+  builder.addPart({
+    partId: 'frame-right',
+    parentId: null,
+    label: 'Right Side Frame',
+    materialSlot: 'frame',
+    material: frameMat,
+    mesh: rightRes.frame,
+  });
+
+  if (leftRes.arm) {
+    builder.addPart({
+      partId: 'arm-left',
+      parentId: 'frame-left',
+      label: 'Left Armrest',
+      materialSlot: 'frame',
+      material: frameMat,
+      mesh: leftRes.arm,
+    });
+  }
+  if (rightRes.arm) {
+    builder.addPart({
+      partId: 'arm-right',
+      parentId: 'frame-right',
+      label: 'Right Armrest',
+      materialSlot: 'frame',
+      material: frameMat,
+      mesh: rightRes.arm,
+    });
+  }
+
+  const supportXs: number[] = [leftX, rightX];
+  if (slatMetrics.hasCenterSupport) {
+    const centerRes = buildSideFrameMesh(0, p, slatThick, tiltRad, seatFrontZ, seatRearZ, false, lod, style);
+    builder.addPart({
+      partId: 'frame-center',
+      parentId: null,
+      label: 'Center Support Frame',
+      materialSlot: 'frame',
+      material: frameMat,
+      mesh: centerRes.frame,
+    });
+    supportXs.push(0);
+  }
+
+  // Under-seat diagonal tie bar connecting side frames for visual & structural unity
+  if (p.frameStyle === 'metal' || p.frameStyle === 'wood') {
+    const braceR = p.frameStyle === 'metal' ? 0.011 : 0.018;
+    const tieY = seatBottomY - 0.032;
+    const tieMeshes: MeshData[] = [
+      buildStrutMesh({
+        start: [leftX, tieY, 0],
+        end: [rightX, tieY, 0],
+        radiusMeters: braceR,
+        lod,
+        style,
+      }),
+    ];
+    if (lod <= 1 && p.frameStyle === 'metal') {
+      tieMeshes.push(
+        buildStrutMesh({
+          start: [leftX, seatBottomY * 0.36, seatRearZ + 0.01],
+          end: [0, tieY, 0],
+          radiusMeters: braceR * 0.8,
+          lod,
+          style,
+        }),
+        buildStrutMesh({
+          start: [rightX, seatBottomY * 0.36, seatRearZ + 0.01],
+          end: [0, tieY, 0],
+          radiusMeters: braceR * 0.8,
+          lod,
+          style,
+        }),
+      );
+    }
+    builder.addPart({
+      partId: 'under-seat-brace',
+      parentId: null,
+      label: 'Under-Seat Cross Brace',
+      materialSlot: 'frame',
+      material: frameMat,
+      mesh: mergeMeshes(tieMeshes),
+    });
+  }
+
+  // Horizontal seat slats (seat-slat-0 .. seat-slat-(N-1))
+  const boltMeshes: MeshData[] = [];
+  for (let i = 0; i < p.seatSlatCount; i += 1) {
+    const slatRng = createComponentRng(
+      recipe.seed,
+      PARK_BENCH_GENERATOR_ID,
+      PARK_BENCH_GENERATOR_VERSION,
+      `seat-slat-${i}`,
+    );
+    const slatMat = buildMaterialSpec(
+      p.slatMaterial,
+      p.slatColor,
+      p.slatRoughness,
+      p.slatMaterial.startsWith('metal-') ? p.frameMetalness : 0,
+      p,
+      'horizontal',
+      slatRng.nextInt(1, 9999),
+    );
+    const zCenter =
+      seatRearZ +
+      slatMetrics.seatSlatWidthMeters * 0.5 +
+      i * (slatMetrics.seatSlatWidthMeters + p.slatGapMeters);
+    // Subtle waterfall drop on the front-most slat
+    const isFront = i === p.seatSlatCount - 1;
+    const dropY = isFront ? -0.005 : 0;
+
+    builder.addPart({
+      partId: `seat-slat-${i}`,
+      parentId: null,
+      label: `Seat Slat ${i + 1}`,
+      materialSlot: 'slats',
+      material: slatMat,
+      mesh: buildBox(
+        p.widthMeters,
+        slatThick,
+        slatMetrics.seatSlatWidthMeters,
+        0,
+        seatBottomY + dropY,
+        zCenter,
+        bevel,
+        lod,
+        style,
+      ),
+    });
+
+    if (lod === 0) {
+      for (const sx of supportXs) {
+        boltMeshes.push(buildBox(0.012, 0.004, 0.012, sx, p.seatHeightMeters + dropY, zCenter, 0, lod, style));
+      }
+    }
+  }
+
+  // Reclined backrest slats (back-slat-0 .. back-slat-(N-1)) aligned to the tilted backrest plane
+  const backStartOffset = 0.05;
+  for (let i = 0; i < p.backSlatCount; i += 1) {
+    const slatRng = createComponentRng(
+      recipe.seed,
+      PARK_BENCH_GENERATOR_ID,
+      PARK_BENCH_GENERATOR_VERSION,
+      `back-slat-${i}`,
+    );
+    const slatMat = buildMaterialSpec(
+      p.slatMaterial,
+      p.slatColor,
+      p.slatRoughness,
+      p.slatMaterial.startsWith('metal-') ? p.frameMetalness : 0,
+      p,
+      'horizontal',
+      slatRng.nextInt(1, 9999),
+    );
+    const localY =
+      backStartOffset +
+      slatMetrics.backSlatHeightMeters * 0.5 +
+      i * (slatMetrics.backSlatHeightMeters + p.slatGapMeters);
+
+    const rawBackSlat = buildBox(
+      p.widthMeters,
+      slatMetrics.backSlatHeightMeters,
+      slatThick,
+      0,
+      -slatMetrics.backSlatHeightMeters * 0.5,
+      slatThick * 0.5 + 0.014,
+      bevel,
+      lod,
+      style,
+    );
+    const positioned = translateMesh(
+      rotateMeshEulerXYZ(translateMesh(rawBackSlat, 0, localY, 0), -tiltRad, 0, 0),
+      0,
+      seatBottomY,
+      seatRearZ - 0.01,
+    );
+
+    builder.addPart({
+      partId: `back-slat-${i}`,
+      parentId: null,
+      label: `Backrest Slat ${i + 1}`,
+      materialSlot: 'slats',
+      material: slatMat,
+      mesh: positioned,
+    });
+  }
+
+  if (boltMeshes.length > 0) {
+    builder.addPart({
+      partId: 'carriage-bolts',
+      parentId: null,
+      label: 'Carriage Bolts',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes(boltMeshes),
+    });
+  }
+
+  // Support surface & floor anchor sockets
+  const halfSeatW = p.widthMeters * 0.5 - (p.hasArms ? 0.13 : 0.02);
+  const seatPoly: readonly VectorTuple[] = [
+    [-halfSeatW, p.seatHeightMeters, seatRearZ],
+    [halfSeatW, p.seatHeightMeters, seatRearZ],
+    [halfSeatW, p.seatHeightMeters, seatFrontZ],
+    [-halfSeatW, p.seatHeightMeters, seatFrontZ],
+  ];
+  builder.addSupportSurface({
+    id: 'seat',
+    polygon: seatPoly,
+    normal: [0, 1, 0],
+    elevationMeters: p.seatHeightMeters,
+  });
+
+  builder.addConnector({
+    id: 'floor-anchor-left',
+    type: 'socket',
+    position: [leftX, 0, 0],
+    rotation: [0, 0, 0],
+    normal: [0, -1, 0],
+    compatibleTags: ['ground-anchor', 'street-furniture'],
+  });
+  builder.addConnector({
+    id: 'floor-anchor-right',
+    type: 'socket',
+    position: [rightX, 0, 0],
+    rotation: [0, 0, 0],
+    normal: [0, -1, 0],
+    compatibleTags: ['ground-anchor', 'street-furniture'],
+  });
+
+  for (const sx of supportXs) {
+    builder.addGroundContact([sx, 0, seatFrontZ - 0.02]);
+    builder.addGroundContact([sx, 0, seatRearZ + 0.02]);
+  }
+
+  return builder.build(recipe, extraDiagnostics, Math.max(0.1, performance.now() - startMs));
+}
