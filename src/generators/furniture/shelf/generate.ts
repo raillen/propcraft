@@ -249,9 +249,10 @@ export function generateShelfAsset(
 
     for (let c = 0; c <= p.columnCount; c += 1) {
       const cx = uprightCentersX[c] ?? 0;
-      // Front and rear steel upright tubes touching Y=0
-      frameMeshes.push(buildBox(postSec, p.heightMeters, postSec, cx, footPadH, postFrontZ, bevel * 0.5, lod, style));
-      frameMeshes.push(buildBox(postSec, p.heightMeters, postSec, cx, footPadH, postRearZ, bevel * 0.5, lod, style));
+      // Front and rear steel upright tubes rising from leveling feet flush to p.heightMeters
+      const postH = Math.max(0.05, p.heightMeters - footPadH);
+      frameMeshes.push(buildBox(postSec, postH, postSec, cx, footPadH, postFrontZ, bevel * 0.5, lod, style));
+      frameMeshes.push(buildBox(postSec, postH, postSec, cx, footPadH, postRearZ, bevel * 0.5, lod, style));
 
       // Floor leveling pads at Y=0
       const padW = postSec * 1.25;
@@ -281,14 +282,16 @@ export function generateShelfAsset(
           buildStrutMesh({
             start: [xL, yLow, zBrace],
             end: [xR, yHigh, zBrace],
-            radiusMeters: braceR,
+            widthMeters: braceR * 2,
+            isRound: true,
             lod,
             style,
           }),
           buildStrutMesh({
             start: [xR, yLow, zBrace],
             end: [xL, yHigh, zBrace],
-            radiusMeters: braceR,
+            widthMeters: braceR * 2,
+            isRound: true,
             lod,
             style,
           }),
@@ -368,8 +371,11 @@ export function generateShelfAsset(
     const sCenterZ = p.frameStyle === 'industrial' ? shelfCenterZ : shelfCenterZ;
 
     let shelfMesh: MeshData;
-    if (p.frameStyle === 'panel' && p.columnCount > 1 && !isTop && !isBottom) {
-      // Split shelves cleanly per column so they never cross internal vertical dividers
+    const splitByColumns =
+      p.columnCount > 1 &&
+      (p.frameStyle === 'industrial' || (p.frameStyle === 'panel' && !isTop && !isBottom));
+    if (splitByColumns) {
+      // Split shelves cleanly per column so they never cross internal vertical dividers or intermediate uprights
       const bayMeshes: MeshData[] = [];
       for (let c = 0; c < p.columnCount; c += 1) {
         const xL = (uprightCentersX[c] ?? 0) + uprightT * 0.5;

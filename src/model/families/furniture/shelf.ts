@@ -577,7 +577,7 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
       panelColor: '#8d623e',
       frameMaterial: 'metal-iron',
       frameColor: '#2d3239',
-      backingMaterial: 'metal-iron',
+      backingMaterial: 'wood-painted',
       backingColor: '#2d3239',
       hardwareMaterial: 'metal-steel',
       hardwareColor: '#6f7883',

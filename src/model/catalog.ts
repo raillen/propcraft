@@ -1,15 +1,22 @@
+import { REFRIGERATOR_GENERATOR_ID, REFRIGERATOR_GENERATOR_VERSION } from './families/appliances/refrigerator';
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
 import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
+import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
+import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furniture/shelf';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
+import { PARK_BENCH_GENERATOR_ID, PARK_BENCH_GENERATOR_VERSION } from './families/street/park-bench';
+import { STREET_BIN_GENERATOR_ID, STREET_BIN_GENERATOR_VERSION } from './families/street/street-bin';
+import { STREET_LIGHT_GENERATOR_ID, STREET_LIGHT_GENERATOR_VERSION } from './families/street/street-light';
 
 export type PropCategoryId =
   | 'furniture'
   | 'containers'
   | 'electronics'
   | 'street'
+  | 'appliances'
   | 'lighting-decor';
 
 export interface PropCategoryDescriptor {
@@ -52,8 +59,14 @@ export const PROP_CATEGORIES: readonly PropCategoryDescriptor[] = [
   {
     id: 'street',
     label: 'Street',
-    description: 'Planned: park benches, urban bins, and street lights.',
-    isImplemented: false,
+    description: 'Park benches, urban waste bins, and municipal street lights.',
+    isImplemented: true,
+  },
+  {
+    id: 'appliances',
+    label: 'Appliances',
+    description: 'Refrigerators and modular household kitchen appliances.',
+    isImplemented: true,
   },
   {
     id: 'lighting-decor',
@@ -116,54 +129,64 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.shelf',
+    id: SHELF_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Shelf / Bookcase',
-    summary: 'Planned P0 vertical slice: modular upright frame with configurable shelves and back panel.',
-    generatorVersion: 1,
-    budgetClass: 'simple',
+    summary: 'Modular shelving unit with solid panel and open industrial steel frame variants, multi-column dividers, rear backing or X-braces, and per-niche support surfaces.',
+    generatorVersion: SHELF_GENERATOR_VERSION,
+    budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
-    id: 'furniture.cabinet',
+    id: CABINET_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Cabinet',
-    summary: 'Planned P0 vertical slice: modular storage cabinet with hinged doors, drawers, and handles.',
-    generatorVersion: 1,
+    summary: 'Modular storage cabinet with 1-4 articulated hinged doors, 0-4 sliding drawers with real drawer boxes, interior shelves, and brass/steel hardware.',
+    generatorVersion: CABINET_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
-    id: 'street.park-bench',
+    id: PARK_BENCH_GENERATOR_ID,
     categoryId: 'street',
     name: 'Park Bench',
-    summary: 'Planned P0 vertical slice: urban slatted timber bench with cast-iron or concrete side frames.',
-    generatorVersion: 1,
+    summary: 'Slatted urban park bench with cast-iron scroll frames, timber A-frames, or concrete piers, automatic center support above 1.80 m, tilted backrest, and optional armrests.',
+    generatorVersion: PARK_BENCH_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'sweep', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
-    id: 'street.street-bin',
+    id: STREET_BIN_GENERATOR_ID,
     categoryId: 'street',
     name: 'Street Bin',
-    summary: 'Planned P0 vertical slice: urban waste bin with hooded opening, liner cavity, and ground anchor.',
-    generatorVersion: 1,
-    budgetClass: 'simple',
+    summary: 'Urban waste and selective recycling bin with cylindrical, multi-slot rectangular, and pole-mounted variants, real hollow cavity, inner bag liner, swing canopy, and hinged lid.',
+    generatorVersion: STREET_BIN_GENERATOR_VERSION,
+    budgetClass: 'medium',
     engines: ['revolution', 'panel', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
-    id: 'street.street-light',
+    id: STREET_LIGHT_GENERATOR_ID,
     categoryId: 'street',
     name: 'Street Light',
-    summary: 'Planned P0 vertical slice: urban lamp post with tapered column, curved arm, and luminaire housing.',
-    generatorVersion: 1,
+    summary: 'Municipal street lamp post with tapered column, bolted flange or embedded plinth base, 1-3 curved radial arms, LED/lantern/globe luminaires, and calibrated light glow.',
+    generatorVersion: STREET_LIGHT_GENERATOR_VERSION,
     budgetClass: 'medium',
-    engines: ['revolution', 'sweep', 'assembly'],
-    status: 'planned',
+    engines: ['revolution', 'sweep', 'panel', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: REFRIGERATOR_GENERATOR_ID,
+    categoryId: 'appliances',
+    name: 'Refrigerator',
+    summary: 'Insulated kitchen refrigerator with single-door, top-freezer duplex, and side-by-side layouts, articulated hinged doors, magnetic gaskets, glass interior shelves, crisper drawer, and optional ice dispenser.',
+    generatorVersion: REFRIGERATOR_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'sweep', 'assembly'],
+    status: 'implemented',
   },
   {
     id: MONITOR_GENERATOR_ID,
@@ -174,5 +197,35 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'revolution', 'sweep', 'assembly'],
     status: 'implemented',
+  },
+  {
+    id: 'furniture.sofa',
+    categoryId: 'furniture',
+    name: 'Sofa',
+    summary: 'Planned P1: modular upholstered sofa with lofted cushions, armrests, and chaise extensions.',
+    generatorVersion: 1,
+    budgetClass: 'complex',
+    engines: ['loft', 'panel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'lighting-decor.desk-lamp',
+    categoryId: 'lighting-decor',
+    name: 'Desk Lamp',
+    summary: 'Planned P1: articulated desk lamp with weighted base, stem joints, shade, and warm emissive core.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'appliances.stove',
+    categoryId: 'appliances',
+    name: 'Stove',
+    summary: 'Planned P1: kitchen range with burner grates, control dials, and articulated oven door.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'revolution', 'assembly'],
+    status: 'planned',
   },
 ] as const;

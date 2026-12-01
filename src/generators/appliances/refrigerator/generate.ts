@@ -526,9 +526,13 @@ export function generateRefrigeratorAsset(
       const barThick = 0.018;
       handleParts.push(
         buildBox(barThick, handleLen, barThick, localHandleX, handleBaseY, doorT + 0.032, 0.003, lod, style),
-        buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
-        buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
       );
+      if (lod === 0) {
+        handleParts.push(
+          buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
+          buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
+        );
+      }
     } else if (p.handleStyle === 'recessed') {
       handleParts.push(
         buildBox(0.032, handleLen * 0.72, 0.008, localHandleX, handleBaseY + handleLen * 0.14, doorT + 0.003, 0.002, lod, style),
@@ -555,6 +559,27 @@ export function generateRefrigeratorAsset(
       material: metalMat,
       mesh: placedHandle,
     });
+
+    if (lod === 0) {
+      const hingeOffsetX = spec.hingeOnRight ? -0.014 : 0.014;
+      const hingeMeshes: MeshData[] = [
+        buildBox(0.022, 0.026, 0.018, hingeOffsetX, spec.yBottom + 0.015, 0, 0.001, lod, style),
+        buildBox(0.022, 0.026, 0.018, hingeOffsetX, spec.yBottom + spec.height - 0.041, 0, 0.001, lod, style),
+      ];
+      builder.addPart({
+        partId: `${spec.partId}-hinges`,
+        parentId: spec.partId,
+        label: `${spec.label} Hinges`,
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(mergeMeshes(hingeMeshes), 0, signedAngle, 0),
+          pivotX,
+          0,
+          pivotZ,
+        ),
+      });
+    }
 
     // Optional front water/ice dispenser alcove on side-by-side freezer leaf
     if (spec.includeDispenser) {

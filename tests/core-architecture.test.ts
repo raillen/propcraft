@@ -220,6 +220,12 @@ describe('Architecture & Clean Code Gates', () => {
       'furniture.chair',
       'containers.crate',
       'containers.bottle',
+      'furniture.shelf',
+      'furniture.cabinet',
+      'street.park-bench',
+      'street.street-bin',
+      'street.street-light',
+      'appliances.refrigerator',
       'electronics.monitor',
     ]);
     const plannedFamilies = PROP_CATALOG.filter((f) => f.status === 'planned');

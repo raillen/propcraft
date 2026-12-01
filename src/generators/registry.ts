@@ -39,14 +39,15 @@ import {
   type CrateParameters,
 } from '../model/families/containers/crate';
 import {
-  CHAIR_DEFAULT_PARAMETERS,
-  CHAIR_GENERATOR_ID,
-  CHAIR_GENERATOR_VERSION,
-  CHAIR_PARAMETER_SCHEMA,
-  createDefaultChairRecipe,
-  validateChairSemantics,
-  type ChairParameters,
-} from '../model/families/furniture/chair';
+  REFRIGERATOR_DEFAULT_PARAMETERS,
+  REFRIGERATOR_GENERATOR_ID,
+  REFRIGERATOR_GENERATOR_VERSION,
+  REFRIGERATOR_PARAMETER_SCHEMA,
+  computeRefrigeratorLayoutMetrics,
+  createDefaultRefrigeratorRecipe,
+  validateRefrigeratorSemantics,
+  type RefrigeratorParameters,
+} from '../model/families/appliances/refrigerator';
 import {
   computeMonitorDisplayDimensions,
   createDefaultMonitorRecipe,
@@ -62,6 +63,35 @@ import {
   type MonitorParameters,
 } from '../model/families/electronics/monitor';
 import {
+  CABINET_DEFAULT_PARAMETERS,
+  CABINET_GENERATOR_ID,
+  CABINET_GENERATOR_VERSION,
+  CABINET_PARAMETER_SCHEMA,
+  computeCabinetLayoutMetrics,
+  createDefaultCabinetRecipe,
+  validateCabinetSemantics,
+  type CabinetParameters,
+} from '../model/families/furniture/cabinet';
+import {
+  CHAIR_DEFAULT_PARAMETERS,
+  CHAIR_GENERATOR_ID,
+  CHAIR_GENERATOR_VERSION,
+  CHAIR_PARAMETER_SCHEMA,
+  createDefaultChairRecipe,
+  validateChairSemantics,
+  type ChairParameters,
+} from '../model/families/furniture/chair';
+import {
+  SHELF_DEFAULT_PARAMETERS,
+  SHELF_GENERATOR_ID,
+  SHELF_GENERATOR_VERSION,
+  SHELF_PARAMETER_SCHEMA,
+  computeShelfLayoutMetrics,
+  createDefaultShelfRecipe,
+  validateShelfSemantics,
+  type ShelfParameters,
+} from '../model/families/furniture/shelf';
+import {
   createDefaultTableRecipe,
   TABLE_DEFAULT_PARAMETERS,
   TABLE_GENERATOR_ID,
@@ -70,12 +100,46 @@ import {
   validateTableSemantics,
   type TableParameters,
 } from '../model/families/furniture/table';
+import {
+  PARK_BENCH_DEFAULT_PARAMETERS,
+  PARK_BENCH_GENERATOR_ID,
+  PARK_BENCH_GENERATOR_VERSION,
+  PARK_BENCH_PARAMETER_SCHEMA,
+  computeParkBenchSlatWidths,
+  createDefaultParkBenchRecipe,
+  validateParkBenchSemantics,
+  type ParkBenchParameters,
+} from '../model/families/street/park-bench';
+import {
+  STREET_BIN_DEFAULT_PARAMETERS,
+  STREET_BIN_GENERATOR_ID,
+  STREET_BIN_GENERATOR_VERSION,
+  STREET_BIN_PARAMETER_SCHEMA,
+  createDefaultStreetBinRecipe,
+  validateStreetBinSemantics,
+  type StreetBinParameters,
+} from '../model/families/street/street-bin';
+import {
+  STREET_LIGHT_DEFAULT_PARAMETERS,
+  STREET_LIGHT_GENERATOR_ID,
+  STREET_LIGHT_GENERATOR_VERSION,
+  STREET_LIGHT_PARAMETER_SCHEMA,
+  createDefaultStreetLightRecipe,
+  validateStreetLightSemantics,
+  type StreetLightParameters,
+} from '../model/families/street/street-light';
+import { generateRefrigeratorAsset } from './appliances/refrigerator/generate';
 import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
 import { generateMonitorAsset } from './electronics/monitor/generate';
+import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
+import { generateShelfAsset } from './furniture/shelf/generate';
 import { generateTableAsset } from './furniture/table/generate';
+import { generateParkBenchAsset } from './street/park-bench/generate';
+import { generateStreetBinAsset } from './street/street-bin/generate';
+import { generateStreetLightAsset } from './street/street-light/generate';
 import {
   randomizeRecipeParameters,
   type RandomizeOutcome,
@@ -757,6 +821,721 @@ export interface GeneratorRegistry {
   hasFamily(id: string): boolean;
 }
 
+function repairShelfCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const frameStyle = candidate['frameStyle'] === 'industrial' ? 'industrial' : 'panel';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.9;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.8;
+  let panelT =
+    typeof candidate['panelThicknessMeters'] === 'number' ? candidate['panelThicknessMeters'] : 0.025;
+  let baseClearance =
+    typeof candidate['baseClearanceMeters'] === 'number' ? candidate['baseClearanceMeters'] : 0.05;
+  let shelfCount = typeof candidate['shelfCount'] === 'number' ? candidate['shelfCount'] : 5;
+  let columnCount = typeof candidate['columnCount'] === 'number' ? candidate['columnCount'] : 1;
+
+  if (baseClearance > height * 0.4 && !lockedSet.has('baseClearanceMeters')) {
+    baseClearance = Math.max(0, Math.floor(height * 0.35 * 100) / 100);
+    candidate['baseClearanceMeters'] = baseClearance;
+  }
+
+  let metrics = computeShelfLayoutMetrics({
+    ...SHELF_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<ShelfParameters>),
+    widthMeters: width,
+    heightMeters: height,
+    panelThicknessMeters: panelT,
+    baseClearanceMeters: baseClearance,
+    shelfCount,
+    columnCount,
+    frameStyle,
+  });
+
+  if (metrics.verticalGapMeters < 0.12 && !lockedSet.has('baseClearanceMeters') && baseClearance > 0.04) {
+    baseClearance = 0.04;
+    candidate['baseClearanceMeters'] = baseClearance;
+    metrics = computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      widthMeters: width,
+      heightMeters: height,
+      panelThicknessMeters: panelT,
+      baseClearanceMeters: baseClearance,
+      shelfCount,
+      columnCount,
+      frameStyle,
+    });
+  }
+
+  if (metrics.verticalGapMeters < 0.12 && !lockedSet.has('panelThicknessMeters')) {
+    panelT = Math.min(panelT, 0.018);
+    candidate['panelThicknessMeters'] = panelT;
+  }
+
+  while (
+    shelfCount > 2 &&
+    !lockedSet.has('shelfCount') &&
+    computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      widthMeters: width,
+      heightMeters: height,
+      panelThicknessMeters: panelT,
+      baseClearanceMeters: baseClearance,
+      shelfCount,
+      columnCount,
+      frameStyle,
+    }).verticalGapMeters < 0.12
+  ) {
+    shelfCount -= 1;
+    candidate['shelfCount'] = shelfCount;
+  }
+
+  if (
+    !lockedSet.has('heightMeters') &&
+    computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      widthMeters: width,
+      heightMeters: height,
+      panelThicknessMeters: panelT,
+      baseClearanceMeters: baseClearance,
+      shelfCount,
+      columnCount,
+      frameStyle,
+    }).verticalGapMeters < 0.12
+  ) {
+    height = Math.min(2.8, Math.ceil((baseClearance + shelfCount * panelT + Math.max(1, shelfCount - 1) * 0.13) * 100) / 100);
+    candidate['heightMeters'] = height;
+  }
+
+  while (
+    columnCount > 1 &&
+    !lockedSet.has('columnCount') &&
+    computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      widthMeters: width,
+      heightMeters: height,
+      panelThicknessMeters: panelT,
+      baseClearanceMeters: baseClearance,
+      shelfCount,
+      columnCount,
+      frameStyle,
+    }).nicheWidthMeters < 0.12
+  ) {
+    columnCount -= 1;
+    candidate['columnCount'] = columnCount;
+  }
+
+  if (
+    !lockedSet.has('widthMeters') &&
+    computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      widthMeters: width,
+      heightMeters: height,
+      panelThicknessMeters: panelT,
+      baseClearanceMeters: baseClearance,
+      shelfCount,
+      columnCount,
+      frameStyle,
+    }).nicheWidthMeters < 0.12
+  ) {
+    const upT = computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      panelThicknessMeters: panelT,
+      frameStyle,
+    }).uprightThicknessMeters;
+    width = Math.min(2.4, Math.ceil((columnCount * 0.13 + (columnCount + 1) * upT) * 100) / 100);
+    candidate['widthMeters'] = width;
+  }
+
+  if (frameStyle === 'industrial') {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && !mat.startsWith('metal-')) {
+      candidate['frameMaterial'] = 'metal-iron';
+    }
+    if (!lockedSet.has('frameMetalness')) {
+      candidate['frameMetalness'] = 0.82;
+    }
+  } else {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && mat.startsWith('metal-')) {
+      candidate['frameMaterial'] = 'wood-light';
+    }
+    if (!lockedSet.has('frameMetalness')) {
+      const fMat = candidate['frameMaterial'];
+      candidate['frameMetalness'] = typeof fMat === 'string' && fMat.startsWith('metal-') ? 0.7 : 0.0;
+    }
+  }
+}
+
+export const SHELF_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<ShelfParameters> = {
+  id: SHELF_GENERATOR_ID,
+  version: SHELF_GENERATOR_VERSION,
+  name: 'Shelf / Bookcase',
+  schema: SHELF_PARAMETER_SCHEMA,
+  defaultParameters: SHELF_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultShelfRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      SHELF_GENERATOR_ID,
+      SHELF_GENERATOR_VERSION,
+      SHELF_PARAMETER_SCHEMA,
+      validateShelfSemantics,
+    ) as ValidationResult<ShelfParameters>,
+  validateSemantics: validateShelfSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      SHELF_PARAMETER_SCHEMA,
+      validateShelfSemantics,
+      repairShelfCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateShelfAsset,
+};
+
+function repairCabinetCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.2;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.8;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.55;
+  let panelT =
+    typeof candidate['panelThicknessMeters'] === 'number' ? candidate['panelThicknessMeters'] : 0.022;
+  let doorCount = typeof candidate['doorCount'] === 'number' ? candidate['doorCount'] : 2;
+  let drawerCount = typeof candidate['drawerCount'] === 'number' ? candidate['drawerCount'] : 0;
+  let shelfCount = typeof candidate['shelfCount'] === 'number' ? candidate['shelfCount'] : 2;
+  const gap = typeof candidate['gapMeters'] === 'number' ? candidate['gapMeters'] : 0.003;
+
+  const maxPanelT = Math.max(0.015, Math.floor((Math.min(width, depth) * 0.21) * 1000) / 1000);
+  if (!lockedSet.has('panelThicknessMeters') && panelT * 2 >= Math.min(width, depth) * 0.45) {
+    panelT = maxPanelT;
+    candidate['panelThicknessMeters'] = panelT;
+  }
+
+  while (
+    doorCount > 1 &&
+    !lockedSet.has('doorCount') &&
+    (width - (doorCount + 1) * gap) / doorCount < 0.15
+  ) {
+    doorCount -= 1;
+    candidate['doorCount'] = doorCount;
+  }
+
+  if ((width - (doorCount + 1) * gap) / doorCount < 0.15 && !lockedSet.has('widthMeters')) {
+    width = Math.min(2.4, Math.ceil((doorCount * 0.16 + (doorCount + 1) * gap) * 100) / 100);
+    candidate['widthMeters'] = width;
+  }
+
+  const snapParams = (): CabinetParameters => ({
+    ...CABINET_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<CabinetParameters>),
+    widthMeters: width,
+    heightMeters: height,
+    depthMeters: depth,
+    panelThicknessMeters: panelT,
+    doorCount,
+    drawerCount,
+    shelfCount,
+    gapMeters: gap,
+  });
+
+  while (drawerCount > 0 && !lockedSet.has('drawerCount') && computeCabinetLayoutMetrics(snapParams()).singleDrawerHeightMeters < 0.1) {
+    drawerCount -= 1;
+    candidate['drawerCount'] = drawerCount;
+  }
+
+  while (shelfCount > 0 && !lockedSet.has('shelfCount') && computeCabinetLayoutMetrics(snapParams()).shelfGapMeters < 0.12) {
+    shelfCount -= 1;
+    candidate['shelfCount'] = shelfCount;
+  }
+
+  if (!lockedSet.has('heightMeters')) {
+    const layout = computeCabinetLayoutMetrics(snapParams());
+    if ((drawerCount > 0 && layout.singleDrawerHeightMeters < 0.1) || (shelfCount > 0 && layout.shelfGapMeters < 0.12)) {
+      height = Math.min(2.4, Math.max(height, 1.4));
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (!lockedSet.has('hardwareMetalness')) {
+    const mat = candidate['hardwareMaterial'];
+    const isMetal = typeof mat === 'string' && (mat.startsWith('metal-') || mat === 'fantasy-ornate');
+    candidate['hardwareMetalness'] = mat === 'metal-chrome' ? 0.92 : isMetal ? 0.84 : 0.0;
+  }
+}
+
+export const CABINET_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<CabinetParameters> = {
+  id: CABINET_GENERATOR_ID,
+  version: CABINET_GENERATOR_VERSION,
+  name: 'Cabinet',
+  schema: CABINET_PARAMETER_SCHEMA,
+  defaultParameters: CABINET_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultCabinetRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      CABINET_GENERATOR_ID,
+      CABINET_GENERATOR_VERSION,
+      CABINET_PARAMETER_SCHEMA,
+      validateCabinetSemantics,
+    ) as ValidationResult<CabinetParameters>,
+  validateSemantics: validateCabinetSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      CABINET_PARAMETER_SCHEMA,
+      validateCabinetSemantics,
+      repairCabinetCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateCabinetAsset,
+};
+
+function repairParkBenchCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const frameStyle =
+    candidate['frameStyle'] === 'wood' || candidate['frameStyle'] === 'concrete'
+      ? candidate['frameStyle']
+      : 'metal';
+  let seatDepth = typeof candidate['seatDepthMeters'] === 'number' ? candidate['seatDepthMeters'] : 0.45;
+  let backHeight = typeof candidate['backHeightMeters'] === 'number' ? candidate['backHeightMeters'] : 0.4;
+  let seatSlatCount = typeof candidate['seatSlatCount'] === 'number' ? candidate['seatSlatCount'] : 5;
+  let backSlatCount = typeof candidate['backSlatCount'] === 'number' ? candidate['backSlatCount'] : 4;
+  let slatGap = typeof candidate['slatGapMeters'] === 'number' ? candidate['slatGapMeters'] : 0.012;
+
+  const buildBenchParams = (): ParkBenchParameters => ({
+    ...PARK_BENCH_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<ParkBenchParameters>),
+    seatDepthMeters: seatDepth,
+    backHeightMeters: backHeight,
+    seatSlatCount,
+    backSlatCount,
+    slatGapMeters: slatGap,
+    frameStyle,
+  });
+
+  if (
+    !lockedSet.has('slatGapMeters') &&
+    (computeParkBenchSlatWidths(buildBenchParams()).seatSlatWidthMeters < 0.025 ||
+      computeParkBenchSlatWidths(buildBenchParams()).backSlatHeightMeters < 0.025)
+  ) {
+    slatGap = Math.min(slatGap, 0.008);
+    candidate['slatGapMeters'] = slatGap;
+  }
+
+  while (
+    seatSlatCount > 3 &&
+    !lockedSet.has('seatSlatCount') &&
+    computeParkBenchSlatWidths(buildBenchParams()).seatSlatWidthMeters < 0.025
+  ) {
+    seatSlatCount -= 1;
+    candidate['seatSlatCount'] = seatSlatCount;
+  }
+
+  while (
+    backSlatCount > 2 &&
+    !lockedSet.has('backSlatCount') &&
+    computeParkBenchSlatWidths(buildBenchParams()).backSlatHeightMeters < 0.025
+  ) {
+    backSlatCount -= 1;
+    candidate['backSlatCount'] = backSlatCount;
+  }
+
+  if (
+    !lockedSet.has('seatDepthMeters') &&
+    computeParkBenchSlatWidths(buildBenchParams()).seatSlatWidthMeters < 0.025
+  ) {
+    seatDepth = Math.min(0.65, Math.ceil((seatSlatCount * 0.026 + (seatSlatCount - 1) * slatGap) * 100) / 100);
+    candidate['seatDepthMeters'] = seatDepth;
+  }
+
+  if (
+    !lockedSet.has('backHeightMeters') &&
+    computeParkBenchSlatWidths(buildBenchParams()).backSlatHeightMeters < 0.025
+  ) {
+    backHeight = Math.min(0.65, Math.ceil((backSlatCount * 0.026 + (backSlatCount - 1) * slatGap) * 100) / 100);
+    candidate['backHeightMeters'] = backHeight;
+  }
+
+  if (frameStyle === 'concrete') {
+    if (!lockedSet.has('frameMaterial')) candidate['frameMaterial'] = 'stone-marble';
+    if (!lockedSet.has('frameMetalness')) candidate['frameMetalness'] = 0.0;
+  } else if (frameStyle === 'wood') {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && !mat.startsWith('wood-')) {
+      candidate['frameMaterial'] = 'wood-dark';
+    }
+    if (!lockedSet.has('frameMetalness')) candidate['frameMetalness'] = 0.0;
+  } else {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && !mat.startsWith('metal-')) {
+      candidate['frameMaterial'] = 'metal-iron';
+    }
+    if (!lockedSet.has('frameMetalness')) candidate['frameMetalness'] = 0.82;
+  }
+}
+
+export const PARK_BENCH_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<ParkBenchParameters> = {
+  id: PARK_BENCH_GENERATOR_ID,
+  version: PARK_BENCH_GENERATOR_VERSION,
+  name: 'Park Bench',
+  schema: PARK_BENCH_PARAMETER_SCHEMA,
+  defaultParameters: PARK_BENCH_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultParkBenchRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      PARK_BENCH_GENERATOR_ID,
+      PARK_BENCH_GENERATOR_VERSION,
+      PARK_BENCH_PARAMETER_SCHEMA,
+      validateParkBenchSemantics,
+    ) as ValidationResult<ParkBenchParameters>,
+  validateSemantics: validateParkBenchSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      PARK_BENCH_PARAMETER_SCHEMA,
+      validateParkBenchSemantics,
+      repairParkBenchCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateParkBenchAsset,
+};
+
+function repairStreetBinCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const variant =
+    candidate['variant'] === 'rectangular' || candidate['variant'] === 'mounted'
+      ? candidate['variant']
+      : 'cylindrical';
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.85;
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.42;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.42;
+  let wall = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : 0.015;
+  let slotCount = typeof candidate['slotCount'] === 'number' ? candidate['slotCount'] : 1;
+  let mountH = typeof candidate['mountHeightMeters'] === 'number' ? candidate['mountHeightMeters'] : 0.2;
+
+  if (variant === 'cylindrical') {
+    if (!lockedSet.has('depthMeters')) {
+      depth = width;
+      candidate['depthMeters'] = depth;
+    } else if (!lockedSet.has('widthMeters')) {
+      width = depth;
+      candidate['widthMeters'] = width;
+    }
+    if (!lockedSet.has('slotCount')) {
+      slotCount = 1;
+      candidate['slotCount'] = 1;
+    }
+  } else if (variant === 'mounted') {
+    if (!lockedSet.has('slotCount')) {
+      slotCount = 1;
+      candidate['slotCount'] = 1;
+    }
+    if (mountH > height - 0.2) {
+      if (!lockedSet.has('mountHeightMeters')) {
+        mountH = Math.max(0.1, Math.floor((height - 0.22) * 100) / 100);
+        candidate['mountHeightMeters'] = mountH;
+      } else if (!lockedSet.has('heightMeters')) {
+        height = Math.min(1.3, Math.ceil((mountH + 0.24) * 100) / 100);
+        candidate['heightMeters'] = height;
+      }
+    }
+  }
+
+  const minPlan = Math.min(width, depth);
+  if (!lockedSet.has('wallThicknessMeters') && wall >= minPlan / 4) {
+    wall = Math.max(0.004, Math.floor((minPlan / 4 - 0.003) * 1000) / 1000);
+    candidate['wallThicknessMeters'] = wall;
+  }
+
+  if (variant === 'rectangular') {
+    while (slotCount > 1 && !lockedSet.has('slotCount') && (width - (slotCount + 1) * wall) / slotCount < 0.12) {
+      slotCount -= 1;
+      candidate['slotCount'] = slotCount;
+    }
+    if ((width - (slotCount + 1) * wall) / slotCount < 0.12 && !lockedSet.has('widthMeters')) {
+      width = Math.min(0.95, Math.ceil((slotCount * 0.13 + (slotCount + 1) * wall) * 100) / 100);
+      candidate['widthMeters'] = width;
+    }
+  }
+
+  if (!lockedSet.has('metalness')) {
+    const mat = candidate['shellMaterial'];
+    const isMetal = typeof mat === 'string' && mat.startsWith('metal-');
+    candidate['metalness'] = mat === 'metal-steel' || mat === 'metal-iron' ? 0.8 : isMetal ? 0.55 : 0.0;
+  }
+}
+
+export const STREET_BIN_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<StreetBinParameters> = {
+  id: STREET_BIN_GENERATOR_ID,
+  version: STREET_BIN_GENERATOR_VERSION,
+  name: 'Street Bin',
+  schema: STREET_BIN_PARAMETER_SCHEMA,
+  defaultParameters: STREET_BIN_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultStreetBinRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      STREET_BIN_GENERATOR_ID,
+      STREET_BIN_GENERATOR_VERSION,
+      STREET_BIN_PARAMETER_SCHEMA,
+      validateStreetBinSemantics,
+    ) as ValidationResult<StreetBinParameters>,
+  validateSemantics: validateStreetBinSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      STREET_BIN_PARAMETER_SCHEMA,
+      validateStreetBinSemantics,
+      repairStreetBinCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateStreetBinAsset,
+};
+
+function repairStreetLightCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 4.0;
+  let baseR = typeof candidate['baseRadiusMeters'] === 'number' ? candidate['baseRadiusMeters'] : 0.18;
+  let poleR = typeof candidate['poleRadiusMeters'] === 'number' ? candidate['poleRadiusMeters'] : 0.065;
+  let armCount = typeof candidate['armCount'] === 'number' ? candidate['armCount'] : 1;
+  let armReach = typeof candidate['armReachMeters'] === 'number' ? candidate['armReachMeters'] : 0.8;
+  let headW = typeof candidate['headWidthMeters'] === 'number' ? candidate['headWidthMeters'] : 0.26;
+
+  if (baseR <= poleR + 0.005) {
+    if (!lockedSet.has('baseRadiusMeters')) {
+      baseR = Math.min(0.45, Math.ceil((poleR + 0.04) * 100) / 100);
+      candidate['baseRadiusMeters'] = baseR;
+    } else if (!lockedSet.has('poleRadiusMeters')) {
+      poleR = Math.max(0.025, Math.floor((baseR - 0.03) * 200) / 200);
+      candidate['poleRadiusMeters'] = poleR;
+    }
+  }
+
+  if (armReach > height * 0.55) {
+    if (!lockedSet.has('armReachMeters')) {
+      armReach = Math.max(0.2, Math.floor(height * 0.5 * 20) / 20);
+      candidate['armReachMeters'] = armReach;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.min(10.0, Math.ceil((armReach / 0.5) * 20) / 20);
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (armCount > 1) {
+    const minChord = () => headW + 0.04;
+    const chord = () => 2 * armReach * Math.sin(Math.PI / armCount);
+
+    if (chord() <= minChord() && !lockedSet.has('armReachMeters')) {
+      const neededReach = (minChord() + 0.04) / (2 * Math.sin(Math.PI / armCount));
+      const maxReach = Math.min(2.0, height * 0.54);
+      if (neededReach <= maxReach) {
+        armReach = Math.ceil(neededReach * 20) / 20;
+        candidate['armReachMeters'] = armReach;
+      }
+    }
+
+    if (chord() <= minChord() && !lockedSet.has('headWidthMeters')) {
+      const maxHead = Math.floor((chord() - 0.05) * 100) / 100;
+      if (maxHead >= 0.12) {
+        headW = maxHead;
+        candidate['headWidthMeters'] = headW;
+      }
+    }
+
+    while (armCount > 1 && chord() <= minChord() && !lockedSet.has('armCount')) {
+      armCount -= 1;
+      candidate['armCount'] = armCount;
+    }
+  }
+
+  if (!lockedSet.has('poleMetalness')) {
+    const mat = candidate['poleMaterial'];
+    candidate['poleMetalness'] = typeof mat === 'string' && mat.startsWith('metal-') ? 0.84 : 0.0;
+  }
+}
+
+export const STREET_LIGHT_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<StreetLightParameters> = {
+  id: STREET_LIGHT_GENERATOR_ID,
+  version: STREET_LIGHT_GENERATOR_VERSION,
+  name: 'Street Light',
+  schema: STREET_LIGHT_PARAMETER_SCHEMA,
+  defaultParameters: STREET_LIGHT_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultStreetLightRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      STREET_LIGHT_GENERATOR_ID,
+      STREET_LIGHT_GENERATOR_VERSION,
+      STREET_LIGHT_PARAMETER_SCHEMA,
+      validateStreetLightSemantics,
+    ) as ValidationResult<StreetLightParameters>,
+  validateSemantics: validateStreetLightSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      STREET_LIGHT_PARAMETER_SCHEMA,
+      validateStreetLightSemantics,
+      repairStreetLightCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateStreetLightAsset,
+};
+
+function repairRefrigeratorCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const layout =
+    candidate['layout'] === 'single' || candidate['layout'] === 'side-by-side'
+      ? candidate['layout']
+      : 'duplex';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.7;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.75;
+  const depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.68;
+  let wall = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : 0.04;
+  let freezerRatio = typeof candidate['freezerRatio'] === 'number' ? candidate['freezerRatio'] : 0.28;
+  let shelfCount = typeof candidate['shelfCount'] === 'number' ? candidate['shelfCount'] : 3;
+  let hasDispenser = candidate['hasDispenser'] === true;
+
+  if (!lockedSet.has('wallThicknessMeters') && wall * 2 >= Math.min(width, depth) * 0.45) {
+    wall = Math.max(0.025, Math.floor((Math.min(width, depth) * 0.21) * 200) / 200);
+    candidate['wallThicknessMeters'] = wall;
+  }
+
+  if (layout !== 'side-by-side' && hasDispenser && !lockedSet.has('hasDispenser')) {
+    hasDispenser = false;
+    candidate['hasDispenser'] = false;
+  }
+
+  const snapFridge = (): RefrigeratorParameters => ({
+    ...REFRIGERATOR_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<RefrigeratorParameters>),
+    layout,
+    widthMeters: width,
+    heightMeters: height,
+    depthMeters: depth,
+    wallThicknessMeters: wall,
+    freezerRatio,
+    shelfCount,
+    hasDispenser,
+  });
+
+  if (layout === 'duplex') {
+    const innerH = computeRefrigeratorLayoutMetrics(snapFridge()).innerHeightMeters;
+    if (innerH * freezerRatio < 0.16 && !lockedSet.has('freezerRatio')) {
+      freezerRatio = Math.min(0.45, Math.ceil((0.17 / Math.max(0.3, innerH)) * 100) / 100);
+      candidate['freezerRatio'] = freezerRatio;
+    }
+    if (computeRefrigeratorLayoutMetrics(snapFridge()).innerHeightMeters * freezerRatio < 0.16 && !lockedSet.has('heightMeters')) {
+      height = Math.min(2.15, Math.max(height, 1.15));
+      candidate['heightMeters'] = height;
+    }
+  } else if (layout === 'side-by-side') {
+    const innerW = computeRefrigeratorLayoutMetrics(snapFridge()).innerWidthMeters;
+    if (innerW * freezerRatio < 0.16 && !lockedSet.has('freezerRatio')) {
+      freezerRatio = Math.min(0.45, Math.ceil((0.17 / Math.max(0.25, innerW)) * 100) / 100);
+      candidate['freezerRatio'] = freezerRatio;
+    }
+    if (hasDispenser && computeRefrigeratorLayoutMetrics(snapFridge()).freezerLeafWidthMeters < 0.3) {
+      if (!lockedSet.has('freezerRatio')) {
+        freezerRatio = Math.min(0.45, Math.max(freezerRatio, Math.ceil((0.31 / Math.max(0.45, width - 0.006)) * 100) / 100));
+        candidate['freezerRatio'] = freezerRatio;
+      }
+      if (computeRefrigeratorLayoutMetrics(snapFridge()).freezerLeafWidthMeters < 0.3 && !lockedSet.has('widthMeters')) {
+        width = Math.min(1.1, Math.ceil((0.31 / freezerRatio + 0.006) * 100) / 100);
+        candidate['widthMeters'] = width;
+      }
+      if (computeRefrigeratorLayoutMetrics(snapFridge()).freezerLeafWidthMeters < 0.3 && !lockedSet.has('hasDispenser')) {
+        hasDispenser = false;
+        candidate['hasDispenser'] = false;
+      }
+    }
+  }
+
+  while (shelfCount > 1 && !lockedSet.has('shelfCount') && computeRefrigeratorLayoutMetrics(snapFridge()).shelfGapMeters < 0.1) {
+    shelfCount -= 1;
+    candidate['shelfCount'] = shelfCount;
+  }
+
+  if (!lockedSet.has('enamelMetalness')) {
+    const mat = candidate['enamelMaterial'];
+    candidate['enamelMetalness'] = mat === 'metal-steel' || mat === 'metal-chrome' ? 0.85 : mat === 'metal-iron' ? 0.65 : 0.08;
+  }
+}
+
+export const REFRIGERATOR_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<RefrigeratorParameters> = {
+  id: REFRIGERATOR_GENERATOR_ID,
+  version: REFRIGERATOR_GENERATOR_VERSION,
+  name: 'Refrigerator',
+  schema: REFRIGERATOR_PARAMETER_SCHEMA,
+  defaultParameters: REFRIGERATOR_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultRefrigeratorRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      REFRIGERATOR_GENERATOR_ID,
+      REFRIGERATOR_GENERATOR_VERSION,
+      REFRIGERATOR_PARAMETER_SCHEMA,
+      validateRefrigeratorSemantics,
+    ) as ValidationResult<RefrigeratorParameters>,
+  validateSemantics: validateRefrigeratorSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      REFRIGERATOR_PARAMETER_SCHEMA,
+      validateRefrigeratorSemantics,
+      repairRefrigeratorCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateRefrigeratorAsset,
+};
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -764,6 +1543,12 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [CHAIR_FAMILY_DESCRIPTOR.id, CHAIR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [CRATE_FAMILY_DESCRIPTOR.id, CRATE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [BOTTLE_FAMILY_DESCRIPTOR.id, BOTTLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [SHELF_FAMILY_DESCRIPTOR.id, SHELF_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [CABINET_FAMILY_DESCRIPTOR.id, CABINET_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [PARK_BENCH_FAMILY_DESCRIPTOR.id, PARK_BENCH_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [STREET_BIN_FAMILY_DESCRIPTOR.id, STREET_BIN_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [STREET_LIGHT_FAMILY_DESCRIPTOR.id, STREET_LIGHT_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [REFRIGERATOR_FAMILY_DESCRIPTOR.id, REFRIGERATOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [MONITOR_FAMILY_DESCRIPTOR.id, MONITOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
   ]);
 

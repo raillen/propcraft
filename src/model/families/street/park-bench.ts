@@ -63,6 +63,7 @@ const BENCH_HARDWARE_MATERIALS = [
   { value: 'metal-iron', label: 'Forged Iron', weight: 3.0 },
   { value: 'metal-steel', label: 'Galvanized Steel', weight: 2.6 },
   { value: 'metal-oxidized', label: 'Aged Metal', weight: 1.6 },
+  { value: 'fantasy-ornate', label: 'Brushed Brass', weight: 1.0 },
 ] as const;
 
 const FINISH_CHOICES = [

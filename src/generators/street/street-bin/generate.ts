@@ -15,7 +15,6 @@ import {
   type MaterialPresetId,
   type MeshData,
   type PartMaterialSpec,
-  type VectorTuple,
 } from '../../../model/assets/contract';
 import {
   STREET_BIN_GENERATOR_ID,
@@ -645,7 +644,7 @@ export function generateStreetBinAsset(
     if (isMounted) {
       const postR = 0.032;
       const postZ = zOffset - halfD - postR - 0.016;
-      const postH = p.heightMeters + 0.04;
+      const postH = bodyTopY;
       const flangeR = 0.095;
       const mountParts: MeshData[] = [
         buildRevolutionSurfaceMesh({

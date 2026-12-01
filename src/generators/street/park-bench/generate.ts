@@ -156,7 +156,8 @@ function buildSideFrameMesh(
       buildStrutMesh({
         start: [xPos, tieY, legFrontZ + 0.01],
         end: [xPos, tieY, legRearZ - 0.02],
-        radiusMeters: tubeR * 0.62,
+        widthMeters: tubeR * 0.62 * 2,
+        isRound: true,
         lod,
         style,
       }),
@@ -428,7 +429,8 @@ export function generateParkBenchAsset(
       buildStrutMesh({
         start: [leftX, tieY, 0],
         end: [rightX, tieY, 0],
-        radiusMeters: braceR,
+        widthMeters: braceR * 2,
+        isRound: true,
         lod,
         style,
       }),
@@ -438,14 +440,16 @@ export function generateParkBenchAsset(
         buildStrutMesh({
           start: [leftX, seatBottomY * 0.36, seatRearZ + 0.01],
           end: [0, tieY, 0],
-          radiusMeters: braceR * 0.8,
+          widthMeters: braceR * 0.8 * 2,
+          isRound: true,
           lod,
           style,
         }),
         buildStrutMesh({
           start: [rightX, seatBottomY * 0.36, seatRearZ + 0.01],
           end: [0, tieY, 0],
-          radiusMeters: braceR * 0.8,
+          widthMeters: braceR * 0.8 * 2,
+          isRound: true,
           lod,
           style,
         }),

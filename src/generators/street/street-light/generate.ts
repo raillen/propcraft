@@ -27,7 +27,8 @@ import {
   buildRevolutionSurfaceMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
-import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
+import { buildSweepTubeMesh } from '../../shared/sweep';
+import type { VectorTuple } from '../../../model/assets/contract';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -172,7 +173,7 @@ function buildHeadGeometry(
       capTop: true,
     });
 
-    const rings = lod === 2 ? 6 : lod === 1 ? 10 : 14;
+    const rings = lod === 2 ? 4 : lod === 1 ? 10 : 14;
     const globeProfile: RadialProfilePoint[] = [];
     for (let i = 0; i <= rings; i += 1) {
       const t = i / rings;
@@ -190,9 +191,10 @@ function buildHeadGeometry(
     });
 
     const coreR = r * 0.48;
+    const coreRings = lod === 2 ? 4 : 6;
     const coreProfile: RadialProfilePoint[] = [];
-    for (let i = 0; i <= 6; i += 1) {
-      const phi = -Math.PI * 0.42 + (i / 6) * Math.PI * 0.84;
+    for (let i = 0; i <= coreRings; i += 1) {
+      const phi = -Math.PI * 0.42 + (i / coreRings) * Math.PI * 0.84;
       coreProfile.push({
         y: sphereCenterY + Math.sin(phi) * coreR,
         radius: Math.max(0.004, Math.cos(phi) * coreR),
@@ -200,7 +202,7 @@ function buildHeadGeometry(
     }
     const emissiveMesh = buildRevolutionSurfaceMesh({
       profile: coreProfile,
-      radialSegments: Math.max(8, Math.floor(radialSegs * 0.7)),
+      radialSegments: lod === 2 ? 6 : Math.max(8, Math.floor(radialSegs * 0.7)),
       capBottom: true,
       capTop: true,
     });
@@ -259,7 +261,8 @@ function buildHeadGeometry(
       buildStrutMesh({
         start: [rBottom * cosT, baseH, -rBottom * sinT],
         end: [rTop * cosT, baseH + glassH, -rTop * sinT],
-        radiusMeters: mullionR,
+        widthMeters: mullionR * 2,
+        isRound: true,
         lod,
         style,
       }),
@@ -475,30 +478,46 @@ export function generateStreetLightAsset(
   });
 
   // 3. Symmetrical radial luminaire arms & heads (azimuths = 2*pi*i / armCount)
-  const armTubeR = Math.max(0.016, Math.min(0.036, topPoleR * 0.62));
+  const armTubeR = Math.max(0.014, Math.min(0.032, topPoleR * 0.62, p.armReachMeters * 0.14));
+  const armSteps = lod === 0 ? 12 : lod === 1 ? 8 : 5;
   for (let i = 0; i < p.armCount; i += 1) {
     // Orient 1 arm toward +X (profile visible in 3/4 view), 2 arms opposite (-X/+X), 3 arms at 120°
     const azimuth = (i / p.armCount) * Math.PI * 2;
     const armReach = p.armReachMeters;
 
-    const armLocalPts = buildFilletedPolyline({
-      points:
-        p.headStyle === 'led'
-          ? [
-              [topPoleR * 0.5, armAttachY, 0],
-              [armReach * 0.38, armAttachY + armDropRise * 0.85, 0],
-              [armReach * 0.88, headSocketY + 0.02, 0],
-              [armReach, headSocketY + 0.01, 0],
-            ]
-          : [
-              [topPoleR * 0.5, armAttachY, 0],
-              [armReach * 0.55, armAttachY + armDropRise * 0.5, 0],
-              [armReach, armAttachY + armDropRise * 0.85, 0],
-              [armReach, headSocketY + 0.01, 0],
-            ],
-      bendRadiusMeters: Math.min(0.18, armReach * 0.28, armDropRise * 0.4),
-      segmentsPerBend: lod === 0 ? 5 : 3,
-    });
+    const armLocalPts: VectorTuple[] = [];
+    const p0x = topPoleR * 0.45;
+    const p0y = armAttachY;
+    const p3x = armReach;
+    const p3y = headSocketY + 0.008;
+
+    if (p.headStyle === 'led') {
+      const cx = armReach * 0.38;
+      const cy = headSocketY + 0.05;
+      for (let s = 0; s <= armSteps; s += 1) {
+        const t = s / armSteps;
+        const omt = 1 - t;
+        armLocalPts.push([
+          omt * omt * p0x + 2 * omt * t * cx + t * t * p3x,
+          omt * omt * p0y + 2 * omt * t * cy + t * t * p3y,
+          0,
+        ]);
+      }
+    } else {
+      const c1x = p0x + (p3x - p0x) * 0.68;
+      const c1y = p0y + (p3y - p0y) * 0.12;
+      const c2x = p3x;
+      const c2y = p0y + (p3y - p0y) * 0.48;
+      for (let s = 0; s <= armSteps; s += 1) {
+        const t = s / armSteps;
+        const omt = 1 - t;
+        armLocalPts.push([
+          omt * omt * omt * p0x + 3 * omt * omt * t * c1x + 3 * omt * t * t * c2x + t * t * t * p3x,
+          omt * omt * omt * p0y + 3 * omt * omt * t * c1y + 3 * omt * t * t * c2y + t * t * t * p3y,
+          0,
+        ]);
+      }
+    }
 
     const armParts: MeshData[] = [
       buildSweepTubeMesh({
@@ -517,7 +536,8 @@ export function generateStreetLightAsset(
         buildStrutMesh({
           start: [topPoleR * 0.8, Math.max(baseH + 0.1, armAttachY - braceDrop), 0],
           end: [armReach * 0.52, armAttachY + armDropRise * 0.48, 0],
-          radiusMeters: armTubeR * 0.52,
+          widthMeters: armTubeR * 0.52 * 2,
+          isRound: true,
           lod,
           style,
         }),

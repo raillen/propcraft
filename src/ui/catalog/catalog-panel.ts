@@ -12,6 +12,12 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'furniture.chair': 'Cadeiras',
   'containers.crate': 'Caixas',
   'containers.bottle': 'Garrafas',
+  'furniture.shelf': 'Estantes',
+  'furniture.cabinet': 'Armários',
+  'street.park-bench': 'Bancos de Praça',
+  'street.street-bin': 'Lixeiras Urbanas',
+  'street.street-light': 'Postes de Iluminação',
+  'appliances.refrigerator': 'Geladeiras',
   'electronics.monitor': 'Monitores',
 };
 

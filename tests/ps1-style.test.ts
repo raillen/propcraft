@@ -7,18 +7,30 @@ import {
   quantizeChannelRgb555,
   quantizeRgbaImageBufferPs1,
 } from '../src/core/color/ps1-quantize';
+import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
 import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
+import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
+import { generateParkBenchAsset } from '../src/generators/street/park-bench/generate';
+import { generateStreetBinAsset } from '../src/generators/street/street-bin/generate';
+import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
+import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
 import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
+import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
 import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
+import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
+import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
+import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
 
 describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
   it('implements the exact nocash PSX-SPX 4x4 hardware dithering matrix and 15-bit RGB555 quantization', () => {
@@ -79,7 +91,7 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     assert.ok(rLevels.size >= 2, '4x4 dithering should alternate between adjacent RGB555 levels');
   });
 
-  it('significantly reduces triangle budgets in retro-ps1 vs realistic-pbr across all 3 prop families', () => {
+  it('significantly reduces triangle budgets in retro-ps1 vs realistic-pbr across all 12 P0 prop families', () => {
     const tablePbr = generateTableAsset({
       ...createDefaultTableRecipe(0, 'ps1-budget'),
       style: 'realistic-pbr',
@@ -206,6 +218,54 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     assert.ok(
       bottlePs1.metrics.triangleCount < bottlePbr.metrics.triangleCount * 0.4,
       `Expected PS1 bottle tris (${bottlePs1.metrics.triangleCount}) << PBR (${bottlePbr.metrics.triangleCount})`,
+    );
+
+    const shelfBase = createDefaultShelfRecipe(0, 'ps1-budget');
+    const shelfPbr = generateShelfAsset({ ...shelfBase, style: 'realistic-pbr' });
+    const shelfPs1 = generateShelfAsset({ ...shelfBase, style: 'retro-ps1' });
+    assert.ok(
+      shelfPs1.metrics.triangleCount < shelfPbr.metrics.triangleCount * 0.75,
+      `Expected PS1 shelf tris (${shelfPs1.metrics.triangleCount}) < PBR (${shelfPbr.metrics.triangleCount})`,
+    );
+
+    const cabinetBase = createDefaultCabinetRecipe(0, 'ps1-budget');
+    const cabinetPbr = generateCabinetAsset({ ...cabinetBase, style: 'realistic-pbr' });
+    const cabinetPs1 = generateCabinetAsset({ ...cabinetBase, style: 'retro-ps1' });
+    assert.ok(
+      cabinetPs1.metrics.triangleCount < cabinetPbr.metrics.triangleCount * 0.75,
+      `Expected PS1 cabinet tris (${cabinetPs1.metrics.triangleCount}) < PBR (${cabinetPbr.metrics.triangleCount})`,
+    );
+
+    const benchBase = createDefaultParkBenchRecipe(0, 'ps1-budget');
+    const benchPbr = generateParkBenchAsset({ ...benchBase, style: 'realistic-pbr' });
+    const benchPs1 = generateParkBenchAsset({ ...benchBase, style: 'retro-ps1' });
+    assert.ok(
+      benchPs1.metrics.triangleCount < benchPbr.metrics.triangleCount * 0.75,
+      `Expected PS1 park-bench tris (${benchPs1.metrics.triangleCount}) < PBR (${benchPbr.metrics.triangleCount})`,
+    );
+
+    const binBase = createDefaultStreetBinRecipe(0, 'ps1-budget');
+    const binPbr = generateStreetBinAsset({ ...binBase, style: 'realistic-pbr' });
+    const binPs1 = generateStreetBinAsset({ ...binBase, style: 'retro-ps1' });
+    assert.ok(
+      binPs1.metrics.triangleCount < binPbr.metrics.triangleCount * 0.65,
+      `Expected PS1 street-bin tris (${binPs1.metrics.triangleCount}) < PBR (${binPbr.metrics.triangleCount})`,
+    );
+
+    const lightBase = createDefaultStreetLightRecipe(0, 'ps1-budget');
+    const lightPbr = generateStreetLightAsset({ ...lightBase, style: 'realistic-pbr' });
+    const lightPs1 = generateStreetLightAsset({ ...lightBase, style: 'retro-ps1' });
+    assert.ok(
+      lightPs1.metrics.triangleCount < lightPbr.metrics.triangleCount * 0.6,
+      `Expected PS1 street-light tris (${lightPs1.metrics.triangleCount}) < PBR (${lightPbr.metrics.triangleCount})`,
+    );
+
+    const fridgeBase = createDefaultRefrigeratorRecipe(0, 'ps1-budget');
+    const fridgePbr = generateRefrigeratorAsset({ ...fridgeBase, style: 'realistic-pbr' });
+    const fridgePs1 = generateRefrigeratorAsset({ ...fridgeBase, style: 'retro-ps1' });
+    assert.ok(
+      fridgePs1.metrics.triangleCount < fridgePbr.metrics.triangleCount * 0.75,
+      `Expected PS1 refrigerator tris (${fridgePs1.metrics.triangleCount}) < PBR (${fridgePbr.metrics.triangleCount})`,
     );
   });
 

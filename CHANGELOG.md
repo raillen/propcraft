@@ -2,6 +2,31 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.12-p0-complete] — 2026-12-01
+
+### Added
+- **Conclusão integral da biblioteca P0 (6 novas famílias integradas, totalizando 12 famílias P0 e 108 presets oficiais)**:
+  - **Estante (`furniture.shelf`)** (`src/model/families/furniture/shelf.ts`, `src/generators/furniture/shelf/generate.ts`): variantes `panel` e `industrial` com 1–4 colunas, divisão por nicho, fundo recuado ou tirantes em X, vão livre configurável, suportes por nicho e 6 presets (`base-neutral` a `warehouse-heavy-rack`).
+  - **Armário (`furniture.cabinet`)** (`src/model/families/furniture/cabinet.ts`, `src/generators/furniture/cabinet/generate.ts`): 1–4 portas articuladas, 0–4 gavetas deslizantes com caixas internas reais, prateleiras internas, puxadores configuráveis e 6 presets.
+  - **Banco de Praça (`street.park-bench`)** (`src/model/families/street/park-bench.ts`, `src/generators/street/park-bench/generate.ts`): estruturas `metal`, `wood` e `concrete`, apoio central automático acima de `1.80 m`, ripado curvo/inclinado com ferragens (incluindo latão `fantasy-ornate`), braços opcionais e 6 presets.
+  - **Lixeira Urbana (`street.street-bin`)** (`src/model/families/street/street-bin.ts`, `src/generators/street/street-bin/generate.ts`): variantes `cylindrical`, `rectangular` (1–3 seções seletivas) e `mounted`, cavidade interna real com saco interno, tampas `open`/`swing`/`hinged` e 6 presets.
+  - **Poste de Iluminação (`street.street-light`)** (`src/model/families/street/street-light.ts`, `src/generators/street/street-light/generate.ts`): bases `flanged` e `embedded`, poste cônico com janela de inspeção em LOD0, 1–3 braços radiais em curva Bézier, luminárias `led`/`lantern`/`globe` emissivas e 6 presets.
+  - **Geladeira (`appliances.refrigerator`)** (`src/model/families/appliances/refrigerator.ts`, `src/generators/appliances/refrigerator/generate.ts`): layouts `single`, `duplex` e `side-by-side`, carcaça isolada, interior com prateleiras de vidro/gavetão, portas articuladas com gaxetas/dobradiças em LOD0, dispenser opcional de água/gelo e 6 presets.
+- **Integração completa no núcleo, catálogo e UI (`src/generators/registry.ts`, `src/model/catalog.ts`, `src/model/presets.ts`, `src/ui/catalog/catalog-panel.ts`)**:
+  - Descritores, normalização/reparo determinístico de randomização, categoria `appliances` ativada, categoria `street` promovida a implementada, rótulos PT-BR na seleção do estúdio e 3 itens P1 explícitos como planejados (`furniture.sofa`, `lighting-decor.desk-lamp`, `appliances.stove`).
+- **Cobertura completa de testes (`tests/shelf.test.ts`, `tests/cabinet.test.ts`, `tests/park-bench.test.ts`, `tests/street-bin.test.ts`, `tests/street-light.test.ts`, `tests/refrigerator.test.ts`, `tests/core-architecture.test.ts`, `tests/export.test.ts`, `tests/ps1-style.test.ts`)**:
+  - **94/94 testes aprovados em 19 suítes** cobrindo validação semântica didática, orçamentos PS1 e LOD0–2, 5 seeds fixas, 100 seeds property-based por família e round-trip GLB 2.0 nas 12 famílias P0.
+
+### Fixed
+- **Postes de estante industrial e divisão multi-coluna (`src/generators/furniture/shelf/generate.ts`)**: altura dos montantes nivelada ao topo exato da estante e prateleiras subdivididas por coluna para não cruzar divisórias centrais.
+- **Poste de lixeira montada (`src/generators/street/street-bin/generate.ts`)**: altura da coluna limitada à borda superior do corpo para não colidir com tampas articuladas abertas.
+- **Curva de braços de iluminação (`src/generators/street/street-light/generate.ts`)**: substituição de polilinha segmentada por curvas Bézier quadráticas/cúbicas suaves eliminando inversão de faces (`GEOM_WINDING_MISMATCH`) e otimização de `LOD2` em globos triplos.
+- **Diferenciação LOD0 vs LOD1 em `retro-ps1` na geladeira (`src/generators/appliances/refrigerator/generate.ts`)**: adição de dobradiças e detalhamento de suportes em LOD0.
+
+### Evidências e Limitações
+- `npm test`: **94/94 aprovados (19 suítes)**; `tsc --noEmit` e `npm run build`: **0 erros**.
+- Inspeção visual em navegador Chromium WebGL real (`http://localhost:3000`, 1440×900) para todas as 6 novas famílias P0: **0 erros de console e 0 warnings**.
+
 ## [0.1.11-saved-presets-preview-toggle] — 2026-12-01
 
 ### Added
