@@ -35,6 +35,9 @@ export type MaterialPresetId =
   | 'leather-grain'
   | 'cardboard-kraft'
   | 'display-glass'
+  | 'glass-clear'
+  | 'ceramic-glazed'
+  | 'cork-natural'
   | 'stylized-craft'
   | 'fantasy-ornate';
 
@@ -144,6 +147,9 @@ export interface MaterialPresetDescriptor {
     | 'leather'
     | 'cardboard'
     | 'display-glass'
+    | 'glass'
+    | 'ceramic'
+    | 'cork'
     | 'stylized'
     | 'ornate';
 }
@@ -285,6 +291,33 @@ export const MATERIAL_PRESETS: readonly MaterialPresetDescriptor[] = [
     grainPattern: 'display-glass',
   },
   {
+    id: 'glass-clear',
+    label: 'Blown Glass',
+    category: 'glass',
+    defaultColor: '#9ed6c8',
+    defaultRoughness: 0.08,
+    defaultMetalness: 0.0,
+    grainPattern: 'glass',
+  },
+  {
+    id: 'ceramic-glazed',
+    label: 'Glazed Ceramic',
+    category: 'stone',
+    defaultColor: '#d9cfc0',
+    defaultRoughness: 0.28,
+    defaultMetalness: 0.0,
+    grainPattern: 'ceramic',
+  },
+  {
+    id: 'cork-natural',
+    label: 'Natural Cork',
+    category: 'wood',
+    defaultColor: '#b78b5b',
+    defaultRoughness: 0.86,
+    defaultMetalness: 0.0,
+    grainPattern: 'cork',
+  },
+  {
     id: 'stylized-craft',
     label: 'Stylized Craft',
     category: 'stylized',
@@ -369,6 +402,12 @@ export interface PartMaterialSpec {
     | 'broadcast-bars'
     | 'solid-color';
   readonly emissiveIntensity?: number;
+  readonly opacity?: number;
+  readonly labelStyle?:
+    | 'classic-vintage'
+    | 'minimal-modern'
+    | 'apothecary-potion'
+    | 'craft-band';
 }
 
 export interface MeshData {
@@ -421,6 +460,8 @@ export interface Diagnostic {
   readonly severity: DiagnosticSeverity;
   readonly path: string;
   readonly message: string;
+  readonly hint?: string;
+  readonly relatedPaths?: readonly string[];
 }
 
 export type ParameterValue = number | string | boolean;

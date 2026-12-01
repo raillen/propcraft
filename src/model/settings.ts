@@ -3,6 +3,7 @@ export type ViewportBackgroundId = 'studio-dark' | 'slate-neutral' | 'warm-ateli
 export type CameraPresetId = 'three-quarter' | 'front' | 'side' | 'back' | 'top' | 'bottom';
 
 export interface StudioViewportSettings {
+  readonly showPreviewPane: boolean;
   readonly showGrid: boolean;
   readonly showWireframe: boolean;
   readonly showBounds: boolean;
@@ -14,6 +15,7 @@ export interface StudioViewportSettings {
 }
 
 export const DEFAULT_VIEWPORT_SETTINGS: StudioViewportSettings = {
+  showPreviewPane: true,
   showGrid: true,
   showWireframe: false,
   showBounds: false,

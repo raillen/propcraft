@@ -509,7 +509,9 @@ export function validateBarrelSemantics(parameters: ParameterRecord): readonly D
       code: 'BARREL_WALL_TOO_THICK',
       severity: 'error',
       path: 'parameters.wallThicknessMeters',
-      message: `Wall thickness must be less than one-third of end radius (${(p.endRadiusMeters / 3).toFixed(3)} m).`,
+      relatedPaths: ['parameters.endRadiusMeters'],
+      message: `A espessura da parede (${(p.wallThicknessMeters * 100).toFixed(1)} cm) é grossa demais para o raio das pontas (máximo: ${((p.endRadiusMeters / 3) * 100).toFixed(1)} cm).`,
+      hint: 'Diminua a Espessura da Parede (Wall Thickness) ou aumente o Raio das Extremidades (End Radius).',
     });
   }
 
@@ -518,7 +520,9 @@ export function validateBarrelSemantics(parameters: ParameterRecord): readonly D
       code: 'BARREL_WALL_EXCEEDS_HEIGHT_RATIO',
       severity: 'error',
       path: 'parameters.wallThicknessMeters',
-      message: 'Wall thickness must be less than 20% of barrel height.',
+      relatedPaths: ['parameters.heightMeters'],
+      message: 'A parede do barril ultrapassa 20% da altura total e fecharia o espaço interno.',
+      hint: 'Reduza a Espessura da Parede (Wall Thickness) ou aumente a Altura do barril.',
     });
   }
 
@@ -527,7 +531,9 @@ export function validateBarrelSemantics(parameters: ParameterRecord): readonly D
       code: 'BARREL_BANDS_OVERLAP',
       severity: 'error',
       path: 'parameters.bandWidthMeters',
-      message: 'Combined hoop width exceeds 65% of barrel height, which would overlap bands or rims.',
+      relatedPaths: ['parameters.bandCount', 'parameters.heightMeters'],
+      message: 'A soma da largura dos aros metálicos ocupa mais de 65% da altura do barril e faria os aros se sobreporem.',
+      hint: 'Reduza a Largura dos Aros (Band Width), diminua a Quantidade de Aros ou aumente a altura do barril.',
     });
   }
 
@@ -539,7 +545,9 @@ export function validateBarrelSemantics(parameters: ParameterRecord): readonly D
         code: 'BARREL_STAVE_GAP_TOO_WIDE',
         severity: 'error',
         path: 'parameters.staveGapMeters',
-        message: 'Stave groove is too wide relative to stave circumference pitch.',
+        relatedPaths: ['parameters.staveCount', 'parameters.endRadiusMeters'],
+        message: 'A folga entre as aduelas (tábuas) ficou larga demais para o número de tábuas e o diâmetro do barril.',
+        hint: 'Diminua a Folga das Aduelas (Stave Gap), reduza a quantidade de aduelas ou aumente o raio do barril.',
       });
     }
   }

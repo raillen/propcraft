@@ -9,13 +9,14 @@ import { exportAssetToObj } from '../src/export/asset-obj';
 import { exportAssetToPresentationHtml } from '../src/export/asset-presentation';
 import { parseRecipeJsonText, serializeRecipeToJson } from '../src/export/serialize';
 import { BARREL_GENERATOR_ID } from '../src/model/families/containers/barrel';
+import { BOTTLE_GENERATOR_ID } from '../src/model/families/containers/bottle';
 import { CRATE_GENERATOR_ID } from '../src/model/families/containers/crate';
 import { MONITOR_GENERATOR_ID } from '../src/model/families/electronics/monitor';
 import { CHAIR_GENERATOR_ID } from '../src/model/families/furniture/chair';
 import { TABLE_GENERATOR_ID } from '../src/model/families/furniture/table';
 
 describe('Exporters & Round-Trip Validation', () => {
-  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for Table, Barrel, Chair, Crate, and Monitor', () => {
+  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 6 prop families', () => {
     const agent = createStudioAgent();
 
     for (const familyId of [
@@ -23,6 +24,7 @@ describe('Exporters & Round-Trip Validation', () => {
       BARREL_GENERATOR_ID,
       CHAIR_GENERATOR_ID,
       CRATE_GENERATOR_ID,
+      BOTTLE_GENERATOR_ID,
       MONITOR_GENERATOR_ID,
     ]) {
       assert.equal(agent.registry.dispatch('recipe.create', { familyId, lod: 0 }).ok, true);

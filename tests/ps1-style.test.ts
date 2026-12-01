@@ -8,11 +8,13 @@ import {
   quantizeRgbaImageBufferPs1,
 } from '../src/core/color/ps1-quantize';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
+import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
 import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
+import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
 import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
@@ -181,6 +183,29 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     assert.ok(
       monitorPs1.metrics.triangleCount < monitorPbr.metrics.triangleCount * 0.65,
       `Expected PS1 monitor tris (${monitorPs1.metrics.triangleCount}) << PBR (${monitorPbr.metrics.triangleCount})`,
+    );
+
+    const bottleBase = createDefaultBottleRecipe(0, 'ps1-budget');
+    const bottleParams = {
+      ...bottleBase.parameters,
+      profile: 'flask' as const,
+      capStyle: 'cork' as const,
+      fillRatio: 0.7,
+      hasLabel: true,
+    };
+    const bottlePbr = generateBottleAsset({
+      ...bottleBase,
+      style: 'realistic-pbr',
+      parameters: bottleParams,
+    });
+    const bottlePs1 = generateBottleAsset({
+      ...bottleBase,
+      style: 'retro-ps1',
+      parameters: bottleParams,
+    });
+    assert.ok(
+      bottlePs1.metrics.triangleCount < bottlePbr.metrics.triangleCount * 0.4,
+      `Expected PS1 bottle tris (${bottlePs1.metrics.triangleCount}) << PBR (${bottlePbr.metrics.triangleCount})`,
     );
   });
 

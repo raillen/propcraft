@@ -39,6 +39,12 @@ export type MonitorStandStyle =
   | 'desk-console'
   | 'wall';
 
+export type MonitorArmModel =
+  | 'gas-spring'
+  | 'pole-articulated'
+  | 'dual-rail'
+  | 'heavy-boom';
+
 export type MonitorScreenState =
   | 'off'
   | 'generic-ui'
@@ -56,6 +62,17 @@ export interface MonitorParameters extends ParameterRecord {
   readonly bezelMeters: number;
   readonly bodyDepthMeters: number;
   readonly standStyle: MonitorStandStyle;
+  readonly armModel: MonitorArmModel;
+  readonly monitorCount: number;
+  readonly monitor1YawDegrees: number;
+  readonly monitor2Orientation: MonitorOrientation;
+  readonly monitor2HeightOffsetMeters: number;
+  readonly monitor2GapMeters: number;
+  readonly monitor2YawDegrees: number;
+  readonly monitor3Orientation: MonitorOrientation;
+  readonly monitor3HeightOffsetMeters: number;
+  readonly monitor3GapMeters: number;
+  readonly monitor3YawDegrees: number;
   readonly standHeightMeters: number;
   readonly tiltDegrees: number;
   readonly curvatureRadiusMeters: number;
@@ -147,6 +164,355 @@ export function computeMonitorDisplayDimensions(
   };
 }
 
+export interface MonitorUnitEnvelope {
+  readonly index: 1 | 2 | 3;
+  readonly role: 'primary' | 'right' | 'left';
+  readonly orientation: MonitorOrientation;
+  readonly screenWidthMeters: number;
+  readonly screenHeightMeters: number;
+  readonly outerWidthMeters: number;
+  readonly outerHeightMeters: number;
+  readonly rearMountZLocal: number;
+  readonly frontEdgeZLocal: number;
+  readonly heightOffsetMeters: number;
+  readonly gapMeters: number;
+  readonly yawDegrees: number;
+}
+
+export interface MonitorUnitPlacement {
+  readonly index: 1 | 2 | 3;
+  readonly role: 'primary' | 'right' | 'left';
+  readonly orientation: MonitorOrientation;
+  readonly outerWidthMeters: number;
+  readonly outerHeightMeters: number;
+  readonly rearMountZLocal: number;
+  readonly frontEdgeZLocal: number;
+  readonly centerX: number;
+  readonly centerY: number;
+  readonly centerZ: number;
+  readonly yawRadians: number;
+  readonly tiltRadians: number;
+  readonly vesaWorld: readonly [number, number, number];
+  readonly rearNormalWorld: readonly [number, number, number];
+}
+
+export function computeMonitorUnitEnvelope(
+  p: MonitorParameters,
+  orientation: MonitorOrientation,
+): {
+  readonly screenWidthMeters: number;
+  readonly screenHeightMeters: number;
+  readonly outerWidthMeters: number;
+  readonly outerHeightMeters: number;
+  readonly rearMountZLocal: number;
+  readonly frontEdgeZLocal: number;
+} {
+  const dims = computeMonitorDisplayDimensions(p.diagonalInches, p.aspectRatio, orientation);
+  const screenW = dims.screenWidthMeters;
+  const screenH = dims.screenHeightMeters;
+  const isCrt = isCrtMonitorType(p.displayType);
+
+  if (isCrt) {
+    const isPvm = p.displayType === 'broadcast-pvm';
+    const isTerminal = p.displayType === 'retro-terminal';
+    const isRetroFuturist = p.displayType === 'retro-futurist';
+    const sideBezel = Math.max(0.018, p.bezelMeters);
+    const topBezel = Math.max(0.018, p.bezelMeters * (isRetroFuturist ? 1.15 : 1.0));
+    const bottomBezel = isPvm
+      ? Math.max(0.068, p.bezelMeters * 2.4)
+      : isTerminal
+        ? Math.max(0.062, p.bezelMeters * 2.1)
+        : isRetroFuturist
+          ? Math.max(0.056, p.bezelMeters * 1.65)
+          : Math.max(0.044, p.bezelMeters * 1.45);
+    const outerW = screenW + sideBezel * 2;
+    const outerH = screenH + topBezel + bottomBezel;
+    const depth = Math.max(0.18, p.bodyDepthMeters);
+    const bezelDepth = isPvm ? 0.022 : isRetroFuturist ? 0.028 : 0.024;
+    const hoodDepth = p.hasHood
+      ? isRetroFuturist
+        ? Math.min(0.13, Math.max(0.072, outerW * 0.22))
+        : Math.min(0.14, Math.max(0.078, outerW * 0.24))
+      : 0;
+    return {
+      screenWidthMeters: screenW,
+      screenHeightMeters: screenH,
+      outerWidthMeters: outerW,
+      outerHeightMeters: outerH,
+      rearMountZLocal: -depth * 0.52,
+      frontEdgeZLocal: bezelDepth + hoodDepth,
+    };
+  }
+
+  if (p.displayType === 'curved') {
+    const sideBezel = p.bezelMeters;
+    const topBezel = p.bezelMeters;
+    const bottomBezel = Math.max(p.bezelMeters * 1.9, 0.016);
+    const outerW = screenW + sideBezel * 2;
+    const outerH = screenH + topBezel + bottomBezel;
+    const radius = Math.max(outerW * 0.52, p.curvatureRadiusMeters);
+    const maxAngle = Math.asin(Math.min(0.95, (outerW * 0.5) / radius));
+    const bodyThick = Math.max(0.018, Math.min(0.055, p.bodyDepthMeters * 0.72));
+    const hubDepth = Math.max(0.012, p.bodyDepthMeters - bodyThick);
+    const edgeForwardZ = radius * (1 - Math.cos(maxAngle)) + 0.006;
+    return {
+      screenWidthMeters: screenW,
+      screenHeightMeters: screenH,
+      outerWidthMeters: outerW,
+      outerHeightMeters: outerH,
+      rearMountZLocal: -bodyThick - hubDepth,
+      frontEdgeZLocal: edgeForwardZ,
+    };
+  }
+
+  const isUltraThin = p.displayType === 'ultra-thin';
+  const sideBezel = p.bezelMeters;
+  const topBezel = p.bezelMeters;
+  const bottomBezel = isUltraThin
+    ? Math.max(p.bezelMeters * 1.6, 0.011)
+    : Math.max(p.bezelMeters * 1.85, 0.018);
+  const outerW = screenW + sideBezel * 2;
+  const outerH = screenH + topBezel + bottomBezel;
+  const totalDepth = isUltraThin
+    ? Math.min(0.024, Math.max(0.014, p.bodyDepthMeters))
+    : Math.max(0.024, p.bodyDepthMeters);
+  const frontLipDepth = isUltraThin ? 0.004 : Math.min(0.008, totalDepth * 0.22);
+  const bladeDepth = isUltraThin ? 0.007 : totalDepth * 0.58;
+  const backPackDepth = Math.max(0.006, totalDepth - bladeDepth);
+  const hoodDepth = p.hasHood ? Math.min(0.16, Math.max(0.08, screenW * 0.24)) : 0;
+
+  return {
+    screenWidthMeters: screenW,
+    screenHeightMeters: screenH,
+    outerWidthMeters: outerW,
+    outerHeightMeters: outerH,
+    rearMountZLocal: -bladeDepth - backPackDepth,
+    frontEdgeZLocal: frontLipDepth + hoodDepth,
+  };
+}
+
+/**
+ * Computes collision-free world-space placement (X, Y, Z, yaw, rear VESA anchor & rear normal)
+ * for 1 to 3 side-by-side monitors on an articulated arm rig.
+ * - 1 monitor: Monitor 1 centered at X = 0.
+ * - 2 monitors: Monitor 1 (Left) & Monitor 2 (Right), balanced around X = 0.
+ * - 3 monitors: Monitor 1 (Center), Monitor 2 (Right), Monitor 3 (Left).
+ */
+export function computeMultiMonitorLayout(
+  p: MonitorParameters,
+  envelopesOverride?: readonly MonitorUnitEnvelope[],
+): readonly MonitorUnitPlacement[] {
+  const effectiveCount =
+    p.standStyle === 'ergonomic-arm' && !isCrtMonitorType(p.displayType)
+      ? Math.max(1, Math.min(3, Math.round(p.monitorCount)))
+      : 1;
+
+  const isCrt = isCrtMonitorType(p.displayType);
+  const tiltRad = -(p.tiltDegrees * Math.PI) / 180;
+  const degToRad = (deg: number): number => (deg * Math.PI) / 180;
+
+  const buildEnvelope = (
+    index: 1 | 2 | 3,
+    role: 'primary' | 'right' | 'left',
+    orientation: MonitorOrientation,
+    heightOffsetMeters: number,
+    gapMeters: number,
+    yawDegrees: number,
+  ): MonitorUnitEnvelope => {
+    const env = computeMonitorUnitEnvelope(p, orientation);
+    return {
+      index,
+      role,
+      orientation,
+      ...env,
+      heightOffsetMeters,
+      gapMeters,
+      yawDegrees,
+    };
+  };
+
+  const units: readonly MonitorUnitEnvelope[] =
+    envelopesOverride ??
+    (() => {
+      const list: MonitorUnitEnvelope[] = [
+        buildEnvelope(
+          1,
+          'primary',
+          p.orientation,
+          0,
+          0,
+          p.standStyle === 'ergonomic-arm' ? p.monitor1YawDegrees : 0,
+        ),
+      ];
+      if (effectiveCount >= 2) {
+        list.push(
+          buildEnvelope(
+            2,
+            'right',
+            p.monitor2Orientation,
+            p.monitor2HeightOffsetMeters,
+            p.monitor2GapMeters,
+            p.monitor2YawDegrees,
+          ),
+        );
+      }
+      if (effectiveCount >= 3) {
+        list.push(
+          buildEnvelope(
+            3,
+            'left',
+            p.monitor3Orientation,
+            p.monitor3HeightOffsetMeters,
+            p.monitor3GapMeters,
+            p.monitor3YawDegrees,
+          ),
+        );
+      }
+      return list;
+    })();
+
+  const primary = units[0];
+  if (!primary) {
+    return [];
+  }
+
+  const computeTiltDrop = (outerH: number): number =>
+    Math.abs(Math.sin(tiltRad)) * (outerH * 0.5 + (isCrt ? p.bodyDepthMeters * 0.35 : 0.02));
+
+  const primaryMinClearance = computeTiltDrop(primary.outerHeightMeters) + 0.018;
+  const primaryClearance =
+    p.standStyle === 'wall'
+      ? primary.outerHeightMeters * 0.5
+      : Math.max(p.standHeightMeters, primaryMinClearance);
+  const primaryCenterY =
+    p.standStyle === 'wall'
+      ? primary.outerHeightMeters * 0.5
+      : primaryClearance + primary.outerHeightMeters * 0.5;
+
+  const rotXOffset = (lx: number, lz: number, yaw: number): number =>
+    lx * Math.cos(yaw) + lz * Math.sin(yaw);
+  const rotZOffset = (lx: number, lz: number, yaw: number): number =>
+    -lx * Math.sin(yaw) + lz * Math.cos(yaw);
+
+  interface RawPos {
+    readonly unit: MonitorUnitEnvelope;
+    cx: number;
+    cy: number;
+    cz: number;
+    readonly yawRad: number;
+  }
+
+  const yaw1 = degToRad(primary.yawDegrees);
+  const placed: RawPos[] = [
+    {
+      unit: primary,
+      cx: 0,
+      cy: primaryCenterY,
+      cz: 0,
+      yawRad: yaw1,
+    },
+  ];
+
+  // Place Monitor 2 immediately to the RIGHT of Monitor 1 with exact collision-free gap
+  const unit2 = units.find((u) => u.index === 2);
+  if (unit2) {
+    const yaw2 = degToRad(unit2.yawDegrees);
+    const hw1 = primary.outerWidthMeters * 0.5;
+    const hw2 = unit2.outerWidthMeters * 0.5;
+
+    const aRightFrontX = rotXOffset(hw1, primary.frontEdgeZLocal, yaw1);
+    const aRightFrontZ = rotZOffset(hw1, primary.frontEdgeZLocal, yaw1);
+    const aRightRearX = rotXOffset(hw1, primary.rearMountZLocal, yaw1);
+
+    const bLeftFrontX = rotXOffset(-hw2, unit2.frontEdgeZLocal, yaw2);
+    const bLeftFrontZ = rotZOffset(-hw2, unit2.frontEdgeZLocal, yaw2);
+    const bLeftRearX = rotXOffset(-hw2, unit2.rearMountZLocal, yaw2);
+
+    const deltaX = Math.max(aRightFrontX - bLeftFrontX, aRightRearX - bLeftRearX) + unit2.gapMeters;
+    const cz2 = aRightFrontZ - bLeftFrontZ;
+    const minY2 = computeTiltDrop(unit2.outerHeightMeters) + 0.018 + unit2.outerHeightMeters * 0.5;
+    const cy2 = Math.max(primaryCenterY + unit2.heightOffsetMeters, minY2);
+
+    placed.push({
+      unit: unit2,
+      cx: deltaX,
+      cy: cy2,
+      cz: cz2,
+      yawRad: yaw2,
+    });
+  }
+
+  // Place Monitor 3 immediately to the LEFT of Monitor 1 with exact collision-free gap
+  const unit3 = units.find((u) => u.index === 3);
+  if (unit3) {
+    const yaw3 = degToRad(unit3.yawDegrees);
+    const hw1 = primary.outerWidthMeters * 0.5;
+    const hw3 = unit3.outerWidthMeters * 0.5;
+
+    const aLeftFrontX = rotXOffset(-hw1, primary.frontEdgeZLocal, yaw1);
+    const aLeftFrontZ = rotZOffset(-hw1, primary.frontEdgeZLocal, yaw1);
+    const aLeftRearX = rotXOffset(-hw1, primary.rearMountZLocal, yaw1);
+
+    const cRightFrontX = rotXOffset(hw3, unit3.frontEdgeZLocal, yaw3);
+    const cRightFrontZ = rotZOffset(hw3, unit3.frontEdgeZLocal, yaw3);
+    const cRightRearX = rotXOffset(hw3, unit3.rearMountZLocal, yaw3);
+
+    const deltaXLeft = Math.max(cRightFrontX - aLeftFrontX, cRightRearX - aLeftRearX) + unit3.gapMeters;
+    const cz3 = aLeftFrontZ - cRightFrontZ;
+    const minY3 = computeTiltDrop(unit3.outerHeightMeters) + 0.018 + unit3.outerHeightMeters * 0.5;
+    const cy3 = Math.max(primaryCenterY + unit3.heightOffsetMeters, minY3);
+
+    placed.push({
+      unit: unit3,
+      cx: -deltaXLeft,
+      cy: cy3,
+      cz: cz3,
+      yawRad: yaw3,
+    });
+  }
+
+  // In 2-monitor mode, center the pair symmetrically over the central desk clamp (X = 0)
+  if (placed.length === 2) {
+    const p1 = placed[0];
+    const p2 = placed[1];
+    if (p1 && p2) {
+      const leftBound = p1.cx - p1.unit.outerWidthMeters * 0.5 * Math.cos(p1.yawRad);
+      const rightBound = p2.cx + p2.unit.outerWidthMeters * 0.5 * Math.cos(p2.yawRad);
+      const shiftX = -(leftBound + rightBound) * 0.5;
+      const shiftZ = -(p1.cz + p2.cz) * 0.5;
+      p1.cx += shiftX;
+      p2.cx += shiftX;
+      p1.cz += shiftZ;
+      p2.cz += shiftZ;
+    }
+  }
+
+  return placed.map((entry): MonitorUnitPlacement => {
+    const sinY = Math.sin(entry.yawRad);
+    const cosY = Math.cos(entry.yawRad);
+    const vesaX = entry.cx + entry.unit.rearMountZLocal * sinY;
+    const vesaY = entry.cy;
+    const vesaZ = entry.cz + entry.unit.rearMountZLocal * cosY;
+
+    return {
+      index: entry.unit.index,
+      role: entry.unit.role,
+      orientation: entry.unit.orientation,
+      outerWidthMeters: entry.unit.outerWidthMeters,
+      outerHeightMeters: entry.unit.outerHeightMeters,
+      rearMountZLocal: entry.unit.rearMountZLocal,
+      frontEdgeZLocal: entry.unit.frontEdgeZLocal,
+      centerX: entry.cx,
+      centerY: entry.cy,
+      centerZ: entry.cz,
+      yawRadians: entry.yawRad,
+      tiltRadians: tiltRad,
+      vesaWorld: [vesaX, vesaY, vesaZ],
+      rearNormalWorld: [-sinY, 0, -cosY],
+    };
+  });
+}
+
 const DISPLAY_TYPE_CHOICES: readonly ParameterChoice[] = [
   { value: 'lcd', label: 'Flat LCD', weight: 2.2 },
   { value: 'ultra-thin', label: 'Ultra-Thin OLED', weight: 1.5 },
@@ -174,9 +540,16 @@ const STAND_STYLE_CHOICES: readonly ParameterChoice[] = [
   { value: 'dual-feet', label: 'V-Splayed Dual Feet', weight: 1.5 },
   { value: 'swivel-tulip', label: 'Space-Age Swivel Tulip', weight: 1.0 },
   { value: 'tripod-atomic', label: 'Atomic Sputnik Tripod', weight: 0.8 },
-  { value: 'ergonomic-arm', label: 'Ergonomic Desk Arm', weight: 1.1 },
+  { value: 'ergonomic-arm', label: 'Articulated Desk Arm (1–3x)', weight: 1.3 },
   { value: 'desk-console', label: 'Heavy Console Plinth', weight: 1.0 },
   { value: 'wall', label: 'Wall VESA Mount', weight: 0.7 },
+];
+
+const ARM_MODEL_CHOICES: readonly ParameterChoice[] = [
+  { value: 'gas-spring', label: 'Gas-Spring Pneumatic Arm', weight: 2.2 },
+  { value: 'pole-articulated', label: 'Tall Pole & Knuckle Arms', weight: 1.8 },
+  { value: 'dual-rail', label: 'Horizontal Crossbar Rail', weight: 1.4 },
+  { value: 'heavy-boom', label: 'Heavy Parallelogram Boom', weight: 1.2 },
 ];
 
 const SCREEN_STATE_CHOICES: readonly ParameterChoice[] = [
@@ -226,18 +599,6 @@ export const MONITOR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'monitor.architecture',
-  },
-  {
-    key: 'orientation',
-    type: 'enum',
-    label: 'Screen Orientation',
-    description: 'Landscape horizontal or 90-degree rotated portrait vertical monitor.',
-    defaultValue: 'landscape',
-    group: 'dimensions',
-    choices: ORIENTATION_CHOICES,
-    affects: 'geometry',
-    randomPolicy: 'weighted',
-    subSeedComponent: 'monitor.dimensions',
   },
   {
     key: 'diagonalInches',
@@ -317,13 +678,202 @@ export const MONITOR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'standStyle',
     type: 'enum',
     label: 'Stand / Mount Style',
-    description: 'Desk support architecture: pedestal, dual V-feet, space-age tulip, atomic tripod, articulated arm, console plinth, or wall mount.',
+    description: 'Desk support architecture: pedestal, dual V-feet, space-age tulip, atomic tripod, articulated arm (1–3 monitors), console plinth, or wall mount.',
     defaultValue: 'pedestal',
     group: 'structure',
     choices: STAND_STYLE_CHOICES,
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'monitor.stand',
+  },
+  {
+    key: 'armModel',
+    type: 'enum',
+    label: 'Articulated Arm Model',
+    description: 'Mechanical arm architecture: pneumatic gas-spring piston, tall steel mast with sliding knuckle arms, horizontal crossbar rail, or heavy dual-strut parallelogram boom.',
+    defaultValue: 'gas-spring',
+    group: 'structure',
+    choices: ARM_MODEL_CHOICES,
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['standStyle'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitorCount',
+    type: 'int',
+    label: 'Monitor Count',
+    description: 'Number of side-by-side monitors mounted on the articulated arm rig (1 to 3 displays).',
+    min: 1,
+    max: 3,
+    step: 1,
+    defaultValue: 1,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm',
+    affects: 'geometry',
+    randomPolicy: 'uniform',
+    dependencies: ['standStyle', 'displayType'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'orientation',
+    type: 'enum',
+    label: 'Monitor 1 Orientation',
+    description: 'Horizontal (Landscape) or 90° vertical (Portrait) orientation for Monitor 1 (Primary).',
+    defaultValue: 'landscape',
+    group: 'structure',
+    choices: ORIENTATION_CHOICES,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'monitor.dimensions',
+  },
+  {
+    key: 'monitor1YawDegrees',
+    type: 'float',
+    label: 'Monitor 1 Angle (Yaw)',
+    description: 'Horizontal swivel angle of Monitor 1 (Primary) around the vertical axis (-45° left to +45° right).',
+    unit: 'deg',
+    min: -45,
+    max: 45,
+    step: 1,
+    defaultValue: 0,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm',
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor2Orientation',
+    type: 'enum',
+    label: 'Monitor 2 Orientation',
+    description: 'Horizontal (Landscape) or 90° vertical (Portrait) orientation for Monitor 2 (Right).',
+    defaultValue: 'landscape',
+    group: 'structure',
+    choices: ORIENTATION_CHOICES,
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 2,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['standStyle', 'monitorCount', 'displayType'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor2HeightOffsetMeters',
+    type: 'float',
+    label: 'Monitor 2 Height Offset',
+    description: 'Vertical elevation offset of Monitor 2 (Right) relative to Monitor 1 (-0.18 m to +0.25 m).',
+    unit: 'm',
+    min: -0.18,
+    max: 0.25,
+    step: 0.01,
+    defaultValue: 0,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 2,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor2GapMeters',
+    type: 'float',
+    label: 'Monitor 2 Distance',
+    description: 'Edge-to-edge horizontal spacing between Monitor 1 and Monitor 2 (Right).',
+    unit: 'm',
+    min: 0.005,
+    max: 0.2,
+    step: 0.005,
+    defaultValue: 0.025,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 2,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor2YawDegrees',
+    type: 'float',
+    label: 'Monitor 2 Angle (Yaw)',
+    description: 'Horizontal wing swivel angle of Monitor 2 (Right; negative values angle inward toward viewer).',
+    unit: 'deg',
+    min: -45,
+    max: 45,
+    step: 1,
+    defaultValue: -15,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 2,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor3Orientation',
+    type: 'enum',
+    label: 'Monitor 3 Orientation',
+    description: 'Horizontal (Landscape) or 90° vertical (Portrait) orientation for Monitor 3 (Left).',
+    defaultValue: 'landscape',
+    group: 'structure',
+    choices: ORIENTATION_CHOICES,
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 3,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['standStyle', 'monitorCount', 'displayType'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor3HeightOffsetMeters',
+    type: 'float',
+    label: 'Monitor 3 Height Offset',
+    description: 'Vertical elevation offset of Monitor 3 (Left) relative to Monitor 1 (-0.18 m to +0.25 m).',
+    unit: 'm',
+    min: -0.18,
+    max: 0.25,
+    step: 0.01,
+    defaultValue: 0,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 3,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor3GapMeters',
+    type: 'float',
+    label: 'Monitor 3 Distance',
+    description: 'Edge-to-edge horizontal spacing between Monitor 1 and Monitor 3 (Left).',
+    unit: 'm',
+    min: 0.005,
+    max: 0.2,
+    step: 0.005,
+    defaultValue: 0.025,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 3,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
+  },
+  {
+    key: 'monitor3YawDegrees',
+    type: 'float',
+    label: 'Monitor 3 Angle (Yaw)',
+    description: 'Horizontal wing swivel angle of Monitor 3 (Left; positive values angle inward toward viewer).',
+    unit: 'deg',
+    min: -45,
+    max: 45,
+    step: 1,
+    defaultValue: 15,
+    group: 'structure',
+    visibleWhen: (p) => p['standStyle'] === 'ergonomic-arm' && Number(p['monitorCount']) >= 3,
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['standStyle', 'monitorCount'],
+    subSeedComponent: 'monitor.arm',
   },
   {
     key: 'standHeightMeters',
@@ -552,6 +1102,17 @@ export const MONITOR_DEFAULT_PARAMETERS: MonitorParameters = {
   bezelMeters: 0.012,
   bodyDepthMeters: 0.045,
   standStyle: 'pedestal',
+  armModel: 'gas-spring',
+  monitorCount: 1,
+  monitor1YawDegrees: 0,
+  monitor2Orientation: 'landscape',
+  monitor2HeightOffsetMeters: 0,
+  monitor2GapMeters: 0.025,
+  monitor2YawDegrees: -15,
+  monitor3Orientation: 'landscape',
+  monitor3HeightOffsetMeters: 0,
+  monitor3GapMeters: 0.025,
+  monitor3YawDegrees: 15,
   standHeightMeters: 0.12,
   tiltDegrees: 0,
   curvatureRadiusMeters: 1.5,
@@ -583,7 +1144,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_CRT_ASPECT_UNSUPPORTED',
       severity: 'error',
       path: 'parameters.aspectRatio',
-      message: `CRT-family display "${p.displayType}" requires 4:3 aspect ratio (received "${p.aspectRatio}").`,
+      relatedPaths: ['parameters.displayType'],
+      message: `Monitores de tubo (CRT/Retrô) usam tela clássica 4:3 e não combinam com a proporção "${p.aspectRatio}".`,
+      hint: 'Mude a Proporção (Aspect Ratio) para 4:3 ou escolha um modelo plano/curvo (LCD, Ultra-Thin ou Curved).',
     });
   }
 
@@ -592,7 +1155,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_CRT_DEPTH_TOO_SHALLOW',
       severity: 'error',
       path: 'parameters.bodyDepthMeters',
-      message: `CRT-family display "${p.displayType}" requires bodyDepthMeters >= 0.18 m to house the cathode-ray tube (received ${p.bodyDepthMeters} m).`,
+      relatedPaths: ['parameters.displayType'],
+      message: `A profundidade do corpo (${p.bodyDepthMeters.toFixed(2)} m) é rasa demais para acomodar o tubo de imagem CRT (mínimo de 0.18 m).`,
+      hint: 'Aumente a Profundidade do Corpo (Body Depth) para pelo menos 0.18 m ou troque para um monitor plano.',
     });
   }
 
@@ -601,7 +1166,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED',
       severity: 'error',
       path: 'parameters.orientation',
-      message: 'Curved widescreen displays cannot be mounted in portrait orientation.',
+      relatedPaths: ['parameters.displayType'],
+      message: 'Monitores curvos widescreen não podem ficar na orientação vertical (retrato).',
+      hint: 'Altere a Orientação do Monitor 1 para Horizontal (Landscape) ou troque o tipo de tela para LCD ou Ultra-Thin.',
     });
   }
 
@@ -610,7 +1177,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_CURVED_ASPECT_UNSUPPORTED',
       severity: 'error',
       path: 'parameters.aspectRatio',
-      message: 'Curved monitors require a widescreen aspect ratio (16:9, 21:9, or 32:9).',
+      relatedPaths: ['parameters.displayType'],
+      message: 'Monitores curvos precisam de formato panorâmico (widescreen) e não aceitam proporção 4:3.',
+      hint: 'Selecione 16:9, 21:9 ou 32:9 em Aspect Ratio, ou troque o tipo de tela para LCD/CRT.',
     });
   }
 
@@ -621,7 +1190,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
         code: 'MONITOR_CURVED_RADIUS_TOO_SMALL',
         severity: 'error',
         path: 'parameters.curvatureRadiusMeters',
-        message: `Curvature radius (${p.curvatureRadiusMeters} m) must be >= half the screen chord width (${minRadius.toFixed(3)} m).`,
+        relatedPaths: ['parameters.diagonalInches', 'parameters.aspectRatio'],
+        message: `O raio de curvatura (${p.curvatureRadiusMeters.toFixed(2)} m) é fechado demais para uma tela desta largura (mínimo necessário: ${minRadius.toFixed(2)} m).`,
+        hint: `Aumente o Raio de Curvatura para pelo menos ${minRadius.toFixed(2)} m ou reduza o tamanho da tela.`,
       });
     }
   }
@@ -632,7 +1203,9 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_BEZEL_TOO_WIDE',
       severity: 'error',
       path: 'parameters.bezelMeters',
-      message: `Bezel width (${p.bezelMeters} m) must be strictly less than one-quarter of the smallest screen dimension (${maxBezel.toFixed(3)} m).`,
+      relatedPaths: ['parameters.diagonalInches'],
+      message: `A moldura (${(p.bezelMeters * 100).toFixed(1)} cm) ficou larga demais para o tamanho da tela (máximo permitido: ${(maxBezel * 100).toFixed(1)} cm).`,
+      hint: 'Diminua a largura da Moldura (Bezel Width) ou aumente as polegadas da tela.',
     });
   }
 
@@ -641,8 +1214,43 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
       code: 'MONITOR_TILT_OUT_OF_RANGE',
       severity: 'error',
       path: 'parameters.tiltDegrees',
-      message: `Tilt angle (${p.tiltDegrees}°) must stay within [-10°, 20°].`,
+      message: `A inclinação vertical (${p.tiltDegrees}°) ultrapassa o limite mecânico do suporte (-10° a +20°).`,
+      hint: 'Ajuste o campo Tilt Angle para um valor entre -10° e +20°.',
     });
+  }
+
+  if (p.standStyle === 'ergonomic-arm' && p.monitorCount > 1 && isCrt) {
+    diagnostics.push({
+      code: 'MONITOR_CRT_MULTI_ARM_UNSUPPORTED',
+      severity: 'error',
+      path: 'parameters.monitorCount',
+      relatedPaths: ['parameters.displayType', 'parameters.standStyle'],
+      message: `Monitores CRT/Retrô são pesados e profundos demais para montar ${p.monitorCount} telas juntas no braço articulado (máximo: 1 tela).`,
+      hint: 'Reduza a Quantidade de Monitores para 1 ou troque a Arquitetura da Tela (Display Architecture) para LCD, Ultra-Thin ou Curved.',
+    });
+  }
+
+  if (p.standStyle === 'ergonomic-arm' && p.displayType === 'curved') {
+    if (p.monitorCount >= 2 && p.monitor2Orientation === 'portrait') {
+      diagnostics.push({
+        code: 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED',
+        severity: 'error',
+        path: 'parameters.monitor2Orientation',
+        relatedPaths: ['parameters.displayType'],
+        message: 'O Monitor 2 está configurado como tela curva, que não suporta montagem na vertical (retrato).',
+        hint: 'Mude a orientação do Monitor 2 para Horizontal (Landscape) ou troque o tipo de tela para LCD/Ultra-Thin.',
+      });
+    }
+    if (p.monitorCount >= 3 && p.monitor3Orientation === 'portrait') {
+      diagnostics.push({
+        code: 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED',
+        severity: 'error',
+        path: 'parameters.monitor3Orientation',
+        relatedPaths: ['parameters.displayType'],
+        message: 'O Monitor 3 está configurado como tela curva, que não suporta montagem na vertical (retrato).',
+        hint: 'Mude a orientação do Monitor 3 para Horizontal (Landscape) ou troque o tipo de tela para LCD/Ultra-Thin.',
+      });
+    }
   }
 
   return diagnostics;
@@ -1055,6 +1663,178 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
       textureScale: 1.0,
       finish: 'matte',
       wearRatio: 0.14,
+    },
+  },
+  {
+    id: 'dual-dev-arm-hv',
+    name: 'Dual Dev Setup (Horizontal + Vertical)',
+    description:
+      'Dual 27" flat developer workstation on a pneumatic gas-spring articulated arm: primary horizontal display paired with an inward-angled vertical coding display.',
+    style: 'realistic-pbr',
+    seed: 'monitor-dual-dev-hv',
+    parameters: {
+      displayType: 'lcd',
+      orientation: 'landscape',
+      diagonalInches: 27,
+      aspectRatio: '16:9',
+      bezelMeters: 0.008,
+      bodyDepthMeters: 0.036,
+      standStyle: 'ergonomic-arm',
+      armModel: 'gas-spring',
+      monitorCount: 2,
+      monitor1YawDegrees: 6,
+      monitor2Orientation: 'portrait',
+      monitor2HeightOffsetMeters: 0.04,
+      monitor2GapMeters: 0.025,
+      monitor2YawDegrees: -18,
+      standHeightMeters: 0.18,
+      tiltDegrees: 2,
+      curvatureRadiusMeters: 1.5,
+      hasHood: false,
+      screenState: 'generic-ui',
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#222730',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#161a21',
+      standMaterial: 'metal-steel',
+      standColor: '#3a414d',
+      screenColor: '#141a22',
+      bodyRoughness: 0.4,
+      standMetalness: 0.84,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.05,
+    },
+  },
+  {
+    id: 'triple-cockpit-arm',
+    name: 'Triple Cockpit Rig (3× Pole Arm)',
+    description:
+      'Wrap-around triple 24" 16:9 workstation mounted on a tall central steel mast with height-matched sliding knuckle arms and ±22° inward wing angles.',
+    style: 'realistic-pbr',
+    seed: 'monitor-triple-cockpit',
+    parameters: {
+      displayType: 'ultra-thin',
+      orientation: 'landscape',
+      diagonalInches: 24,
+      aspectRatio: '16:9',
+      bezelMeters: 0.005,
+      bodyDepthMeters: 0.018,
+      standStyle: 'ergonomic-arm',
+      armModel: 'pole-articulated',
+      monitorCount: 3,
+      monitor1YawDegrees: 0,
+      monitor2Orientation: 'landscape',
+      monitor2HeightOffsetMeters: 0.0,
+      monitor2GapMeters: 0.015,
+      monitor2YawDegrees: -22,
+      monitor3Orientation: 'landscape',
+      monitor3HeightOffsetMeters: 0.0,
+      monitor3GapMeters: 0.015,
+      monitor3YawDegrees: 22,
+      standHeightMeters: 0.16,
+      tiltDegrees: 3,
+      curvatureRadiusMeters: 1.5,
+      hasHood: false,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#262c36',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#13161c',
+      standMaterial: 'metal-iron',
+      standColor: '#2d333d',
+      screenColor: '#10151d',
+      bodyRoughness: 0.32,
+      standMetalness: 0.85,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.04,
+    },
+  },
+  {
+    id: 'dual-studio-boom',
+    name: 'Dual Studio Editing Rig (Heavy Boom)',
+    description:
+      'Dual 27" color-grading monitors with glare-shield hoods suspended on heavy-duty twin-strut parallelogram articulated booms in a symmetric V-angle.',
+    style: 'realistic-pbr',
+    seed: 'monitor-dual-studio-boom',
+    parameters: {
+      displayType: 'lcd',
+      orientation: 'landscape',
+      diagonalInches: 27,
+      aspectRatio: '16:9',
+      bezelMeters: 0.01,
+      bodyDepthMeters: 0.042,
+      standStyle: 'ergonomic-arm',
+      armModel: 'heavy-boom',
+      monitorCount: 2,
+      monitor1YawDegrees: 14,
+      monitor2Orientation: 'landscape',
+      monitor2HeightOffsetMeters: 0.0,
+      monitor2GapMeters: 0.03,
+      monitor2YawDegrees: -14,
+      standHeightMeters: 0.17,
+      tiltDegrees: 2,
+      curvatureRadiusMeters: 1.5,
+      hasHood: true,
+      screenState: 'broadcast-bars',
+      bodyMaterial: 'metal-painted',
+      bodyColor: '#2d323b',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#1a1e24',
+      standMaterial: 'metal-steel',
+      standColor: '#8d97a6',
+      screenColor: '#161a20',
+      bodyRoughness: 0.44,
+      standMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'matte',
+      wearRatio: 0.08,
+    },
+  },
+  {
+    id: 'triple-tie-fighter-arm',
+    name: 'Triple Dev TIE-Fighter (V + H + V Rail)',
+    description:
+      'Iconic developer "TIE-Fighter" triple array on a horizontal crossbar rail: central horizontal 27" screen flanked by two angled vertical portrait displays.',
+    style: 'realistic-pbr',
+    seed: 'monitor-triple-tie-fighter',
+    parameters: {
+      displayType: 'lcd',
+      orientation: 'landscape',
+      diagonalInches: 24,
+      aspectRatio: '16:9',
+      bezelMeters: 0.007,
+      bodyDepthMeters: 0.036,
+      standStyle: 'ergonomic-arm',
+      armModel: 'dual-rail',
+      monitorCount: 3,
+      monitor1YawDegrees: 0,
+      monitor2Orientation: 'portrait',
+      monitor2HeightOffsetMeters: 0.02,
+      monitor2GapMeters: 0.02,
+      monitor2YawDegrees: -18,
+      monitor3Orientation: 'portrait',
+      monitor3HeightOffsetMeters: 0.02,
+      monitor3GapMeters: 0.02,
+      monitor3YawDegrees: 18,
+      standHeightMeters: 0.19,
+      tiltDegrees: 2,
+      curvatureRadiusMeters: 1.5,
+      hasHood: false,
+      screenState: 'generic-ui',
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#20252d',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#14181f',
+      standMaterial: 'metal-steel',
+      standColor: '#98a3b0',
+      screenColor: '#121822',
+      bodyRoughness: 0.38,
+      standMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.04,
     },
   },
 ];

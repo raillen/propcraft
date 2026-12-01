@@ -673,7 +673,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
       code: 'TABLE_LEG_HEIGHT_TOO_SMALL',
       severity: 'error',
       path: 'parameters.topThicknessMeters',
-      message: 'Table height minus top thickness must leave at least 0.15 m for the base structure.',
+      relatedPaths: ['parameters.heightMeters'],
+      message: 'A espessura do tampo está ocupando espaço demais e deixa menos de 15 cm livres para a base da mesa.',
+      hint: 'Diminua a Espessura do Tampo (Top Thickness) ou aumente a Altura Total (Height).',
     });
   }
 
@@ -682,7 +684,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
       code: 'TABLE_SYMMETRIC_TOP_REQUIRED',
       severity: 'error',
       path: 'parameters.depthMeters',
-      message: `${p.topShape === 'round' ? 'Round' : 'Square'} tabletop requires widthMeters to equal depthMeters.`,
+      relatedPaths: ['parameters.widthMeters', 'parameters.topShape'],
+      message: `Tampos ${p.topShape === 'round' ? 'redondos' : 'quadrados'} precisam ter a mesma largura (${p.widthMeters.toFixed(2)} m) e profundidade (${p.depthMeters.toFixed(2)} m).`,
+      hint: `Iguale Depth e Width (ex.: ambos em ${p.widthMeters.toFixed(2)} m) ou mude o formato do tampo para Retangular/Oval.`,
     });
   }
 
@@ -692,7 +696,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
       code: 'TABLE_BEVEL_EXCEEDS_THICKNESS',
       severity: 'error',
       path: 'parameters.bevelMeters',
-      message: `Edge bevel (${p.bevelMeters.toFixed(3)} m) cannot exceed 48% of top thickness (${maxAllowedBevel.toFixed(3)} m).`,
+      relatedPaths: ['parameters.topThicknessMeters'],
+      message: `O chanfro da borda (${(p.bevelMeters * 1000).toFixed(1)} mm) é grande demais para a espessura atual do tampo (máximo: ${(maxAllowedBevel * 1000).toFixed(1)} mm).`,
+      hint: 'Reduza o Chanfro (Edge Bevel) ou aumente a Espessura do Tampo (Top Thickness).',
     });
   }
 
@@ -703,7 +709,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_CORNER_RADIUS_TOO_LARGE',
         severity: 'error',
         path: 'parameters.cornerRadiusMeters',
-        message: `Corner radius cannot exceed ${maxCornerRadius.toFixed(3)} m for current width and depth.`,
+        relatedPaths: ['parameters.widthMeters', 'parameters.depthMeters'],
+        message: `O raio dos cantos (${p.cornerRadiusMeters.toFixed(3)} m) ultrapassa o limite para a largura e profundidade atuais (máximo: ${maxCornerRadius.toFixed(3)} m).`,
+        hint: 'Diminua o Raio de Canto (Corner Radius) ou aumente a largura/profundidade do tampo.',
       });
     }
   }
@@ -715,7 +723,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_LEG_INSET_TOO_SMALL',
         severity: 'error',
         path: 'parameters.legInsetMeters',
-        message: `Leg inset must be at least ${minInset.toFixed(3)} m (half leg width plus edge bevel).`,
+        relatedPaths: ['parameters.legWidthMeters', 'parameters.bevelMeters'],
+        message: `O recuo das pernas (${p.legInsetMeters.toFixed(3)} m) está próximo demais da borda e faria a perna vazar para fora do tampo (mínimo: ${minInset.toFixed(3)} m).`,
+        hint: `Aumente o Recuo das Pernas (Leg Inset) para pelo menos ${minInset.toFixed(3)} m ou afine a espessura das pernas.`,
       });
     }
 
@@ -729,7 +739,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_LEGS_OVERLAP',
         severity: 'error',
         path: 'parameters.legInsetMeters',
-        message: 'Leg inset is too large for the tabletop dimensions, causing legs to crowd or overlap.',
+        relatedPaths: ['parameters.legWidthMeters', 'parameters.widthMeters', 'parameters.depthMeters'],
+        message: 'O recuo das pernas está alto demais para o tamanho do tampo, fazendo as pernas encostarem umas nas outras no centro.',
+        hint: 'Reduza o Recuo das Pernas (Leg Inset), afine as pernas ou aumente o tamanho da mesa.',
       });
     }
 
@@ -759,7 +771,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_LEG_OUTSIDE_CONTOUR',
         severity: 'error',
         path: 'parameters.legInsetMeters',
-        message: 'One or more legs extend outside the tabletop contour. Increase leg inset or reduce leg width.',
+        relatedPaths: ['parameters.legWidthMeters', 'parameters.topShape', 'parameters.cornerRadiusMeters'],
+        message: 'Uma ou mais pernas ficaram para fora do contorno arredondado do tampo.',
+        hint: 'Aumente o Recuo das Pernas (Leg Inset), afine a largura das pernas ou reduza o arredondamento dos cantos.',
       });
     }
   }
@@ -771,7 +785,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_TRESTLE_INSET_TOO_SMALL',
         severity: 'error',
         path: 'parameters.legInsetMeters',
-        message: `Frame inset must be at least ${minInset.toFixed(3)} m.`,
+        relatedPaths: ['parameters.legWidthMeters', 'parameters.bevelMeters'],
+        message: `O recuo dos cavaletes (${p.legInsetMeters.toFixed(3)} m) está abaixo do mínimo de ${minInset.toFixed(3)} m e ultrapassa a borda do tampo.`,
+        hint: `Aumente o Recuo (Leg Inset) para pelo menos ${minInset.toFixed(3)} m.`,
       });
     }
 
@@ -781,7 +797,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_TRESTLE_FRAMES_COLLIDE',
         severity: 'error',
         path: 'parameters.legInsetMeters',
-        message: 'Side frames are too close together for this table width.',
+        relatedPaths: ['parameters.widthMeters', 'parameters.legWidthMeters'],
+        message: 'Os dois cavaletes laterais ficaram próximos demais e colidiriam no centro da mesa.',
+        hint: 'Diminua o Recuo das Pernas (Leg Inset) ou aumente a Largura (Width) da mesa.',
       });
     }
 
@@ -791,7 +809,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
         code: 'TABLE_TRESTLE_DEPTH_TOO_SMALL',
         severity: 'error',
         path: 'parameters.depthMeters',
-        message: 'Table depth is too narrow for the selected frame inset and leg width.',
+        relatedPaths: ['parameters.legInsetMeters', 'parameters.legWidthMeters'],
+        message: 'A profundidade da mesa ficou estreita demais para comportar os pés do cavalete com o recuo atual.',
+        hint: 'Aumente a Profundidade (Depth) da mesa ou reduza o Recuo das Pernas (Leg Inset).',
       });
     }
 
@@ -811,7 +831,9 @@ export function validateTableSemantics(parameters: ParameterRecord): readonly Di
           code: 'TABLE_TRESTLE_OUTSIDE_CONTOUR',
           severity: 'error',
           path: 'parameters.legInsetMeters',
-          message: 'Frame extends beyond the curved tabletop contour. Increase inset or switch base style.',
+          relatedPaths: ['parameters.topShape', 'parameters.baseStyle'],
+          message: 'A estrutura de cavalete ultrapassa o contorno curvo do tampo.',
+          hint: 'Aumente o Recuo das Pernas (Leg Inset) ou troque o estilo da base (ex.: Pedestal).',
         });
         break;
       }

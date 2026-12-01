@@ -17,6 +17,7 @@ import {
 import { createEl, createSvgIcon, ICONS } from '../components/dom-helpers';
 import { createParameterInspector } from '../inspectors/parameter-inspector';
 import { createExportDialog } from './export-dialog';
+import { createSavePresetDialog } from './save-preset-dialog';
 
 export interface StudioShellController {
   dispose(): void;
@@ -155,19 +156,21 @@ export function mountStudioShell(
     'relative flex h-screen w-screen overflow-hidden bg-[#edf2f7] dark:bg-[#11151d] text-slate-900 dark:text-slate-100',
   );
 
-  // Full-Bleed Dominant 3D Viewport (left/center)
+  // Full-Bleed Dominant 3D Viewport Preview Pane (toggle-able)
   const viewportMain = createEl('main', 'relative flex-1 min-w-0 h-full overflow-hidden');
+  viewportMain.setAttribute('data-testid', 'viewport-preview-pane');
+  viewportMain.setAttribute('aria-label', 'Preview 3D interativo');
   const canvasHost = createEl('div', 'w-full h-full');
   viewportMain.appendChild(canvasHost);
 
-  // Toast status feedback (quiet, centered near top)
+  // Toast status feedback (quiet, centered near bottom so it never covers any top header)
   const toastEl = createEl(
     'div',
-    'pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-[#0f6858]/30 dark:border-teal-500/40 shadow-md text-xs font-medium text-[#0f6858] dark:text-teal-200 opacity-0 transition-opacity duration-150',
+    'pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-[#0f6858]/30 dark:border-teal-500/40 shadow-md text-xs font-medium text-[#0f6858] dark:text-teal-200 opacity-0 transition-opacity duration-150',
   );
   toastEl.setAttribute('role', 'status');
   toastEl.setAttribute('aria-live', 'polite');
-  viewportMain.appendChild(toastEl);
+  shell.appendChild(toastEl);
 
   let toastTimer = 0;
   const showToast = (msg: string): void => {
@@ -181,8 +184,23 @@ export function mountStudioShell(
     }, 2400);
   };
 
+  const togglePreviewPane = (explicitVisible?: boolean): void => {
+    const currentVisible = agent.getSnapshot().viewport.showPreviewPane;
+    const nextVisible = explicitVisible !== undefined ? explicitVisible : !currentVisible;
+    agent.registry.dispatch('session.setViewport', {
+      viewport: { showPreviewPane: nextVisible },
+    });
+    showToast(nextVisible ? 'Preview 3D ativado' : 'Preview 3D ocultado');
+  };
+
   const aboutModal = createAboutModal();
-  const exportDialog = createExportDialog(agent.registry, showToast);
+  const exportDialog = createExportDialog(agent.registry, showToast, () => {
+    if (!agent.getSnapshot().viewport.showPreviewPane) {
+      togglePreviewPane(true);
+    }
+    viewportRef?.reframe();
+  });
+  const savePresetDialog = createSavePresetDialog(agent.registry, showToast);
 
   // ============================================================================
   // TOP FLOATING BAR: Unified flex row prevents overlap on narrow mobile screens
@@ -366,7 +384,23 @@ export function mountStudioShell(
     applyTheme(!isDarkTheme);
   });
 
-  topRightCluster.append(historyCapsule, styleWrap, themeBtn);
+  // Toggle 3D Viewport Preview Pane Button (V shortcut)
+  const previewHideBtn = createEl(
+    'button',
+    'h-9 px-2.5 sm:px-3 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-slate-200/90 dark:border-slate-700/75 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800/90 text-[11.5px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0',
+  );
+  previewHideBtn.type = 'button';
+  previewHideBtn.title = 'Ocultar painel de Preview 3D (V)';
+  previewHideBtn.setAttribute('aria-label', 'Alternar Preview 3D');
+  previewHideBtn.setAttribute('aria-pressed', 'true');
+  previewHideBtn.setAttribute('data-testid', 'toggle-3d-preview-btn');
+  previewHideBtn.append(
+    createSvgIcon(ICONS.eyeOff, 14),
+    createEl('span', 'hidden sm:inline', 'Ocultar 3D'),
+  );
+  previewHideBtn.addEventListener('click', () => togglePreviewPane(false));
+
+  topRightCluster.append(previewHideBtn, historyCapsule, styleWrap, themeBtn);
   topFloatingBar.append(topLeftCluster, topRightCluster);
   viewportMain.appendChild(topFloatingBar);
 
@@ -447,6 +481,22 @@ export function mountStudioShell(
     'absolute bottom-3.5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-20 flex items-center gap-2',
   );
 
+  const savePresetDockBtn = createEl(
+    'button',
+    'h-10 px-3.5 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-slate-200/90 dark:border-slate-700/75 shadow-sm hover:bg-[#e9f5f2] dark:hover:bg-teal-950/40 hover:border-[#0f6858]/40 dark:hover:border-teal-500/40 text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap',
+  );
+  savePresetDockBtn.type = 'button';
+  savePresetDockBtn.title = 'Salvar configuração atual como preset JSON';
+  savePresetDockBtn.setAttribute('data-testid', 'save-preset-btn');
+  savePresetDockBtn.append(
+    createSvgIcon(ICONS.bookmark, 14),
+    createEl('span', '', 'Salvar preset'),
+  );
+  savePresetDockBtn.addEventListener('click', () => {
+    closeAllPopovers();
+    savePresetDialog.openSave(agent.getSnapshot());
+  });
+
   const randomizeBtn = createEl(
     'button',
     'h-10 px-3.5 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-slate-200/90 dark:border-slate-700/75 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap',
@@ -458,7 +508,7 @@ export function mountStudioShell(
     agent.registry.dispatch('recipe.randomize', {});
   });
 
-  // Arquivo Dropdown (Quick export GLB/OBJ/JSON/HTML + Import JSON)
+  // Arquivo Dropdown (Quick export GLB/OBJ/JSON/HTML + Save/Import JSON)
   const fileWrap = createEl('div', 'relative');
   const fileTrigger = createEl(
     'button',
@@ -506,6 +556,20 @@ export function mountStudioShell(
 
   filePopover.appendChild(createEl('div', 'my-1 border-t border-slate-100 dark:border-slate-800'));
 
+  const savePresetMenuBtn = createEl(
+    'button',
+    'w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#e9f5f2] dark:hover:bg-teal-950/50 hover:text-[#0f6858] dark:hover:text-teal-300 flex items-center gap-2 transition-colors cursor-pointer',
+  );
+  savePresetMenuBtn.type = 'button';
+  savePresetMenuBtn.append(
+    createSvgIcon(ICONS.bookmark, 13),
+    createEl('span', '', 'Salvar preset atual…'),
+  );
+  savePresetMenuBtn.addEventListener('click', () => {
+    closeAllPopovers();
+    savePresetDialog.openSave(agent.getSnapshot());
+  });
+
   const openImportBtn = createEl(
     'button',
     'w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer',
@@ -528,7 +592,7 @@ export function mountStudioShell(
     exportDialog.open('export');
   });
 
-  filePopover.append(openImportBtn, openFullDialogBtn);
+  filePopover.append(savePresetMenuBtn, openImportBtn, openFullDialogBtn);
   fileWrap.append(fileTrigger, filePopover);
 
   // Mobile-only "Personalizar" button to open the right sheet (matches PolyCraft mobile!)
@@ -540,11 +604,11 @@ export function mountStudioShell(
   mobileCustomizeBtn.setAttribute('data-testid', 'mobile-customize-btn');
   mobileCustomizeBtn.append(createSvgIcon(ICONS.sliders, 14), createEl('span', '', 'Personalizar'));
 
-  bottomRightDock.append(randomizeBtn, fileWrap, mobileCustomizeBtn);
+  bottomRightDock.append(savePresetDockBtn, randomizeBtn, fileWrap, mobileCustomizeBtn);
   viewportMain.appendChild(bottomRightDock);
 
   // ============================================================================
-  // SINGLE UNIFIED RIGHT SIDEBAR ("Personalização")
+  // SINGLE UNIFIED RIGHT SIDEBAR ("Personalização") + FOCUSED MODE HEADER BAR
   // ============================================================================
   let isMobileDrawerOpen = false;
   const drawerBackdrop = createEl(
@@ -553,38 +617,130 @@ export function mountStudioShell(
   );
   const inspectorSlot = createEl(
     'div',
-    'w-[min(92vw,376px)] lg:w-[376px] shrink-0 h-full z-40 lg:static fixed inset-y-0 right-0 transition-transform duration-200',
+    'w-[min(92vw,376px)] lg:w-[376px] shrink-0 h-full z-40 lg:static fixed inset-y-0 right-0 flex flex-col transition-transform duration-200',
   );
 
-  const syncDrawerVisibility = (): void => {
+  // Focused-mode utility header (shown only when the 3D Viewport Preview pane is toggled OFF)
+  const focusedHeaderBar = createEl(
+    'div',
+    'hidden shrink-0 items-center justify-between gap-3 px-4 py-2.5 bg-white dark:bg-[#151a24] border-b border-slate-200/90 dark:border-slate-800',
+  );
+  focusedHeaderBar.setAttribute('data-testid', 'preview-collapsed-bar');
+
+  const focusedLeft = createEl('div', 'flex items-center gap-2.5 min-w-0');
+  const focusedBrandIcon = createEl(
+    'span',
+    'w-7 h-7 rounded-lg bg-[#0f6858] dark:bg-teal-600 text-white flex items-center justify-center shrink-0',
+  );
+  focusedBrandIcon.appendChild(createSvgIcon(ICONS.cube, 14));
+  const focusedBrandText = createEl('div', 'min-w-0');
+  focusedBrandText.appendChild(
+    createEl(
+      'div',
+      'text-xs font-bold text-slate-900 dark:text-slate-100 truncate',
+      'PropCraft Studio',
+    ),
+  );
+  const focusedMetricsText = createEl(
+    'div',
+    'text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate',
+    'Preview 3D oculto',
+  );
+  focusedBrandText.appendChild(focusedMetricsText);
+  focusedLeft.append(focusedBrandIcon, focusedBrandText);
+
+  const focusedActions = createEl('div', 'flex items-center gap-1.5 shrink-0');
+
+  const focusedSaveBtn = createEl(
+    'button',
+    'h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1b2230] hover:bg-slate-50 dark:hover:bg-slate-800 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap',
+  );
+  focusedSaveBtn.type = 'button';
+  focusedSaveBtn.setAttribute('data-testid', 'focused-save-preset-btn');
+  focusedSaveBtn.append(createSvgIcon(ICONS.bookmark, 13), createEl('span', 'hidden sm:inline', 'Salvar preset'));
+  focusedSaveBtn.addEventListener('click', () => savePresetDialog.openSave(agent.getSnapshot()));
+
+  const focusedExportBtn = createEl(
+    'button',
+    'h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1b2230] hover:bg-slate-50 dark:hover:bg-slate-800 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap',
+  );
+  focusedExportBtn.type = 'button';
+  focusedExportBtn.append(createSvgIcon(ICONS.folder, 13), createEl('span', 'hidden sm:inline', 'Exportar'));
+  focusedExportBtn.addEventListener('click', () => exportDialog.open('export'));
+
+  const previewShowBtn = createEl(
+    'button',
+    'h-8 px-3 rounded-lg bg-[#0f6858] hover:bg-[#0c5649] dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[11.5px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap',
+  );
+  previewShowBtn.type = 'button';
+  previewShowBtn.title = 'Abrir painel de Preview 3D em tempo real (V)';
+  previewShowBtn.setAttribute('aria-label', 'Mostrar Preview 3D');
+  previewShowBtn.setAttribute('aria-pressed', 'false');
+  previewShowBtn.setAttribute('data-testid', 'show-3d-preview-btn');
+  previewShowBtn.append(createSvgIcon(ICONS.eye, 13), createEl('span', '', 'Mostrar Preview 3D'));
+  previewShowBtn.addEventListener('click', () => togglePreviewPane(true));
+
+  focusedActions.append(focusedSaveBtn, focusedExportBtn, previewShowBtn);
+  focusedHeaderBar.append(focusedLeft, focusedActions);
+
+  const syncLayoutVisibility = (): void => {
+    const showPreview = agent.getSnapshot().viewport.showPreviewPane;
     const isDesktop = window.innerWidth >= 1024;
-    if (isDesktop) {
-      inspectorSlot.classList.remove('translate-x-full', 'shadow-2xl');
+
+    viewportMain.classList.toggle('hidden', !showPreview);
+    viewportMain.setAttribute('aria-hidden', String(!showPreview));
+    focusedHeaderBar.classList.toggle('hidden', showPreview);
+    focusedHeaderBar.classList.toggle('flex', !showPreview);
+
+    if (!showPreview) {
+      // Focused configuration mode: inspector fills clean centered workspace on desktop & full screen on mobile.
+      inspectorSlot.className =
+        'flex-1 min-w-0 max-w-3xl mx-auto w-full h-full z-40 static flex flex-col border-x border-slate-200/90 dark:border-slate-800 shadow-xs';
+      drawerBackdrop.classList.add('hidden');
+    } else if (isDesktop) {
+      inspectorSlot.className =
+        'w-[376px] shrink-0 h-full z-40 static flex flex-col';
       drawerBackdrop.classList.add('hidden');
     } else {
-      inspectorSlot.classList.toggle('translate-x-full', !isMobileDrawerOpen);
-      inspectorSlot.classList.toggle('shadow-2xl', isMobileDrawerOpen);
+      inspectorSlot.className =
+        `w-[min(92vw,376px)] shrink-0 h-full z-40 fixed inset-y-0 right-0 flex flex-col transition-transform duration-200 ${
+          isMobileDrawerOpen ? 'shadow-2xl' : 'translate-x-full'
+        }`;
       drawerBackdrop.classList.toggle('hidden', !isMobileDrawerOpen);
     }
+
     mobileCustomizeBtn.setAttribute('aria-expanded', String(isMobileDrawerOpen));
+    viewportRef?.setVisible(showPreview);
   };
 
-  const inspectorPanel = createParameterInspector(agent.registry, showToast, () => {
-    isMobileDrawerOpen = false;
-    syncDrawerVisibility();
+  const inspectorPanel = createParameterInspector(agent.registry, showToast, {
+    onMobileClose: () => {
+      isMobileDrawerOpen = false;
+      syncLayoutVisibility();
+    },
+    onOpenSavePreset: () => {
+      savePresetDialog.openSave(agent.getSnapshot());
+    },
+    onInspectSavedPreset: (preset) => {
+      savePresetDialog.openInspect(preset);
+    },
+    onOpenImportSavedPreset: () => {
+      savePresetDialog.openImport();
+    },
   });
-  inspectorSlot.appendChild(inspectorPanel.element);
+  inspectorPanel.element.classList.add('flex-1', 'min-h-0');
+  inspectorSlot.append(focusedHeaderBar, inspectorPanel.element);
 
   mobileCustomizeBtn.addEventListener('click', () => {
     isMobileDrawerOpen = !isMobileDrawerOpen;
-    syncDrawerVisibility();
+    syncLayoutVisibility();
   });
   drawerBackdrop.addEventListener('click', () => {
     isMobileDrawerOpen = false;
-    syncDrawerVisibility();
+    syncLayoutVisibility();
   });
-  window.addEventListener('resize', syncDrawerVisibility);
-  syncDrawerVisibility();
+  window.addEventListener('resize', syncLayoutVisibility);
+  syncLayoutVisibility();
 
   shell.append(viewportMain, drawerBackdrop, inspectorSlot);
   container.appendChild(shell);
@@ -886,14 +1042,18 @@ export function mountStudioShell(
   const renderMetrics = (snapshot: StudioSessionSnapshot): void => {
     const asset = snapshot.lastValidResult;
     const m = asset.metrics;
-    triStrong.textContent = m.triangleCount.toLocaleString('pt-BR');
+    const triStr = m.triangleCount.toLocaleString('pt-BR');
+    const sizeStr = formatByteSizePt(computeMeshBytes(asset));
+    triStrong.textContent = triStr;
     partsStrong.textContent = String(m.partCount);
-    sizeStrong.textContent = formatByteSizePt(computeMeshBytes(asset));
+    sizeStrong.textContent = sizeStr;
+    focusedMetricsText.textContent = `${triStr} tris · ${m.partCount} peças · ${sizeStr}`;
   };
 
   let lastRenderedRevision = -1;
   let lastFamilyId: string | null = null;
   let lastPresetId: string | null = null;
+  let lastPreviewVisible: boolean | null = null;
 
   const syncFromSnapshot = (snapshot: StudioSessionSnapshot): void => {
     undoBtn.disabled = !snapshot.canUndo;
@@ -908,6 +1068,11 @@ export function mountStudioShell(
       inspectTrigger,
       snapshot.viewport.showBounds || snapshot.viewport.showPivot || snapshot.viewport.showSockets,
     );
+
+    if (lastPreviewVisible !== snapshot.viewport.showPreviewPane) {
+      lastPreviewVisible = snapshot.viewport.showPreviewPane;
+      syncLayoutVisibility();
+    }
 
     if (!inspectPopover.classList.contains('hidden')) {
       renderInspectPopover(snapshot);
@@ -936,12 +1101,14 @@ export function mountStudioShell(
     document.body.dataset['lod'] = String(snapshot.recipe.lod);
     document.body.dataset['style'] = snapshot.recipe.style;
     document.body.dataset['revision'] = String(snapshot.revision);
+    document.body.dataset['previewVisible'] = String(snapshot.viewport.showPreviewPane);
+    document.body.dataset['savedPresetCount'] = String(snapshot.savedPresets.length);
   };
 
   const unsubscribe = agent.subscribe(syncFromSnapshot);
   syncFromSnapshot(agent.getSnapshot());
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, F reframe, Escape popovers
+  // Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, F reframe, V toggle 3D preview, Escape popovers
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape') {
       closeAllPopovers();
@@ -960,6 +1127,8 @@ export function mountStudioShell(
       agent.registry.dispatch('session.redo');
     } else if (ev.key.toLowerCase() === 'f') {
       viewport.reframe();
+    } else if (ev.key.toLowerCase() === 'v' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      togglePreviewPane();
     }
   };
   window.addEventListener('keydown', onKeyDown);
@@ -969,7 +1138,7 @@ export function mountStudioShell(
       window.clearTimeout(toastTimer);
       window.cancelAnimationFrame(thumbPumpId);
       document.removeEventListener('click', onDocumentClick);
-      window.removeEventListener('resize', syncDrawerVisibility);
+      window.removeEventListener('resize', syncLayoutVisibility);
       window.removeEventListener('keydown', onKeyDown);
       unsubscribe();
       viewport.dispose();

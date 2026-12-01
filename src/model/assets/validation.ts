@@ -38,12 +38,14 @@ export function validateParameterValue(
   switch (definition.type) {
     case 'float':
     case 'int': {
+      const unitSuffix = definition.unit ? ` ${definition.unit}` : '';
       if (typeof rawValue !== 'number' || !Number.isFinite(rawValue)) {
         return {
           code: 'PARAM_INVALID_NUMBER',
           severity: 'error',
           path,
-          message: `${definition.label} must be a finite number.`,
+          message: `O campo "${definition.label}" precisa receber um número válido.`,
+          hint: `Informe um valor entre ${definition.min}${unitSuffix} e ${definition.max}${unitSuffix}.`,
         };
       }
       if (definition.type === 'int' && !Number.isInteger(rawValue)) {
@@ -51,16 +53,17 @@ export function validateParameterValue(
           code: 'PARAM_EXPECTED_INTEGER',
           severity: 'error',
           path,
-          message: `${definition.label} must be an integer.`,
+          message: `O campo "${definition.label}" aceita apenas números inteiros (sem casas decimais).`,
+          hint: `Escolha um número inteiro entre ${definition.min}${unitSuffix} e ${definition.max}${unitSuffix}.`,
         };
       }
       if (rawValue < definition.min - 1e-9 || rawValue > definition.max + 1e-9) {
-        const unitSuffix = definition.unit ? ` ${definition.unit}` : '';
         return {
           code: 'PARAM_OUT_OF_RANGE',
           severity: 'error',
           path,
-          message: `${definition.label} must be between ${definition.min}${unitSuffix} and ${definition.max}${unitSuffix}.`,
+          message: `O valor informado em "${definition.label}" (${rawValue}${unitSuffix}) está fora do limite permitido (${definition.min} a ${definition.max}${unitSuffix}).`,
+          hint: `Ajuste "${definition.label}" para um valor dentro de ${definition.min}–${definition.max}${unitSuffix}.`,
         };
       }
       return null;
@@ -71,7 +74,8 @@ export function validateParameterValue(
           code: 'PARAM_INVALID_BOOLEAN',
           severity: 'error',
           path,
-          message: `${definition.label} must be a boolean.`,
+          message: `O campo "${definition.label}" aceita apenas ligado ou desligado.`,
+          hint: 'Use a chave liga/desliga para alternar essa opção.',
         };
       }
       return null;
@@ -83,16 +87,19 @@ export function validateParameterValue(
           code: 'PARAM_INVALID_CHOICE_TYPE',
           severity: 'error',
           path,
-          message: `${definition.label} must be a string choice.`,
+          message: `O campo "${definition.label}" precisa selecionar uma das opções disponíveis.`,
+          hint: 'Escolha uma opção válida na lista suspensa.',
         };
       }
       const allowed = definition.choices.some((choice) => choice.value === rawValue);
       if (!allowed) {
+        const optionLabels = definition.choices.map((c) => c.label).slice(0, 4).join(', ');
         return {
           code: 'PARAM_INVALID_CHOICE',
           severity: 'error',
           path,
-          message: `${definition.label} has unsupported value "${rawValue}".`,
+          message: `A opção "${rawValue}" não existe para o campo "${definition.label}".`,
+          hint: `Selecione uma das opções válidas (ex.: ${optionLabels}).`,
         };
       }
       return null;
@@ -103,7 +110,8 @@ export function validateParameterValue(
           code: 'PARAM_INVALID_COLOR',
           severity: 'error',
           path,
-          message: `${definition.label} must be a 6-digit hex color (e.g. #c9a273).`,
+          message: `A cor informada em "${definition.label}" não está no formato hexadecimal válido.`,
+          hint: 'Use uma cor hexadecimal de 6 dígitos (ex.: #c9a273) ou clique em uma amostra da paleta.',
         };
       }
       return null;
@@ -129,7 +137,8 @@ export function validateRecipeEnvelope(
           code: 'RECIPE_NOT_OBJECT',
           severity: 'error',
           path: '$',
-          message: 'Recipe must be a JSON object.',
+          message: 'A receita fornecida não é um objeto JSON válido.',
+          hint: 'Verifique se o arquivo importado começa com "{" e foi exportado pelo PropCraft.',
         },
       ],
       normalizedRecipe: null,
@@ -142,7 +151,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_UNSUPPORTED_SCHEMA_VERSION',
       severity: 'error',
       path: 'schemaVersion',
-      message: `Unsupported schemaVersion "${String(schemaVersion)}". Expected ${expectedSchemaVersion}.`,
+      message: `A versão do esquema da receita ("${String(schemaVersion)}") não é compatível com esta versão do estúdio.`,
+      hint: `Esta versão aceita receitas com schemaVersion = ${expectedSchemaVersion}.`,
     });
   }
 
@@ -152,7 +162,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_GENERATOR_MISMATCH',
       severity: 'error',
       path: 'generatorId',
-      message: `Expected generatorId "${expectedGeneratorId}", got "${String(generatorId)}".`,
+      message: `A receita pertence à família "${String(generatorId)}", mas o gerador selecionado espera "${expectedGeneratorId}".`,
+      hint: 'Use a importação de receita ou selecione a família correspondente antes de aplicar.',
     });
   }
 
@@ -162,7 +173,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_GENERATOR_VERSION_MISMATCH',
       severity: 'error',
       path: 'generatorVersion',
-      message: `Expected generatorVersion ${expectedGeneratorVersion}, got "${String(generatorVersion)}".`,
+      message: `A versão do gerador na receita ("${String(generatorVersion)}") não corresponde à versão esperada (${expectedGeneratorVersion}).`,
+      hint: 'Atualize o campo generatorVersion ou exporte uma nova receita a partir do modelo atual.',
     });
   }
 
@@ -177,7 +189,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_INVALID_STYLE',
       severity: 'error',
       path: 'style',
-      message: `Style "${String(styleRaw)}" is not an official PropCraft artistic style.`,
+      message: `O estilo visual "${String(styleRaw)}" não existe no catálogo do PropCraft.`,
+      hint: 'Selecione um estilo disponível no menu de estilo visual no topo do estúdio.',
     });
   } else {
     const styleDescriptor = ARTISTIC_STYLES.find((entry) => entry.id === styleRaw);
@@ -186,7 +199,8 @@ export function validateRecipeEnvelope(
         code: 'RECIPE_UNIMPLEMENTED_STYLE',
         severity: 'error',
         path: 'style',
-        message: `Style "${styleDescriptor.label}" is planned and not yet available in this phase.`,
+        message: `O estilo visual "${styleDescriptor.label}" ainda está planejado e não foi ativado nesta fase.`,
+        hint: 'Escolha um dos estilos implementados: PBR Estúdio, Estilizado HQ, Cartoon Cozy ou Retrô PS1.',
       });
     }
   }
@@ -197,7 +211,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_INVALID_LOD',
       severity: 'error',
       path: 'lod',
-      message: 'LOD must be 0, 1, or 2.',
+      message: 'O nível de detalhe (LOD) precisa ser 0 (alto), 1 (médio) ou 2 (baixo).',
+      hint: 'Defina o campo lod como 0, 1 ou 2.',
     });
   }
 
@@ -209,7 +224,8 @@ export function validateRecipeEnvelope(
         code: 'RECIPE_INVALID_LOCKS',
         severity: 'error',
         path: 'lockedParameters',
-        message: 'lockedParameters must be an array of parameter keys.',
+        message: 'A lista de parâmetros travados (lockedParameters) está mal formatada.',
+        hint: 'Forneça uma lista de nomes de parâmetros (ex.: ["widthMeters"]).',
       });
     } else {
       const validKeys = new Set(schema.map((item) => item.key));
@@ -219,7 +235,7 @@ export function validateRecipeEnvelope(
             code: 'RECIPE_UNKNOWN_LOCK_KEY',
             severity: 'warning',
             path: 'lockedParameters',
-            message: `Ignored unknown locked parameter "${String(entry)}".`,
+            message: `A trava "${String(entry)}" não corresponde a nenhum parâmetro desta família e foi ignorada.`,
           });
         } else if (!lockedParameters.includes(entry)) {
           lockedParameters.push(entry);
@@ -236,7 +252,8 @@ export function validateRecipeEnvelope(
       code: 'RECIPE_MISSING_PARAMETERS',
       severity: 'error',
       path: 'parameters',
-      message: 'Recipe parameters must be an object.',
+      message: 'A receita não contém o bloco "parameters" com as medidas e opções do objeto.',
+      hint: 'Inclua um objeto JSON válido em "parameters" com os valores da família.',
     });
   } else {
     const schemaByKey = new Map<string, ParameterDefinition>(
@@ -249,7 +266,7 @@ export function validateRecipeEnvelope(
           code: 'PARAM_UNKNOWN_KEY',
           severity: 'warning',
           path: `parameters.${unknownKey}`,
-          message: `Unknown parameter "${unknownKey}" was ignored.`,
+          message: `O parâmetro desconhecido "${unknownKey}" foi ignorado ao carregar a receita.`,
         });
       }
     }

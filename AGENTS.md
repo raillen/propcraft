@@ -16,6 +16,7 @@ Decisões locais e reversíveis podem prosseguir; consulte o mantenedor para mud
 - Geração determinística e headless: sem DOM, relógio, Math.random, GPU ou dependência da UI no gerador; sub-seeds estáveis por componente. Não dependa da ordem de sorteio de componentes opcionais.
 - Preserve a direção das dependências. Não copie módulos de edifícios ou vegetação sem necessidade. Não instale dependências sem justificar custo/licença. Leia os termos de licença dos projetos de origem antes de transportar código.
 - Toda opção deve ter limites, unidade, default, visibilidade, política de randomização e validação semântica. Toda família deve ter pivô, bounds, materiais, conectores/apoios aplicáveis, diagnósticos e teste de exportação.
+- Toda mensagem de erro voltada ao usuário deve ser didática em português: explicar claramente o que aconteceu e por que não foi permitido (`message`), oferecer instrução prática de como corrigir (`hint`) e indicar todos os campos envolvidos (`path` e `relatedPaths`) para destaque visual no inspetor.
 - Não considere uma prop pronta por screenshot: valide silhueta, encaixes, geometria, acessibilidade dos controles, determinismo, performance e round-trip.
 - Consulte [CLEAN_CODE](docs/CLEAN_CODE.md) para regras verificáveis e critérios de exceção.
 

@@ -9,12 +9,20 @@ import {
 } from '../../model/assets/parameter-schema';
 import { PROP_CATALOG } from '../../model/catalog';
 import { listPresetsForFamily } from '../../model/presets';
+import type { SavedUserPreset } from '../../model/saved-presets';
 import type { StudioSessionSnapshot } from '../../model/studio';
 import {
   getFamilyDisplayLabel,
   renderModelsTabContent,
 } from '../catalog/catalog-panel';
 import { createEl, createSvgIcon, ICONS } from '../components/dom-helpers';
+import {
+  extractErrorParameterKeys,
+  resolveAffectedFields,
+  resolveTabsWithErrors,
+  type AffectedFieldDescriptor,
+  type ErrorFieldMap,
+} from './error-feedback';
 
 export type InspectorTabId = 'models' | 'geometry' | 'structure' | 'appearance';
 
@@ -48,11 +56,19 @@ const GROUP_LABELS_PT: Readonly<Record<ParameterGroupId, string>> = {
   wear: 'Desgaste e pátina',
 };
 
+export interface ParameterInspectorCallbacks {
+  readonly onMobileClose?: () => void;
+  readonly onOpenSavePreset?: () => void;
+  readonly onInspectSavedPreset?: (preset: SavedUserPreset) => void;
+  readonly onOpenImportSavedPreset?: () => void;
+}
+
 export function createParameterInspector(
   registry: CommandRegistry,
   onFeedback: (message: string) => void,
-  onMobileClose?: () => void,
+  callbacks: ParameterInspectorCallbacks = {},
 ): ParameterInspectorController {
+  const { onMobileClose, onOpenSavePreset, onInspectSavedPreset, onOpenImportSavedPreset } = callbacks;
   const root = createEl(
     'aside',
     'flex flex-col h-full bg-white dark:bg-[#151a24] border-l border-slate-200/90 dark:border-slate-800/90 overflow-hidden select-none',
@@ -63,6 +79,10 @@ export function createParameterInspector(
   let latestSnapshot: StudioSessionSnapshot | null = null;
   let isSeedOpen = false;
   let isTechnicalOpen = false;
+  let lastEditedParameterKey: string | null = null;
+  let focusedErrorFieldKey: string | null = null;
+  let shouldFlashErrors = false;
+  let lastErrorSignature = '';
   const collapsedGroups = new Set<string>();
   const presetThumbnails = new Map<string, string>();
 
@@ -174,35 +194,87 @@ export function createParameterInspector(
     });
   };
 
+  const dispatchParameterPatch = (key: string, nextValue: ParameterValue): void => {
+    lastEditedParameterKey = key;
+    lastErrorSignature = '';
+    const outcome = registry.dispatch('recipe.patch', {
+      parameters: { [key]: nextValue },
+    });
+    if (outcome.ok) {
+      lastEditedParameterKey = null;
+      focusedErrorFieldKey = null;
+    }
+  };
+
   const renderParameterControl = (
     def: ParameterDefinition,
     snapshot: StudioSessionSnapshot,
+    errorFields: ErrorFieldMap,
   ): HTMLElement => {
     const params = snapshot.recipe.parameters;
     const value = params[def.key] ?? def.defaultValue;
     const isLocked = snapshot.recipe.lockedParameters.includes(def.key);
     const editable = isParameterEditable(def, params);
+    const paramPath = `parameters.${def.key}`;
     const fieldDiagnostics = snapshot.diagnostics.filter(
-      (d) => d.path === `parameters.${def.key}`,
+      (d) => d.path === paramPath || (d.relatedPaths?.includes(paramPath) ?? false),
     );
-    const hasError = fieldDiagnostics.some((d) => d.severity === 'error');
+    const isPrimaryError = errorFields.primaryKeys.has(def.key);
+    const isRelatedError = !isPrimaryError && errorFields.relatedKeys.has(def.key);
+    const hasError = isPrimaryError || isRelatedError;
+    const triggerFlash =
+      hasError && (shouldFlashErrors || focusedErrorFieldKey === def.key);
 
     const row = createEl(
       'div',
-      `space-y-1.5 py-2.5 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 ${
-        hasError ? 'bg-red-50/70 dark:bg-red-950/25 -mx-1.5 px-1.5 rounded-lg' : ''
-      }`,
+      `space-y-1.5 transition-all ${
+        isPrimaryError
+          ? 'my-1.5 -mx-2 px-2.5 py-2.5 rounded-xl border-2 border-red-500 dark:border-red-400 bg-red-50/85 dark:bg-red-950/35 shadow-xs'
+          : isRelatedError
+            ? 'my-1.5 -mx-2 px-2.5 py-2 rounded-xl border border-dashed border-red-400 dark:border-red-400/80 bg-red-50/45 dark:bg-red-950/20'
+            : 'py-2.5 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0'
+      }${triggerFlash ? ' studio-error-flash' : ''}`,
     );
+    row.setAttribute('data-param-row', def.key);
+    if (hasError) {
+      row.setAttribute('data-param-error-state', isPrimaryError ? 'primary' : 'related');
+    }
 
     const headerRow = createEl('div', 'flex items-center justify-between gap-2');
+    const labelCluster = createEl('div', 'flex items-center gap-1.5 min-w-0');
     const labelEl = createEl(
       'label',
-      'text-xs font-medium text-slate-700 dark:text-slate-200 truncate',
+      `text-xs truncate ${
+        isPrimaryError
+          ? 'font-semibold text-red-800 dark:text-red-200'
+          : isRelatedError
+            ? 'font-semibold text-red-700 dark:text-red-300'
+            : 'font-medium text-slate-700 dark:text-slate-200'
+      }`,
       def.unit ? `${def.label} (${def.unit})` : def.label,
     );
     const inputId = `param-${def.key}`;
     labelEl.htmlFor = inputId;
     labelEl.title = def.description;
+    labelCluster.appendChild(labelEl);
+
+    if (isPrimaryError) {
+      labelCluster.appendChild(
+        createEl(
+          'span',
+          'shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white dark:bg-red-500',
+          'Conflito',
+        ),
+      );
+    } else if (isRelatedError) {
+      labelCluster.appendChild(
+        createEl(
+          'span',
+          'shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200 border border-red-300/80 dark:border-red-700',
+          'Relacionado',
+        ),
+      );
+    }
 
     const actions = createEl('div', 'flex items-center gap-0.5 shrink-0');
 
@@ -232,13 +304,11 @@ export function createParameterInspector(
     resetBtn.title = `Restaurar para ${String(def.defaultValue)}`;
     resetBtn.appendChild(createSvgIcon(ICONS.reset, 12));
     resetBtn.addEventListener('click', () => {
-      registry.dispatch('recipe.patch', {
-        parameters: { [def.key]: def.defaultValue },
-      });
+      dispatchParameterPatch(def.key, def.defaultValue);
     });
 
     actions.append(lockBtn, resetBtn);
-    headerRow.append(labelEl, actions);
+    headerRow.append(labelCluster, actions);
     row.appendChild(headerRow);
 
     if (def.type === 'float' || def.type === 'int') {
@@ -256,7 +326,11 @@ export function createParameterInspector(
 
       const numberInput = createEl(
         'input',
-        'w-20 px-2 py-1 text-xs font-mono tabular-nums text-right bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:border-[#0f6858] dark:focus:border-teal-400',
+        `w-20 px-2 py-1 text-xs font-mono tabular-nums text-right bg-slate-50 dark:bg-[#11151d] border rounded-lg text-slate-800 dark:text-slate-100 ${
+          hasError
+            ? 'border-red-500 dark:border-red-400 focus:border-red-600'
+            : 'border-slate-200 dark:border-slate-700 focus:border-[#0f6858] dark:focus:border-teal-400'
+        }`,
       );
       numberInput.id = inputId;
       numberInput.type = 'number';
@@ -265,17 +339,16 @@ export function createParameterInspector(
       numberInput.step = String(def.step);
       numberInput.value = String(numericValue);
       numberInput.disabled = !editable;
+      if (hasError) numberInput.setAttribute('aria-invalid', 'true');
 
       const commitNumeric = (rawText: string): void => {
         const parsed = Number(rawText);
         if (!Number.isFinite(parsed)) {
-          registry.dispatch('recipe.patch', { parameters: { [def.key]: Number.NaN } });
+          dispatchParameterPatch(def.key, Number.NaN);
           return;
         }
         const nextVal = def.type === 'int' ? Math.round(parsed) : parsed;
-        registry.dispatch('recipe.patch', {
-          parameters: { [def.key]: nextVal },
-        });
+        dispatchParameterPatch(def.key, nextVal);
       };
 
       rangeInput.addEventListener('change', () => commitNumeric(rangeInput.value));
@@ -290,10 +363,15 @@ export function createParameterInspector(
       const selectWrap = createEl('div', 'relative');
       const select = createEl(
         'select',
-        'w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer focus:border-[#0f6858] dark:focus:border-teal-400 transition-colors',
+        `w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#11151d] border rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer transition-colors ${
+          hasError
+            ? 'border-red-500 dark:border-red-400 focus:border-red-600'
+            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 focus:border-[#0f6858] dark:focus:border-teal-400'
+        }`,
       );
       select.id = inputId;
       select.disabled = !editable;
+      if (hasError) select.setAttribute('aria-invalid', 'true');
       for (const choice of def.choices) {
         const opt = createEl('option', '', choice.label);
         opt.value = choice.value;
@@ -301,9 +379,7 @@ export function createParameterInspector(
         select.appendChild(opt);
       }
       select.addEventListener('change', () => {
-        registry.dispatch('recipe.patch', {
-          parameters: { [def.key]: select.value },
-        });
+        dispatchParameterPatch(def.key, select.value);
       });
       const chevron = createEl(
         'span',
@@ -338,9 +414,7 @@ export function createParameterInspector(
       );
       toggleBtn.appendChild(thumb);
       toggleBtn.addEventListener('click', () => {
-        registry.dispatch('recipe.patch', {
-          parameters: { [def.key]: !checked },
-        });
+        dispatchParameterPatch(def.key, !checked);
       });
       toggleRow.append(desc, toggleBtn);
       row.appendChild(toggleRow);
@@ -356,9 +430,7 @@ export function createParameterInspector(
       picker.value = colorValue;
       picker.disabled = !editable;
       picker.addEventListener('change', () => {
-        registry.dispatch('recipe.patch', {
-          parameters: { [def.key]: picker.value.toLowerCase() },
-        });
+        dispatchParameterPatch(def.key, picker.value.toLowerCase());
       });
 
       const swatches = createEl('div', 'flex items-center gap-1.5 flex-wrap');
@@ -376,9 +448,7 @@ export function createParameterInspector(
         sw.style.backgroundColor = hex;
         sw.setAttribute('aria-label', `Definir ${def.label} para ${hex}`);
         sw.addEventListener('click', () => {
-          registry.dispatch('recipe.patch', {
-            parameters: { [def.key]: hex },
-          });
+          dispatchParameterPatch(def.key, hex);
         });
         swatches.appendChild(sw);
       }
@@ -394,17 +464,32 @@ export function createParameterInspector(
     }
 
     for (const diag of fieldDiagnostics) {
-      row.appendChild(
+      const isErr = diag.severity === 'error';
+      const isInfo = diag.severity === 'info';
+      const diagBox = createEl('div', 'space-y-0.5 pt-0.5');
+      diagBox.appendChild(
         createEl(
           'p',
           `text-[11px] leading-snug ${
-            diag.severity === 'error'
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-amber-600 dark:text-amber-300'
+            isErr
+              ? 'font-medium text-red-700 dark:text-red-300'
+              : isInfo
+                ? 'text-sky-700 dark:text-sky-300'
+                : 'text-amber-700 dark:text-amber-300'
           }`,
           diag.message,
         ),
       );
+      if (diag.hint && isErr && isPrimaryError) {
+        diagBox.appendChild(
+          createEl(
+            'p',
+            'text-[10.5px] leading-snug text-red-600/90 dark:text-red-200/85',
+            `Dica: ${diag.hint}`,
+          ),
+        );
+      }
+      row.appendChild(diagBox);
     }
 
     return row;
@@ -414,6 +499,7 @@ export function createParameterInspector(
     groupIds: readonly ParameterGroupId[],
     schema: readonly ParameterDefinition[],
     snapshot: StudioSessionSnapshot,
+    errorFields: ErrorFieldMap,
   ): number => {
     let renderedCount = 0;
 
@@ -426,16 +512,25 @@ export function createParameterInspector(
 
       const meta = PARAMETER_GROUPS.find((g) => g.id === groupId);
       const groupTitle = GROUP_LABELS_PT[groupId] ?? (meta ? meta.label : groupId);
-      const isCollapsed = collapsedGroups.has(groupId);
+      const groupHasError = visibleDefs.some((d) => errorFields.allKeys.has(d.key));
+      const isCollapsed = collapsedGroups.has(groupId) && !groupHasError;
       const allLocked = visibleDefs.every((d) => snapshot.recipe.lockedParameters.includes(d.key));
 
       const section = createEl(
         'section',
-        'rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#191f2b] overflow-hidden',
+        `rounded-xl border overflow-hidden bg-white dark:bg-[#191f2b] ${
+          groupHasError
+            ? 'border-red-300 dark:border-red-500/60'
+            : 'border-slate-200/90 dark:border-slate-700/80'
+        }`,
       );
       const head = createEl(
         'div',
-        'flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50/80 dark:bg-[#1d2432] border-b border-slate-200/70 dark:border-slate-700/70',
+        `flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${
+          groupHasError
+            ? 'bg-red-50/70 dark:bg-red-950/30 border-red-200/80 dark:border-red-800/60'
+            : 'bg-slate-50/80 dark:bg-[#1d2432] border-slate-200/70 dark:border-slate-700/70'
+        }`,
       );
 
       const toggleBtn = createEl(
@@ -447,6 +542,11 @@ export function createParameterInspector(
       const chev = createSvgIcon(isCollapsed ? ICONS.chevronRight : ICONS.chevronDown, 13);
       chev.classList.add('text-slate-400');
       toggleBtn.append(chev, createEl('span', '', groupTitle));
+      if (groupHasError) {
+        const dot = createEl('span', 'w-2 h-2 rounded-full bg-red-500 shrink-0');
+        dot.setAttribute('aria-hidden', 'true');
+        toggleBtn.appendChild(dot);
+      }
       toggleBtn.addEventListener('click', () => {
         if (collapsedGroups.has(groupId)) collapsedGroups.delete(groupId);
         else collapsedGroups.add(groupId);
@@ -490,7 +590,7 @@ export function createParameterInspector(
       if (!isCollapsed) {
         const body = createEl('div', 'px-3.5 py-1');
         for (const def of visibleDefs) {
-          body.appendChild(renderParameterControl(def, snapshot));
+          body.appendChild(renderParameterControl(def, snapshot, errorFields));
         }
         section.appendChild(body);
       }
@@ -638,6 +738,13 @@ export function createParameterInspector(
   };
 
   const updateHeaderSubtitle = (snapshot: StudioSessionSnapshot): void => {
+    const activeSaved = snapshot.activeSavedPresetId
+      ? snapshot.savedPresets.find((p) => p.id === snapshot.activeSavedPresetId)
+      : undefined;
+    if (activeSaved) {
+      headerSubtitle.textContent = `${activeSaved.name} (salvo)`;
+      return;
+    }
     const presets = listPresetsForFamily(snapshot.activeFamilyId);
     const activePreset = snapshot.recipe.presetId
       ? presets.find((p) => p.id === snapshot.recipe.presetId)
@@ -650,23 +757,68 @@ export function createParameterInspector(
     headerSubtitle.textContent = activePreset ? activePreset.name : `${familyLabel} personalizado`;
   };
 
+  const jumpToAffectedField = (field: AffectedFieldDescriptor): void => {
+    collapsedGroups.delete(field.group);
+    focusedErrorFieldKey = field.key;
+    activeTab = field.tab;
+    render();
+    window.requestAnimationFrame(() => {
+      const targetRow = content.querySelector<HTMLElement>(`[data-param-row="${field.key}"]`);
+      if (targetRow) {
+        targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusable = targetRow.querySelector<HTMLElement>('select, input:not([type="range"]), button[role="switch"]');
+        if (focusable) {
+          focusable.focus({ preventScroll: true });
+        }
+      }
+    });
+  };
+
   const render = (): void => {
+    const familyDesc = latestSnapshot ? getFamilyDescription(latestSnapshot.activeFamilyId) : null;
+    const errors = latestSnapshot
+      ? latestSnapshot.diagnostics.filter((d) => d.severity === 'error')
+      : [];
+    const errorFields = latestSnapshot
+      ? extractErrorParameterKeys(latestSnapshot.diagnostics, lastEditedParameterKey)
+      : { primaryKeys: new Set<string>(), relatedKeys: new Set<string>(), allKeys: new Set<string>() };
+    const affectedFields =
+      latestSnapshot && familyDesc
+        ? resolveAffectedFields(latestSnapshot.diagnostics, familyDesc.schema, lastEditedParameterKey)
+        : [];
+    const tabsWithErrors = resolveTabsWithErrors(affectedFields);
+
     tabBar.innerHTML = '';
     for (const tab of tabs) {
       const isSelected = activeTab === tab.id;
+      const tabHasError = tabsWithErrors.has(tab.id);
       const btn = createEl(
         'button',
-        `flex items-center justify-center gap-1.5 py-2.5 px-1 text-[11.5px] font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+        `relative flex items-center justify-center gap-1.5 py-2.5 px-1 text-[11.5px] font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
           isSelected
             ? 'border-[#0f6858] dark:border-teal-400 text-[#0f6858] dark:text-teal-300 bg-[#e9f5f2]/65 dark:bg-teal-950/30 rounded-t-lg'
-            : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            : tabHasError
+              ? 'border-transparent text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
+              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
         }`,
       );
       btn.type = 'button';
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', String(isSelected));
       btn.setAttribute('data-inspector-tab', tab.id);
+      if (tabHasError) {
+        btn.setAttribute('data-tab-has-error', 'true');
+      }
       btn.append(createSvgIcon(tab.icon, 13), createEl('span', '', tab.label));
+      if (tabHasError) {
+        const indicator = createEl(
+          'span',
+          'absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-red-500 dark:bg-red-400 pointer-events-none',
+        );
+        indicator.title = 'Esta aba contém campos envolvidos no aviso atual';
+        indicator.setAttribute('aria-hidden', 'true');
+        btn.appendChild(indicator);
+      }
       btn.addEventListener('click', () => {
         activeTab = tab.id;
         render();
@@ -679,27 +831,88 @@ export function createParameterInspector(
 
     updateHeaderSubtitle(latestSnapshot);
 
-    const errors = latestSnapshot.diagnostics.filter((d) => d.severity === 'error');
     if (errors.length > 0) {
       const banner = createEl(
         'div',
-        'rounded-xl border border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-950/35 p-3 space-y-1',
+        `rounded-xl border-2 border-red-400/90 dark:border-red-500/70 bg-red-50/95 dark:bg-red-950/45 p-3.5 space-y-2.5 shadow-xs${
+          shouldFlashErrors ? ' studio-error-flash' : ''
+        }`,
       );
       banner.setAttribute('role', 'alert');
-      banner.appendChild(
+      banner.setAttribute('data-testid', 'inspector-error-banner');
+
+      const bannerHead = createEl('div', 'flex items-start gap-2');
+      const alertIcon = createSvgIcon(ICONS.alertTriangle, 16);
+      alertIcon.classList.add('text-red-600', 'dark:text-red-400', 'mt-0.5');
+      const bannerTitleWrap = createEl('div', 'min-w-0 flex-1');
+      bannerTitleWrap.append(
         createEl(
           'div',
-          'text-xs font-semibold text-red-700 dark:text-red-300',
-          'Ajuste rejeitado — último modelo válido mantido',
+          'text-xs font-bold text-red-800 dark:text-red-200 leading-snug',
+          'Ajuste não aplicado — modelo anterior mantido',
         ),
       );
+      bannerHead.append(alertIcon, bannerTitleWrap);
+      banner.appendChild(bannerHead);
+
+      const errorList = createEl('div', 'space-y-2');
       for (const err of errors) {
-        banner.appendChild(createEl('p', 'text-[11px] text-red-600 dark:text-red-200 leading-snug', err.message));
+        const item = createEl('div', 'space-y-1 pl-6');
+        item.appendChild(
+          createEl(
+            'p',
+            'text-[11.5px] font-medium text-red-700 dark:text-red-200 leading-relaxed',
+            err.message,
+          ),
+        );
+        if (err.hint) {
+          const hintLine = createEl(
+            'p',
+            'text-[11px] text-red-800/90 dark:text-red-100/90 bg-white/75 dark:bg-red-950/60 border border-red-200/80 dark:border-red-800/70 rounded-lg px-2.5 py-1.5 leading-snug',
+          );
+          const strongLabel = createEl('strong', 'font-semibold text-red-900 dark:text-red-100', 'Como resolver: ');
+          hintLine.append(strongLabel, document.createTextNode(err.hint));
+          item.appendChild(hintLine);
+        }
+        errorList.appendChild(item);
       }
+      banner.appendChild(errorList);
+
+      if (affectedFields.length > 0) {
+        const fieldsSection = createEl(
+          'div',
+          'pl-6 pt-1.5 border-t border-red-200/70 dark:border-red-800/60 space-y-1.5',
+        );
+        fieldsSection.appendChild(
+          createEl(
+            'div',
+            'text-[10.5px] font-semibold uppercase tracking-wider text-red-700/80 dark:text-red-300/90',
+            'Campos envolvidos (clique para destacar)',
+          ),
+        );
+        const btnWrap = createEl('div', 'flex flex-wrap gap-1.5');
+        for (const field of affectedFields) {
+          const jumpBtn = createEl(
+            'button',
+            `px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              field.isPrimary
+                ? 'bg-red-600 text-white border-red-700 hover:bg-red-700 dark:bg-red-500 dark:border-red-400 dark:hover:bg-red-400'
+                : 'bg-white dark:bg-[#191f2b] text-red-700 dark:text-red-200 border-red-300 dark:border-red-600/80 hover:bg-red-100 dark:hover:bg-red-900/40'
+            }`,
+            field.label,
+          );
+          jumpBtn.type = 'button';
+          jumpBtn.setAttribute('data-jump-field', field.key);
+          jumpBtn.title = `Ir para o campo ${field.label}`;
+          jumpBtn.addEventListener('click', () => jumpToAffectedField(field));
+          btnWrap.appendChild(jumpBtn);
+        }
+        fieldsSection.appendChild(btnWrap);
+        banner.appendChild(fieldsSection);
+      }
+
       content.appendChild(banner);
     }
-
-    const familyDesc = getFamilyDescription(latestSnapshot.activeFamilyId);
 
     if (activeTab === 'models') {
       renderModelsTabContent(content, {
@@ -712,11 +925,14 @@ export function createParameterInspector(
           render();
         },
         onFeedback,
+        ...(onOpenSavePreset ? { onOpenSavePreset } : {}),
+        ...(onInspectSavedPreset ? { onInspectSavedPreset } : {}),
+        ...(onOpenImportSavedPreset ? { onOpenImportSavedPreset } : {}),
       });
     } else if (activeTab === 'geometry' && familyDesc) {
-      renderGroupAccordions(GEOMETRY_GROUPS, familyDesc.schema, latestSnapshot);
+      renderGroupAccordions(GEOMETRY_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
     } else if (activeTab === 'structure' && familyDesc) {
-      const count = renderGroupAccordions(STRUCTURE_GROUPS, familyDesc.schema, latestSnapshot);
+      const count = renderGroupAccordions(STRUCTURE_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
       if (count === 0) {
         content.appendChild(
           createEl(
@@ -727,15 +943,29 @@ export function createParameterInspector(
         );
       }
     } else if (activeTab === 'appearance' && familyDesc) {
-      renderGroupAccordions(APPEARANCE_GROUPS, familyDesc.schema, latestSnapshot);
+      renderGroupAccordions(APPEARANCE_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
       renderTechnicalAccordion(latestSnapshot);
     }
+
+    shouldFlashErrors = false;
+    focusedErrorFieldKey = null;
   };
 
   return {
     element: root,
     update(snapshot: StudioSessionSnapshot): void {
       latestSnapshot = snapshot;
+      const errSig = snapshot.diagnostics
+        .filter((d) => d.severity === 'error')
+        .map((d) => `${d.code}:${d.path}:${d.message}`)
+        .join('|');
+      if (errSig.length > 0 && errSig !== lastErrorSignature) {
+        shouldFlashErrors = true;
+      } else if (errSig.length === 0) {
+        lastEditedParameterKey = null;
+        focusedErrorFieldKey = null;
+      }
+      lastErrorSignature = errSig;
       render();
     },
     setPresetThumbnail(thumbKey: string, dataUrl: string): void {

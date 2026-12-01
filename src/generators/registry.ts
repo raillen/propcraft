@@ -19,6 +19,15 @@ import {
   type BarrelParameters,
 } from '../model/families/containers/barrel';
 import {
+  BOTTLE_DEFAULT_PARAMETERS,
+  BOTTLE_GENERATOR_ID,
+  BOTTLE_GENERATOR_VERSION,
+  BOTTLE_PARAMETER_SCHEMA,
+  createDefaultBottleRecipe,
+  validateBottleSemantics,
+  type BottleParameters,
+} from '../model/families/containers/bottle';
+import {
   computeCrateUsableWallHeight,
   CRATE_DEFAULT_PARAMETERS,
   CRATE_GENERATOR_ID,
@@ -62,6 +71,7 @@ import {
   type TableParameters,
 } from '../model/families/furniture/table';
 import { generateBarrelAsset } from './containers/barrel/generate';
+import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
 import { generateMonitorAsset } from './electronics/monitor/generate';
 import { generateChairAsset } from './furniture/chair/generate';
@@ -624,6 +634,20 @@ function repairMonitorCandidate(
   if (!lockedSet.has('bezelMeters') && curBezel > maxBezel) {
     candidate['bezelMeters'] = Math.max(0.003, maxBezel);
   }
+
+  if (isCrt || candidate['standStyle'] !== 'ergonomic-arm') {
+    if (!lockedSet.has('monitorCount')) {
+      candidate['monitorCount'] = 1;
+    }
+  }
+  if (displayType === 'curved') {
+    if (!lockedSet.has('monitor2Orientation')) {
+      candidate['monitor2Orientation'] = 'landscape';
+    }
+    if (!lockedSet.has('monitor3Orientation')) {
+      candidate['monitor3Orientation'] = 'landscape';
+    }
+  }
 }
 
 export const MONITOR_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<MonitorParameters> = {
@@ -658,6 +682,75 @@ export const MONITOR_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<MonitorParamet
   generate: generateMonitorAsset,
 };
 
+function repairBottleCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.28;
+  let bodyR = typeof candidate['bodyRadiusMeters'] === 'number' ? candidate['bodyRadiusMeters'] : 0.045;
+
+  const maxBodyR = Math.max(0.015, Math.floor((height * 0.44) * 1000) / 1000);
+  if (!lockedSet.has('bodyRadiusMeters') && bodyR >= maxBodyR) {
+    bodyR = Math.min(0.12, maxBodyR);
+    candidate['bodyRadiusMeters'] = bodyR;
+  }
+
+  let neckR = typeof candidate['neckRadiusMeters'] === 'number' ? candidate['neckRadiusMeters'] : 0.012;
+  const maxNeckR = Math.max(0.005, Math.floor((bodyR * 0.68) * 1000) / 1000);
+  if (!lockedSet.has('neckRadiusMeters') && neckR >= maxNeckR) {
+    neckR = Math.min(0.04, maxNeckR);
+    candidate['neckRadiusMeters'] = neckR;
+  }
+
+  const wallT = typeof candidate['wallThicknessMeters'] === 'number' ? candidate['wallThicknessMeters'] : 0.0025;
+  const maxWallT = Math.max(0.001, Math.floor((neckR * 0.44) * 2000) / 2000);
+  if (!lockedSet.has('wallThicknessMeters') && wallT >= maxWallT) {
+    candidate['wallThicknessMeters'] = Math.min(0.008, maxWallT);
+  }
+
+  // Keep material roughness sensible for glass vs ceramic when unlocked
+  if (!lockedSet.has('bodyRoughness')) {
+    const mat = candidate['material'];
+    if (mat === 'glass') {
+      candidate['bodyRoughness'] = 0.08;
+    } else if (mat === 'plastic') {
+      candidate['bodyRoughness'] = 0.22;
+    }
+  }
+}
+
+export const BOTTLE_FAMILY_DESCRIPTOR: FamilyGeneratorDescriptor<BottleParameters> = {
+  id: BOTTLE_GENERATOR_ID,
+  version: BOTTLE_GENERATOR_VERSION,
+  name: 'Bottle',
+  schema: BOTTLE_PARAMETER_SCHEMA,
+  defaultParameters: BOTTLE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultBottleRecipe,
+  validateRecipe: (rawRecipe) =>
+    validateRecipeEnvelope(
+      rawRecipe,
+      RECIPE_SCHEMA_VERSION,
+      BOTTLE_GENERATOR_ID,
+      BOTTLE_GENERATOR_VERSION,
+      BOTTLE_PARAMETER_SCHEMA,
+      validateBottleSemantics,
+    ) as ValidationResult<BottleParameters>,
+  validateSemantics: validateBottleSemantics,
+  randomizeParameters: (recipe, seed, group) =>
+    randomizeRecipeParameters(
+      recipe,
+      BOTTLE_PARAMETER_SCHEMA,
+      validateBottleSemantics,
+      repairBottleCandidate,
+      {
+        seed,
+        lockedParameters: recipe.lockedParameters,
+        ...(group !== undefined ? { group } : {}),
+      },
+    ),
+  generate: generateBottleAsset,
+};
+
 export interface GeneratorRegistry {
   listFamilies(): readonly FamilyGeneratorDescriptor[];
   getFamily(id: string): FamilyGeneratorDescriptor | undefined;
@@ -670,6 +763,7 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [BARREL_FAMILY_DESCRIPTOR.id, BARREL_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [CHAIR_FAMILY_DESCRIPTOR.id, CHAIR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [CRATE_FAMILY_DESCRIPTOR.id, CRATE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [BOTTLE_FAMILY_DESCRIPTOR.id, BOTTLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
     [MONITOR_FAMILY_DESCRIPTOR.id, MONITOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
   ]);
 

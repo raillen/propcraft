@@ -126,6 +126,7 @@ uniform float uAffineStrength;
 uniform vec3 uEmissiveColor;
 uniform float uEmissiveIntensity;
 uniform float uSelfLit;
+uniform float uOpacity;
 
 varying vec2 vAffineUv;
 varying vec2 vPerspUv;
@@ -178,7 +179,7 @@ void main() {
   vec3 dithered8 = clamp(srgb * 255.0 + vec3(dither), 0.0, 255.0);
   vec3 rgb555 = floor(dithered8 / 8.0) / 31.0;
 
-  gl_FragColor = vec4(rgb555, 1.0);
+  gl_FragColor = vec4(rgb555, uOpacity);
 }
 `;
 
@@ -194,6 +195,9 @@ export function createPs1ShaderMaterial(
   const effectiveMetalness = isFabric || isLeather ? 0 : Math.max(0, Math.min(1, spec.metalness));
   const effectiveRoughness = Math.max(0.12, Math.min(0.98, spec.roughness + 0.16));
 
+  const opacity = spec.opacity !== undefined ? Math.max(0.12, Math.min(1, spec.opacity)) : 1;
+  const isTranslucent = opacity < 0.99;
+
   return new THREE.ShaderMaterial({
     vertexShader: PS1_VERTEX_SHADER,
     fragmentShader: PS1_FRAGMENT_SHADER,
@@ -201,8 +205,8 @@ export function createPs1ShaderMaterial(
       uMap: { value: albedoMap },
       uUvRepeat: {
         value: new THREE.Vector2(
-          spec.preset === 'display-glass' ? 1 : spec.textureScale,
-          spec.preset === 'display-glass' ? 1 : spec.textureScale,
+          spec.preset === 'display-glass' || spec.labelStyle ? 1 : spec.textureScale,
+          spec.preset === 'display-glass' || spec.labelStyle ? 1 : spec.textureScale,
         ),
       },
       uMetalness: { value: effectiveMetalness },
@@ -212,11 +216,9 @@ export function createPs1ShaderMaterial(
       },
       uEmissiveIntensity: { value: isHighlighted ? 0.36 : 0.0 },
       uSelfLit: {
-        value:
-          spec.preset === 'display-glass' && (spec.emissiveIntensity ?? 0) > 0
-            ? Math.min(1, spec.emissiveIntensity ?? 0)
-            : 0.0,
+        value: (spec.emissiveIntensity ?? 0) > 0 ? Math.min(1, spec.emissiveIntensity ?? 0) : 0.0,
       },
+      uOpacity: { value: opacity },
       uFogColor: sharedUniforms.uFogColor,
       uFogNear: sharedUniforms.uFogNear,
       uFogFar: sharedUniforms.uFogFar,
@@ -226,6 +228,8 @@ export function createPs1ShaderMaterial(
       uKeyIntensity: sharedUniforms.uKeyIntensity,
       uAffineStrength: sharedUniforms.uAffineStrength,
     },
+    transparent: isTranslucent,
+    depthWrite: !isTranslucent,
     wireframe,
     toneMapped: false,
   });

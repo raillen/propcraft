@@ -451,7 +451,9 @@ export function validateCrateSemantics(parameters: ParameterRecord): readonly Di
       code: 'CRATE_WALL_TOO_THICK',
       severity: 'error',
       path: 'parameters.wallThicknessMeters',
-      message: `Wall thickness (${p.wallThicknessMeters} m) must be strictly less than one-third of the smallest crate dimension (${(minDim / 3).toFixed(3)} m) to preserve a real interior cavity.`,
+      relatedPaths: ['parameters.widthMeters', 'parameters.depthMeters', 'parameters.heightMeters'],
+      message: `A espessura da parede (${(p.wallThicknessMeters * 100).toFixed(1)} cm) é grossa demais para o tamanho da caixa e fechou a cavidade interna (máximo: ${((minDim / 3) * 100).toFixed(1)} cm).`,
+      hint: 'Diminua a Espessura da Parede (Wall Thickness) ou aumente a menor dimensão da caixa.',
     });
   }
 
@@ -460,7 +462,9 @@ export function validateCrateSemantics(parameters: ParameterRecord): readonly Di
       code: 'CRATE_REINFORCEMENTS_UNSUPPORTED_ON_CARDBOARD',
       severity: 'error',
       path: 'parameters.hasReinforcements',
-      message: 'Cardboard crates do not support structural wood/plastic reinforcements; disable hasReinforcements.',
+      relatedPaths: ['parameters.variant'],
+      message: 'Caixas de papelão não possuem reforços estruturais rígidos (cantoneiras/diagonais de madeira ou plástico).',
+      hint: 'Desative os Reforços (Reinforcements) ou mude a variante da caixa para Madeira ou Plástico.',
     });
   }
 
@@ -473,7 +477,9 @@ export function validateCrateSemantics(parameters: ParameterRecord): readonly Di
         code: 'CRATE_SLAT_HEIGHT_TOO_SMALL',
         severity: 'error',
         path: 'parameters.slatCount',
-        message: `Wooden slats resolve to ${(slatHeight * 1000).toFixed(1)} mm height, below the 15 mm minimum. Reduce slatCount or slatGapMeters, or increase heightMeters.`,
+        relatedPaths: ['parameters.slatGapMeters', 'parameters.heightMeters'],
+        message: `Cada ripa de madeira ficou com apenas ${(slatHeight * 1000).toFixed(1)} mm de altura (mínimo estrutural: 15 mm).`,
+        hint: 'Diminua a Quantidade de Ripas (Slat Count), reduza a folga entre ripas ou aumente a Altura da caixa.',
       });
     }
   }
@@ -483,7 +489,8 @@ export function validateCrateSemantics(parameters: ParameterRecord): readonly Di
       code: 'CRATE_LID_ANGLE_OUT_OF_RANGE',
       severity: 'error',
       path: 'parameters.lidAngleDegrees',
-      message: `Hinged lid angle (${p.lidAngleDegrees}°) must stay within 0°–110°.`,
+      message: `O ângulo de abertura da tampa articulada (${p.lidAngleDegrees}°) precisa ficar entre 0° e 110°.`,
+      hint: 'Ajuste o campo Lid Angle para um valor entre 0° (fechada) e 110° (aberta).',
     });
   }
 

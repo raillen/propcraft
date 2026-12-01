@@ -14,8 +14,11 @@ import type {
 } from '../../../model/assets/contract';
 import {
   computeMonitorDisplayDimensions,
+  computeMultiMonitorLayout,
   isCrtMonitorType,
+  type MonitorOrientation,
   type MonitorParameters,
+  type MonitorUnitPlacement,
 } from '../../../model/families/electronics/monitor';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
@@ -38,6 +41,41 @@ function rotateAroundXAnchor(
   const shifted = translateMesh(mesh, 0, -pivotY, -pivotZ);
   const rotated = rotateMeshEulerXYZ(shifted, angleRad, 0, 0);
   return translateMesh(rotated, 0, pivotY, pivotZ);
+}
+
+function buildDisplayHeadForOrientation(
+  p: MonitorParameters,
+  orientation: MonitorOrientation,
+  lod: AssetRecipe<MonitorParameters>['lod'],
+  style: AssetRecipe<MonitorParameters>['style'],
+): DisplayHeadGeometry {
+  const dims = computeMonitorDisplayDimensions(p.diagonalInches, p.aspectRatio, orientation);
+  if (p.displayType === 'curved') {
+    return buildCurvedDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
+  }
+  if (isCrtMonitorType(p.displayType)) {
+    return buildCrtDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
+  }
+  return buildFlatDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
+}
+
+function transformArmHeadMesh(
+  raw: MeshData,
+  headRearMountZ: number,
+  placement: MonitorUnitPlacement,
+): MeshData {
+  // Tilt cleanly around the monitor's own local VESA hinge (0, 0, headRearMountZ)
+  let mesh = raw;
+  if (Math.abs(placement.tiltRadians) >= 1e-5) {
+    const shifted = translateMesh(mesh, 0, 0, -headRearMountZ);
+    const tilted = rotateMeshEulerXYZ(shifted, placement.tiltRadians, 0, 0);
+    mesh = translateMesh(tilted, 0, 0, headRearMountZ);
+  }
+  // Yaw around vertical Y axis in world orientation
+  if (Math.abs(placement.yawRadians) >= 1e-5) {
+    mesh = rotateMeshEulerXYZ(mesh, 0, placement.yawRadians, 0);
+  }
+  return translateMesh(mesh, placement.centerX, placement.centerY, placement.centerZ);
 }
 
 function resolveScreenBaseColor(p: MonitorParameters): string {
@@ -180,25 +218,197 @@ export function generateMonitorAsset(
   const startTime = performance.now();
   const p = recipe.parameters;
   const { lod, style } = recipe;
+  const materials = createMonitorMaterials(recipe);
+  const assembly = createAssemblyBuilder();
 
-  const dims = computeMonitorDisplayDimensions(
-    p.diagonalInches,
-    p.aspectRatio,
-    p.orientation,
-  );
-  const isCrt = isCrtMonitorType(p.displayType);
+  if (p.standStyle === 'ergonomic-arm') {
+    const rawPlacements = computeMultiMonitorLayout(p);
+    const adjustedPlacements: MonitorUnitPlacement[] = [];
+    const builtUnits: {
+      readonly placement: MonitorUnitPlacement;
+      readonly head: DisplayHeadGeometry;
+      bodyMesh: MeshData;
+      bezelMesh: MeshData;
+      screenMesh: MeshData;
+      accentMesh: MeshData | null;
+    }[] = [];
 
-  let head: DisplayHeadGeometry;
-  if (p.displayType === 'curved') {
-    head = buildCurvedDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
-  } else if (isCrt) {
-    head = buildCrtDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
-  } else {
-    head = buildFlatDisplayHead(p, dims.screenWidthMeters, dims.screenHeightMeters, lod, style);
+    for (const pl of rawPlacements) {
+      const head = buildDisplayHeadForOrientation(p, pl.orientation, lod, style);
+      let bodyMesh = transformArmHeadMesh(head.bodyMesh, head.rearMountZ, pl);
+      let bezelMesh = transformArmHeadMesh(head.bezelMesh, head.rearMountZ, pl);
+      let screenMesh = transformArmHeadMesh(head.screenMesh, head.rearMountZ, pl);
+      let accentMesh = head.accentMesh
+        ? transformArmHeadMesh(head.accentMesh, head.rearMountZ, pl)
+        : null;
+
+      // Guarantee zero desk-floor penetration on every screen even at extreme tilt or tall portrait heights
+      const headBounds = computeMeshBounds(bezelMesh);
+      const bodyBounds = computeMeshBounds(bodyMesh);
+      const minHeadY = Math.min(headBounds.min[1], bodyBounds.min[1]);
+      let finalPl = pl;
+      if (minHeadY < 0.006) {
+        const liftDelta = 0.008 - minHeadY;
+        bodyMesh = translateMesh(bodyMesh, 0, liftDelta, 0);
+        bezelMesh = translateMesh(bezelMesh, 0, liftDelta, 0);
+        screenMesh = translateMesh(screenMesh, 0, liftDelta, 0);
+        if (accentMesh) {
+          accentMesh = translateMesh(accentMesh, 0, liftDelta, 0);
+        }
+        finalPl = {
+          ...pl,
+          centerY: pl.centerY + liftDelta,
+          vesaWorld: [pl.vesaWorld[0], pl.vesaWorld[1] + liftDelta, pl.vesaWorld[2]],
+        };
+      }
+
+      adjustedPlacements.push(finalPl);
+      builtUnits.push({
+        placement: finalPl,
+        head,
+        bodyMesh,
+        bezelMesh,
+        screenMesh,
+        accentMesh,
+      });
+    }
+
+    const primaryUnit = builtUnits[0];
+    if (!primaryUnit) {
+      return assembly.build(recipe, extraDiagnostics, performance.now() - startTime);
+    }
+
+    const stand = buildMonitorStandGeometry({
+      params: p,
+      outerWidth: primaryUnit.head.outerWidth,
+      outerHeight: primaryUnit.head.outerHeight,
+      rearMountZ: primaryUnit.head.rearMountZ,
+      headCenterY: primaryUnit.placement.centerY,
+      placements: adjustedPlacements,
+      lod,
+      style,
+    });
+
+    for (const unit of builtUnits) {
+      const idx = unit.placement.index;
+      const suffix = idx === 1 ? '' : `.${idx}`;
+      const labelPrefix = builtUnits.length === 1 ? '' : `Monitor ${idx} `;
+      const chassisId = `monitor.chassis${suffix}`;
+
+      assembly.addPart({
+        partId: chassisId,
+        parentId: idx === 1 ? null : 'monitor.stand',
+        label: `${labelPrefix}Chassis`,
+        materialSlot: 'body',
+        material: materials.body,
+        mesh: unit.bodyMesh,
+      });
+      assembly.addPart({
+        partId: `monitor.bezel${suffix}`,
+        parentId: chassisId,
+        label: `${labelPrefix}Front Bezel`,
+        materialSlot: 'bezel',
+        material: materials.bezel,
+        mesh: unit.bezelMesh,
+      });
+      assembly.addPart({
+        partId: `monitor.display${suffix}`,
+        parentId: chassisId,
+        label: `${labelPrefix}Display Screen`,
+        materialSlot: 'display',
+        material: materials.display,
+        mesh: unit.screenMesh,
+      });
+      if (unit.accentMesh) {
+        assembly.addPart({
+          partId: `monitor.controls${suffix}`,
+          parentId: chassisId,
+          label: `${labelPrefix}Controls & Trim`,
+          materialSlot: 'stand',
+          material: materials.accent,
+          mesh: unit.accentMesh,
+        });
+      }
+
+      const sinY = Math.sin(unit.placement.yawRadians);
+      const cosY = Math.cos(unit.placement.yawRadians);
+      const tiltSin = Math.sin(degreesToRadians(p.tiltDegrees));
+      const tiltCos = Math.cos(degreesToRadians(p.tiltDegrees));
+      const screenFrontPos: [number, number, number] = [
+        unit.placement.centerX + unit.head.frontScreenZ * sinY,
+        unit.placement.centerY,
+        unit.placement.centerZ + unit.head.frontScreenZ * cosY,
+      ];
+
+      assembly.addConnector({
+        id: idx === 1 ? 'vesa-conceptual' : `vesa-conceptual-${idx}`,
+        type: 'socket',
+        position: [
+          unit.placement.vesaWorld[0],
+          unit.placement.vesaWorld[1],
+          unit.placement.vesaWorld[2],
+        ],
+        rotation: [unit.placement.tiltRadians, unit.placement.yawRadians, 0],
+        normal: [
+          unit.placement.rearNormalWorld[0],
+          unit.placement.rearNormalWorld[1],
+          unit.placement.rearNormalWorld[2],
+        ],
+        compatibleTags: ['vesa-100', 'monitor-arm', 'wall-mount'],
+        radiusMeters: 0.05,
+      });
+      assembly.addConnector({
+        id: idx === 1 ? 'screen-front' : `screen-front-${idx}`,
+        type: 'surface',
+        position: screenFrontPos,
+        rotation: [unit.placement.tiltRadians, unit.placement.yawRadians, 0],
+        normal: [tiltCos * sinY, tiltSin, tiltCos * cosY],
+        compatibleTags: ['screen-view', 'decal-target'],
+      });
+    }
+
+    assembly.addPart({
+      partId: 'monitor.stand',
+      parentId: null,
+      label: builtUnits.length > 1 ? `Articulated Arm Rig (${builtUnits.length}x)` : 'Articulated Desk Arm',
+      materialSlot: 'stand',
+      material: materials.stand,
+      mesh: stand.standMesh,
+    });
+
+    assembly.addConnector({
+      id: 'stand-mount',
+      type: 'socket',
+      position: stand.hingePivot,
+      rotation: [primaryUnit.placement.tiltRadians, primaryUnit.placement.yawRadians, 0],
+      normal: [
+        primaryUnit.placement.rearNormalWorld[0],
+        primaryUnit.placement.rearNormalWorld[1],
+        primaryUnit.placement.rearNormalWorld[2],
+      ],
+      compatibleTags: ['monitor-stand', 'vesa-arm'],
+      radiusMeters: 0.05,
+    });
+
+    if (stand.baseFootprint.length >= 3) {
+      assembly.addSupportSurface({
+        id: 'desk-footprint',
+        polygon: stand.baseFootprint,
+        normal: [0, -1, 0],
+        elevationMeters: 0,
+      });
+    }
+    for (const pt of stand.groundContacts) {
+      assembly.addGroundContact(pt);
+    }
+
+    return assembly.build(recipe, extraDiagnostics, performance.now() - startTime);
   }
 
-  // Compute safe display elevation so even at extreme tilt angles (-10..+20°),
-  // the bottom bezel stays strictly clear of the desk plane (Y >= 0.008 m) when on a desk stand.
+  // Standard single-monitor path for pedestal, dual-feet, swivel-tulip, tripod-atomic, desk-console, and wall mounts
+  const isCrt = isCrtMonitorType(p.displayType);
+  const head = buildDisplayHeadForOrientation(p, p.orientation, lod, style);
+
   const tiltRad = -degreesToRadians(p.tiltDegrees);
   const tiltDrop =
     Math.abs(Math.sin(tiltRad)) * (head.outerHeight * 0.5 + (isCrt ? p.bodyDepthMeters * 0.35 : 0.02));
@@ -222,7 +432,6 @@ export function generateMonitorAsset(
     style,
   });
 
-  // Translate display head to headCenterY and apply tilt rotation around the rear hinge pivot
   const placeHeadMesh = (raw: MeshData): MeshData => {
     const lifted = translateMesh(raw, 0, headCenterY, 0);
     return rotateAroundXAnchor(lifted, tiltRad, stand.hingePivot[1], stand.hingePivot[2]);
@@ -234,7 +443,6 @@ export function generateMonitorAsset(
   let accentMesh = head.accentMesh ? placeHeadMesh(head.accentMesh) : null;
   const standMesh = stand.standMesh;
 
-  // Guarantee zero floor penetration under any extreme tilt on desk stands
   if (p.standStyle !== 'wall') {
     const headBounds = computeMeshBounds(bezelMesh);
     const bodyBounds = computeMeshBounds(bodyMesh);
@@ -249,9 +457,6 @@ export function generateMonitorAsset(
       }
     }
   }
-
-  const materials = createMonitorMaterials(recipe);
-  const assembly = createAssemblyBuilder();
 
   assembly.addPart({
     partId: 'monitor.chassis',

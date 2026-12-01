@@ -1099,7 +1099,9 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
       code: 'CHAIR_SEAT_THICKNESS_EXCEEDS_HEIGHT',
       severity: 'error',
       path: 'parameters.seatThicknessMeters',
-      message: `Seat thickness (${seatT.toFixed(3)} m) leaves insufficient under-seat height below ${seatH.toFixed(2)} m.`,
+      relatedPaths: ['parameters.seatHeightMeters'],
+      message: `A espessura do assento (${(seatT * 100).toFixed(1)} cm) deixa pouco espaço estrutural abaixo da altura atual (${seatH.toFixed(2)} m).`,
+      hint: 'Diminua a Espessura do Assento (Seat Thickness) ou aumente a Altura do Assento (Seat Height).',
     });
   }
 
@@ -1109,7 +1111,9 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
         code: 'CHAIR_ARMS_UNSUPPORTED_ON_FOLDING',
         severity: 'error',
         path: 'parameters.hasArms',
-        message: 'Folding X-frame chairs do not support rigid side armrests.',
+        relatedPaths: ['parameters.baseStyle'],
+        message: 'Cadeiras dobráveis em X não suportam apoios de braço rígidos nas laterais.',
+        hint: 'Desative os Apoios de Braço (Armrests) ou troque o Estilo da Base para outro modelo.',
       });
     }
     if (seatW < 0.38) {
@@ -1117,7 +1121,9 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
         code: 'CHAIR_ARMS_WIDTH_TOO_NARROW',
         severity: 'error',
         path: 'parameters.seatWidthMeters',
-        message: `Seat width (${seatW.toFixed(2)} m) must be at least 0.38 m to accommodate armrests without encroaching on sitting space.`,
+        relatedPaths: ['parameters.hasArms'],
+        message: `A largura do assento (${seatW.toFixed(2)} m) é estreita demais para acomodar apoios de braço (mínimo: 0.38 m).`,
+        hint: 'Aumente a Largura do Assento (Seat Width) para pelo menos 0.38 m ou desative os braços.',
       });
     }
     if (armH >= backH - 0.02) {
@@ -1125,7 +1131,9 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
         code: 'CHAIR_ARM_HEIGHT_EXCEEDS_BACK',
         severity: 'error',
         path: 'parameters.armHeightMeters',
-        message: `Armrest height (${armH.toFixed(2)} m) must stay below backrest height (${backH.toFixed(2)} m).`,
+        relatedPaths: ['parameters.backHeightMeters'],
+        message: `A altura dos braços (${armH.toFixed(2)} m) está alta demais em relação à altura do encosto (${backH.toFixed(2)} m).`,
+        hint: `Reduza a Altura dos Braços (Arm Height) abaixo de ${(backH - 0.02).toFixed(2)} m ou aumente a altura do encosto.`,
       });
     }
   }
@@ -1135,7 +1143,9 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
       code: 'CHAIR_LEG_WIDTH_TOO_LARGE',
       severity: 'error',
       path: 'parameters.legWidthMeters',
-      message: `Leg section (${legW.toFixed(3)} m) is too thick relative to seat footprint (${seatW.toFixed(2)} × ${seatD.toFixed(2)} m).`,
+      relatedPaths: ['parameters.seatWidthMeters', 'parameters.seatDepthMeters'],
+      message: `A espessura das pernas (${(legW * 100).toFixed(1)} cm) é grossa demais para a área do assento (${seatW.toFixed(2)} × ${seatD.toFixed(2)} m).`,
+      hint: 'Afine a Espessura das Pernas (Leg Width) ou aumente a largura/profundidade do assento.',
     });
   }
 
@@ -1144,7 +1154,8 @@ export function validateChairSemantics(parameters: ParameterRecord): readonly Di
       code: 'CHAIR_BACK_TILT_OUT_OF_RANGE',
       severity: 'error',
       path: 'parameters.backTiltDegrees',
-      message: `Backrest tilt (${backTilt}°) must be between 0° and 35°.`,
+      message: `A inclinação do encosto (${backTilt}°) precisa ficar entre 0° e 35°.`,
+      hint: 'Ajuste o campo Backrest Tilt para um ângulo dentro de 0°–35°.',
     });
   }
 

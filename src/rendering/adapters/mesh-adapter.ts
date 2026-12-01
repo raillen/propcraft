@@ -34,11 +34,15 @@ export function buildThreeAssetGroup(
     geometries.push(geometry);
 
     const isHighlighted = selectedPartId !== null && part.partId === selectedPartId;
+    const isTranslucent = part.material.opacity !== undefined && part.material.opacity < 0.99;
     const material = materials.getMaterial(part.material, asset.recipe.style, wireframe, isHighlighted);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = part.partId;
+    // Opaque interior fill, caps, and exterior labels render first (depthWrite=true),
+    // while translucent glass shells render after (depthWrite=false) for clean optical layering.
+    mesh.renderOrder = isTranslucent ? 3 : 1;
     mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !isTranslucent;
     mesh.userData = {
       partId: part.partId,
       label: part.label,

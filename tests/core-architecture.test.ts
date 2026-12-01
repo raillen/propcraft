@@ -211,14 +211,15 @@ describe('Architecture & Clean Code Gates', () => {
     }
   });
 
-  it('defines all 17 shared material presets and honest catalog statuses', () => {
-    assert.equal(MATERIAL_PRESETS.length, 17);
+  it('defines all 20 shared material presets and honest catalog statuses', () => {
+    assert.equal(MATERIAL_PRESETS.length, 20);
     const implementedFamilies = PROP_CATALOG.filter((f) => f.status === 'implemented').map((f) => f.id);
     assert.deepEqual(implementedFamilies, [
       'furniture.table',
       'containers.barrel',
       'furniture.chair',
       'containers.crate',
+      'containers.bottle',
       'electronics.monitor',
     ]);
     const plannedFamilies = PROP_CATALOG.filter((f) => f.status === 'planned');

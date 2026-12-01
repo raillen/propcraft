@@ -85,6 +85,11 @@ export function exportAssetToGlb(asset: AssetResult): Uint8Array {
   });
 
   for (const part of asset.parts) {
+    const opacity =
+      part.material.opacity !== undefined
+        ? Math.max(0.05, Math.min(1, part.material.opacity))
+        : 1;
+    const isTranslucent = opacity < 0.99;
     const matKey = JSON.stringify([
       part.materialSlot,
       part.material.preset,
@@ -92,21 +97,30 @@ export function exportAssetToGlb(asset: AssetResult): Uint8Array {
       part.material.roughness,
       part.material.metalness,
       part.material.screenPattern ?? '',
+      part.material.labelStyle ?? '',
       part.material.emissiveIntensity ?? 0,
+      opacity,
     ]);
     let materialIndex = materialIndexByKey.get(matKey);
     if (materialIndex === undefined) {
       materialIndex = materials.length;
       materialIndexByKey.set(matKey, materialIndex);
       const baseLinear = hexToLinearRgba(part.material.baseColor);
+      const baseColorFactor: readonly [number, number, number, number] = [
+        baseLinear[0],
+        baseLinear[1],
+        baseLinear[2],
+        opacity,
+      ];
       const emissiveScale = Math.max(0, Math.min(1, part.material.emissiveIntensity ?? 0));
       materials.push({
         name: `${part.materialSlot}_${part.material.preset}`,
         pbrMetallicRoughness: {
-          baseColorFactor: baseLinear,
+          baseColorFactor,
           metallicFactor: Math.max(0, Math.min(1, part.material.metalness)),
           roughnessFactor: Math.max(0.04, Math.min(1, part.material.roughness)),
         },
+        ...(isTranslucent ? { alphaMode: 'BLEND' } : {}),
         ...(emissiveScale > 0
           ? {
               emissiveFactor: [
@@ -121,7 +135,9 @@ export function exportAssetToGlb(asset: AssetResult): Uint8Array {
           finish: part.material.finish,
           wear: part.material.wear,
           rust: part.material.rust,
+          ...(isTranslucent ? { opacity } : {}),
           ...(part.material.screenPattern ? { screenPattern: part.material.screenPattern } : {}),
+          ...(part.material.labelStyle ? { labelStyle: part.material.labelStyle } : {}),
         },
       });
     }

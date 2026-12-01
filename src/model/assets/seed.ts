@@ -18,7 +18,8 @@ export function validateSeed(seed: unknown, path = 'seed'): Diagnostic | null {
       code: 'SEED_INVALID_TYPE',
       severity: 'error',
       path,
-      message: 'Seed must be a non-empty string.',
+      message: 'A semente (seed) precisa ser um texto não vazio.',
+      hint: 'Digite qualquer palavra ou código curto (ex.: "mesa-estudo-01").',
     };
   }
   const trimmed = seed.trim();
@@ -27,7 +28,8 @@ export function validateSeed(seed: unknown, path = 'seed'): Diagnostic | null {
       code: 'SEED_INVALID_LENGTH',
       severity: 'error',
       path,
-      message: `Seed length must be between ${MIN_SEED_LENGTH} and ${MAX_SEED_LENGTH} characters.`,
+      message: `A semente precisa ter entre ${MIN_SEED_LENGTH} e ${MAX_SEED_LENGTH} caracteres.`,
+      hint: 'Informe um texto curto sem deixar o campo vazio.',
     };
   }
   if (trimmed !== seed) {
@@ -35,7 +37,8 @@ export function validateSeed(seed: unknown, path = 'seed'): Diagnostic | null {
       code: 'SEED_WHITESPACE_PADDING',
       severity: 'error',
       path,
-      message: 'Seed must not start or end with whitespace.',
+      message: 'A semente não pode começar nem terminar com espaços em branco.',
+      hint: 'Remova os espaços extras no início ou no final do texto da semente.',
     };
   }
   return null;

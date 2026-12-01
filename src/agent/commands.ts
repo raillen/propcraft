@@ -25,6 +25,15 @@ import { PROP_CATALOG, PROP_CATEGORIES } from '../model/catalog';
 import { TABLE_GENERATOR_ID } from '../model/families/furniture/table';
 import { findPreset, listPresetsForFamily } from '../model/presets';
 import {
+  buildSavedUserPreset,
+  normalizeSavedPresetDescription,
+  parseSavedPresetJsonPayload,
+  serializeSavedPresetCollectionToJson,
+  serializeSavedPresetToJson,
+  validateSavedPresetName,
+  type SavedUserPreset,
+} from '../model/saved-presets';
+import {
   DEFAULT_VIEWPORT_SETTINGS,
   type StudioViewportSettings,
 } from '../model/settings';
@@ -56,6 +65,7 @@ function fail(command: string, diagnostics: readonly Diagnostic[]): CommandResul
 export function createStudioAgent(
   generators: GeneratorRegistry = createGeneratorRegistry(),
   initialFamilyId = TABLE_GENERATOR_ID,
+  initialSavedPresets: readonly SavedUserPreset[] = [],
 ): StudioAgentInstance {
   const initialFamily = generators.getFamily(initialFamilyId);
   if (!initialFamily) {
@@ -67,6 +77,8 @@ export function createStudioAgent(
   let currentRecipe: AssetRecipe = lastValidResult.recipe;
   let lastDiagnostics: readonly Diagnostic[] = lastValidResult.diagnostics;
   let viewport: StudioViewportSettings = { ...DEFAULT_VIEWPORT_SETTINGS };
+  let savedPresets: SavedUserPreset[] = [...initialSavedPresets];
+  let activeSavedPresetId: string | null = null;
   let revision = 1;
   let seedCounter = 1;
 
@@ -84,6 +96,8 @@ export function createStudioAgent(
     canRedo: redoStack.length > 0,
     historyDepth: undoStack.length,
     viewport,
+    savedPresets: [...savedPresets],
+    activeSavedPresetId,
   });
 
   const emitChange = (): void => {
@@ -107,7 +121,8 @@ export function createStudioAgent(
             code: 'RECIPE_INVALID_PAYLOAD',
             severity: 'error',
             path: '$',
-            message: 'Candidate recipe must be an object.',
+            message: 'A receita enviada para geração está em um formato inválido.',
+            hint: 'Forneça um objeto de receita completo com família, semente e parâmetros.',
           },
         ],
       };
@@ -120,7 +135,8 @@ export function createStudioAgent(
         code: 'FAMILY_NOT_FOUND',
         severity: 'error',
         path: 'generatorId',
-        message: `Generator family "${String(generatorId)}" is not implemented or registered.`,
+        message: `A família de prop "${String(generatorId)}" ainda não está disponível nesta versão.`,
+        hint: 'Escolha uma das famílias implementadas na aba Modelos.',
       };
       lastDiagnostics = [diag];
       emitChange();
@@ -154,6 +170,11 @@ export function createStudioAgent(
     currentRecipe = generated.recipe;
     lastValidResult = generated;
     lastDiagnostics = generated.diagnostics;
+    activeSavedPresetId =
+      typeof generated.recipe.presetId === 'string' &&
+      savedPresets.some((p) => p.id === generated.recipe.presetId)
+        ? generated.recipe.presetId
+        : null;
     revision += 1;
     emitChange();
     return { ok: true, result: generated, diagnostics: generated.diagnostics };
@@ -757,6 +778,9 @@ export function createStudioAgent(
       }
       viewport = {
         ...viewport,
+        ...(typeof patch['showPreviewPane'] === 'boolean'
+          ? { showPreviewPane: patch['showPreviewPane'] }
+          : {}),
         ...(typeof patch['showGrid'] === 'boolean' ? { showGrid: patch['showGrid'] } : {}),
         ...(typeof patch['showWireframe'] === 'boolean' ? { showWireframe: patch['showWireframe'] } : {}),
         ...(typeof patch['showBounds'] === 'boolean' ? { showBounds: patch['showBounds'] } : {}),
@@ -772,6 +796,370 @@ export function createStudioAgent(
       };
       emitChange();
       return ok('session.setViewport', viewport);
+    },
+  });
+
+  registry.register({
+    name: 'preset.save',
+    summary: 'Serialize the active prop configuration (including monitor arm and multi-display setup) into a named JSON preset and store it in the session library.',
+    inputSchema: {
+      description: 'Provide a name and optional description to save the active setup.',
+      fields: [
+        { name: 'name', type: 'string', required: true, description: 'User-visible preset name (1-64 chars).' },
+        { name: 'description', type: 'string', required: false, description: 'Optional setup notes.' },
+        { name: 'savedAt', type: 'string', required: false, description: 'Optional ISO timestamp string.' },
+        { name: 'id', type: 'string', required: false, description: 'Optional explicit ID to overwrite an existing saved preset.' },
+      ],
+    },
+    execute: (rawInput) => {
+      if (!isPlainObject(rawInput)) {
+        return fail('preset.save', [
+          {
+            code: 'PRESET_SAVE_INVALID_INPUT',
+            severity: 'error',
+            path: '$',
+            message: 'Os dados para salvar o preset estão em um formato inválido.',
+            hint: 'Informe um objeto com o campo "name" contendo o nome do preset.',
+          },
+        ]);
+      }
+
+      const nameCheck = validateSavedPresetName(rawInput['name']);
+      if (!nameCheck.ok) {
+        return fail('preset.save', nameCheck.diagnostics);
+      }
+
+      const explicitId =
+        typeof rawInput['id'] === 'string' && rawInput['id'].trim().length > 0
+          ? rawInput['id'].trim()
+          : undefined;
+      const existingIds = new Set(savedPresets.map((p) => p.id));
+
+      const preset = buildSavedUserPreset({
+        name: nameCheck.value,
+        description: normalizeSavedPresetDescription(rawInput['description']),
+        recipe: lastValidResult.recipe,
+        savedAt: typeof rawInput['savedAt'] === 'string' ? rawInput['savedAt'] : '',
+        ...(explicitId ? { id: explicitId } : {}),
+        existingIds,
+      });
+
+      const existingIdx = savedPresets.findIndex((p) => p.id === preset.id);
+      if (existingIdx >= 0) {
+        savedPresets = savedPresets.map((p, idx) => (idx === existingIdx ? preset : p));
+      } else {
+        savedPresets = [preset, ...savedPresets];
+      }
+
+      activeSavedPresetId = preset.id;
+      currentRecipe = { ...currentRecipe, presetId: preset.id };
+      emitChange();
+
+      return ok('preset.save', {
+        preset,
+        json: serializeSavedPresetToJson(preset),
+      });
+    },
+  });
+
+  registry.register({
+    name: 'preset.listSaved',
+    summary: 'List user-saved JSON presets stored in the session, optionally filtered by familyId.',
+    inputSchema: {
+      description: 'Optional familyId filter.',
+      fields: [
+        { name: 'familyId', type: 'string', required: false, description: 'Filter saved presets by canonical generatorId.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const familyId =
+        isPlainObject(rawInput) && typeof rawInput['familyId'] === 'string'
+          ? rawInput['familyId']
+          : undefined;
+      if (familyId && !generators.hasFamily(familyId)) {
+        return fail('preset.listSaved', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'familyId',
+            message: `A família "${familyId}" não existe no catálogo.`,
+            hint: 'Informe uma família válida (ex.: electronics.monitor) ou omita o filtro para listar todos os presets salvos.',
+          },
+        ]);
+      }
+      const list = familyId
+        ? savedPresets.filter((p) => p.familyId === familyId)
+        : [...savedPresets];
+      return ok('preset.listSaved', {
+        presets: list,
+        totalCount: savedPresets.length,
+      });
+    },
+  });
+
+  registry.register({
+    name: 'preset.loadSaved',
+    summary: 'Reload a previously saved user preset transactionally and regenerate the 3D prop.',
+    inputSchema: {
+      description: 'Saved preset ID to reload.',
+      fields: [
+        { name: 'presetId', type: 'string', required: true, description: 'Identifier of the saved user preset.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const presetId =
+        isPlainObject(rawInput) && typeof rawInput['presetId'] === 'string'
+          ? rawInput['presetId']
+          : '';
+      if (presetId.trim().length === 0) {
+        return fail('preset.loadSaved', [
+          {
+            code: 'INPUT_MISSING_PRESET_ID',
+            severity: 'error',
+            path: 'presetId',
+            message: 'Informe o identificador do preset salvo que deseja carregar.',
+            hint: 'Escolha um preset na lista "Meus presets salvos".',
+          },
+        ]);
+      }
+
+      const found = savedPresets.find((p) => p.id === presetId);
+      if (!found) {
+        return fail('preset.loadSaved', [
+          {
+            code: 'SAVED_PRESET_NOT_FOUND',
+            severity: 'error',
+            path: 'presetId',
+            message: `O preset salvo "${presetId}" não foi encontrado.`,
+            hint: 'Verifique se o preset ainda está na lista "Meus presets salvos" ou importe o arquivo JSON correspondente.',
+          },
+        ]);
+      }
+
+      const outcome = commitRecipe({ ...found.recipe, presetId: found.id }, true);
+      if (!outcome.ok || !outcome.result) {
+        return fail('preset.loadSaved', outcome.diagnostics);
+      }
+      activeSavedPresetId = found.id;
+      emitChange();
+      return ok('preset.loadSaved', outcome.result, outcome.diagnostics);
+    },
+  });
+
+  registry.register({
+    name: 'preset.deleteSaved',
+    summary: 'Delete a saved user preset from the session library by ID.',
+    inputSchema: {
+      description: 'Saved preset ID to delete.',
+      fields: [
+        { name: 'presetId', type: 'string', required: true, description: 'Identifier of the saved user preset.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const presetId =
+        isPlainObject(rawInput) && typeof rawInput['presetId'] === 'string'
+          ? rawInput['presetId']
+          : '';
+      const exists = savedPresets.some((p) => p.id === presetId);
+      if (!exists) {
+        return fail('preset.deleteSaved', [
+          {
+            code: 'SAVED_PRESET_NOT_FOUND',
+            severity: 'error',
+            path: 'presetId',
+            message: `O preset salvo "${presetId}" não existe ou já foi removido.`,
+            hint: 'Atualize a lista de presets salvos antes de tentar excluir novamente.',
+          },
+        ]);
+      }
+
+      savedPresets = savedPresets.filter((p) => p.id !== presetId);
+      if (activeSavedPresetId === presetId) {
+        activeSavedPresetId = null;
+      }
+      emitChange();
+      return ok('preset.deleteSaved', {
+        deletedId: presetId,
+        remainingCount: savedPresets.length,
+      });
+    },
+  });
+
+  registry.register({
+    name: 'preset.exportSavedJson',
+    summary: 'Serialize a single saved preset or the full saved presets collection into formatted JSON.',
+    inputSchema: {
+      description: 'Optional presetId; exports entire collection when omitted.',
+      fields: [
+        { name: 'presetId', type: 'string', required: false, description: 'Optional specific saved preset ID.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const presetId =
+        isPlainObject(rawInput) && typeof rawInput['presetId'] === 'string'
+          ? rawInput['presetId']
+          : undefined;
+      if (presetId) {
+        const found = savedPresets.find((p) => p.id === presetId);
+        if (!found) {
+          return fail('preset.exportSavedJson', [
+            {
+              code: 'SAVED_PRESET_NOT_FOUND',
+              severity: 'error',
+              path: 'presetId',
+              message: `O preset salvo "${presetId}" não foi encontrado para exportação.`,
+              hint: 'Selecione um preset existente em "Meus presets salvos".',
+            },
+          ]);
+        }
+        return ok('preset.exportSavedJson', {
+          filename: `${found.id}.preset.json`,
+          json: serializeSavedPresetToJson(found),
+          count: 1,
+        });
+      }
+      return ok('preset.exportSavedJson', {
+        filename: 'propcraft-saved-presets.json',
+        json: serializeSavedPresetCollectionToJson(savedPresets),
+        count: savedPresets.length,
+      });
+    },
+  });
+
+  registry.register({
+    name: 'preset.importSavedJson',
+    summary: 'Parse, validate, and import one or more saved presets from JSON into the session library.',
+    inputSchema: {
+      description: 'JSON text of a saved preset or saved-presets collection.',
+      fields: [
+        { name: 'json', type: 'string', required: true, description: 'Serialized saved preset JSON string.' },
+        { name: 'loadFirst', type: 'boolean', required: false, description: 'When true, immediately activates the first imported preset.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const jsonText =
+        typeof rawInput === 'string'
+          ? rawInput
+          : isPlainObject(rawInput) && typeof rawInput['json'] === 'string'
+            ? rawInput['json']
+            : null;
+      if (jsonText === null) {
+        return fail('preset.importSavedJson', [
+          {
+            code: 'SAVED_PRESET_MISSING_JSON',
+            severity: 'error',
+            path: 'json',
+            message: 'Cole ou carregue um texto JSON para importar presets salvos.',
+            hint: 'Use o JSON copiado do botão "Salvar preset" ou um arquivo .preset.json.',
+          },
+        ]);
+      }
+
+      const parsed = parseSavedPresetJsonPayload(jsonText);
+      if (!parsed.ok) {
+        return fail('preset.importSavedJson', parsed.diagnostics);
+      }
+
+      const existingIds = new Set(savedPresets.map((p) => p.id));
+      const validatedPresets: SavedUserPreset[] = [];
+
+      for (let i = 0; i < parsed.entries.length; i += 1) {
+        const entry = parsed.entries[i];
+        if (!isPlainObject(entry)) {
+          return fail('preset.importSavedJson', [
+            {
+              code: 'SAVED_PRESET_INVALID_ENTRY',
+              severity: 'error',
+              path: `presets[${i}]`,
+              message: `O item #${i + 1} da lista de presets não é um objeto válido.`,
+              hint: 'Cada entrada da lista "presets" precisa conter "name" e "recipe".',
+            },
+          ]);
+        }
+
+        const nameCheck = validateSavedPresetName(entry['name']);
+        if (!nameCheck.ok) {
+          return fail('preset.importSavedJson', nameCheck.diagnostics);
+        }
+
+        const rawRecipe = entry['recipe'];
+        if (!isPlainObject(rawRecipe) || typeof rawRecipe['generatorId'] !== 'string') {
+          return fail('preset.importSavedJson', [
+            {
+              code: 'SAVED_PRESET_INVALID_RECIPE',
+              severity: 'error',
+              path: `presets[${i}].recipe`,
+              message: `O preset "${nameCheck.value}" não possui uma receita 3D válida.`,
+              hint: 'Verifique se o campo "recipe" contém "generatorId" e "parameters".',
+            },
+          ]);
+        }
+
+        const family = generators.getFamily(rawRecipe['generatorId']);
+        if (!family) {
+          return fail('preset.importSavedJson', [
+            {
+              code: 'FAMILY_NOT_FOUND',
+              severity: 'error',
+              path: `presets[${i}].recipe.generatorId`,
+              message: `O preset "${nameCheck.value}" usa uma família não disponível ("${rawRecipe['generatorId']}").`,
+              hint: 'Importe presets pertencentes a famílias implementadas no PropCraft Studio.',
+            },
+          ]);
+        }
+
+        const validation = family.validateRecipe(rawRecipe);
+        if (!validation.isValid || !validation.normalizedRecipe) {
+          return fail('preset.importSavedJson', validation.diagnostics);
+        }
+
+        const explicitId =
+          typeof entry['id'] === 'string' && entry['id'].trim().length > 0
+            ? entry['id'].trim()
+            : undefined;
+        const built = buildSavedUserPreset({
+          name: nameCheck.value,
+          description: normalizeSavedPresetDescription(entry['description']),
+          recipe: validation.normalizedRecipe,
+          savedAt: typeof entry['savedAt'] === 'string' ? entry['savedAt'] : '',
+          ...(explicitId ? { id: explicitId } : {}),
+          existingIds,
+        });
+        existingIds.add(built.id);
+        validatedPresets.push(built);
+      }
+
+      // Merge imported presets (updating existing IDs in place, prepending new ones).
+      let merged = [...savedPresets];
+      for (const preset of validatedPresets) {
+        const idx = merged.findIndex((p) => p.id === preset.id);
+        if (idx >= 0) {
+          merged = merged.map((p, k) => (k === idx ? preset : p));
+        } else {
+          merged = [preset, ...merged];
+        }
+      }
+      savedPresets = merged;
+
+      const loadFirst = isPlainObject(rawInput) && rawInput['loadFirst'] === true;
+      let loadedResult: AssetResult | null = null;
+      const firstPreset = validatedPresets[0];
+      if (loadFirst && firstPreset) {
+        const outcome = commitRecipe({ ...firstPreset.recipe, presetId: firstPreset.id }, true);
+        if (!outcome.ok || !outcome.result) {
+          emitChange();
+          return fail('preset.importSavedJson', outcome.diagnostics);
+        }
+        activeSavedPresetId = firstPreset.id;
+        loadedResult = outcome.result;
+      }
+
+      emitChange();
+      return ok('preset.importSavedJson', {
+        importedPresets: validatedPresets,
+        totalCount: savedPresets.length,
+        loadedResult,
+      });
     },
   });
 

@@ -6,10 +6,12 @@ import { MONITOR_FAMILY_DESCRIPTOR } from '../src/generators/registry';
 import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
 import {
   computeMonitorDisplayDimensions,
+  computeMultiMonitorLayout,
   createDefaultMonitorRecipe,
   MONITOR_GENERATOR_ID,
   MONITOR_PRESETS,
   validateMonitorSemantics,
+  type MonitorArmModel,
   type MonitorAspectRatio,
   type MonitorDisplayType,
   type MonitorParameters,
@@ -141,8 +143,102 @@ describe('Prop Family 5: electronics.monitor', () => {
     }
   });
 
-  it('validates and generates all 12 official monitor presets including Modelo Base (Neutro)', () => {
-    assert.equal(MONITOR_PRESETS.length, 12);
+  it('supports all 4 articulated arm models across 1, 2, and 3 side-by-side monitors with per-screen height, gap, yaw, and orientation', () => {
+    const armModels: readonly MonitorArmModel[] = [
+      'gas-spring',
+      'pole-articulated',
+      'dual-rail',
+      'heavy-boom',
+    ];
+    const base = createDefaultMonitorRecipe(0, 'multi-arm-matrix');
+
+    for (const armModel of armModels) {
+      for (const monitorCount of [1, 2, 3]) {
+        const params: MonitorParameters = {
+          ...base.parameters,
+          standStyle: 'ergonomic-arm',
+          armModel,
+          monitorCount,
+          orientation: 'landscape',
+          standHeightMeters: 0.17,
+          monitor1YawDegrees: monitorCount === 2 ? 10 : 0,
+          monitor2Orientation: 'portrait',
+          monitor2HeightOffsetMeters: 0.08,
+          monitor2GapMeters: 0.04,
+          monitor2YawDegrees: -24,
+          monitor3Orientation: 'landscape',
+          monitor3HeightOffsetMeters: -0.05,
+          monitor3GapMeters: 0.06,
+          monitor3YawDegrees: 28,
+        };
+        assert.deepEqual(validateMonitorSemantics(params), []);
+        const layout = computeMultiMonitorLayout(params);
+        assert.equal(layout.length, monitorCount);
+
+        if (monitorCount === 2) {
+          const m1 = layout[0];
+          const m2 = layout[1];
+          assert.ok(m1 && m2);
+          assert.ok(m2.centerX > m1.centerX, 'Monitor 2 must sit to the right of Monitor 1');
+          assert.ok(m2.centerY > m1.centerY, 'Positive height offset must raise Monitor 2 above Monitor 1');
+          assert.equal(m2.orientation, 'portrait');
+        }
+        if (monitorCount === 3) {
+          const m1 = layout[0];
+          const m2 = layout[1];
+          const m3 = layout[2];
+          assert.ok(m1 && m2 && m3);
+          assert.ok(m3.centerX < m1.centerX && m1.centerX < m2.centerX, '3 monitors must order Left < Center < Right');
+          assert.ok(m2.centerY > m1.centerY, 'Monitor 2 +0.08m offset must sit higher than Center');
+          assert.ok(m3.centerY < m1.centerY, 'Monitor 3 -0.05m offset must sit lower than Center');
+          // Wider gap on Monitor 3 (0.06m vs 0.04m) produces larger edge separation on left side
+          const gapCheckLeft = Math.abs(m3.centerX - m1.centerX);
+          assert.ok(gapCheckLeft > (m1.outerWidthMeters * 0.5 + m3.outerWidthMeters * 0.4));
+        }
+
+        const asset = generateMonitorAsset({ ...base, parameters: params });
+        const errors = asset.diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(errors, [], `Arm "${armModel}" with ${monitorCount} monitors produced errors`);
+        assert.ok(
+          asset.metadata.bounds.min[1] >= -0.004 && asset.metadata.bounds.min[1] <= 0.004,
+          `Arm "${armModel}" (${monitorCount}x) must rest flush on Y=0 (minY=${asset.metadata.bounds.min[1]})`,
+        );
+
+        const displayParts = asset.parts.filter((part) => part.partId.startsWith('monitor.display'));
+        assert.equal(displayParts.length, monitorCount, `Expected ${monitorCount} display screens`);
+      }
+    }
+
+    // Regression sweep: low/default/tall stand heights & diagonals across all 4 arms × 3 monitors (catches gas-spring center-arm winding edge case)
+    const testHeights = [0.04, 0.12, 0.28];
+    const testDiagonals = [15, 24, 34];
+    for (const armModel of armModels) {
+      for (const standHeightMeters of testHeights) {
+        for (const diagonalInches of testDiagonals) {
+          const params: MonitorParameters = {
+            ...base.parameters,
+            displayType: 'lcd',
+            diagonalInches,
+            aspectRatio: '16:9',
+            standStyle: 'ergonomic-arm',
+            armModel,
+            monitorCount: 3,
+            standHeightMeters,
+          };
+          const asset = generateMonitorAsset({ ...base, parameters: params });
+          const errors = asset.diagnostics.filter((d) => d.severity === 'error');
+          assert.deepEqual(
+            errors,
+            [],
+            `Arm "${armModel}" 3x (${diagonalInches}" at h=${standHeightMeters}m) failed: ${errors.map((e) => e.message).join('; ')}`,
+          );
+        }
+      }
+    }
+  });
+
+  it('validates and generates all 16 official monitor presets including Modelo Base (Neutro) and 4 articulated multi-monitor rigs', () => {
+    assert.equal(MONITOR_PRESETS.length, 16);
     assert.equal(MONITOR_PRESETS[0]?.id, 'base-neutral');
     const agent = createStudioAgent();
 
@@ -182,7 +278,7 @@ describe('Prop Family 5: electronics.monitor', () => {
     });
     assert.ok(crtShallow.some((d) => d.code === 'MONITOR_CRT_DEPTH_TOO_SHALLOW'));
 
-    // 3. Curved radius < screenWidth / 2 must be rejected (49" 32:9 width is ~1.20 m -> min radius 0.60 m; wait 0.8 >= 0.6, test with 0.5)
+    // 3. Curved radius < screenWidth / 2 must be rejected
     const curvedTight = validateMonitorSemantics({
       ...base,
       displayType: 'curved',
@@ -201,7 +297,7 @@ describe('Prop Family 5: electronics.monitor', () => {
     });
     assert.ok(curvedPortrait.some((d) => d.code === 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED'));
 
-    // 5. Overly thick bezel >= min(w, h) / 4 must be rejected (10" 4:3 height ~0.152 m -> max bezel 0.038 m)
+    // 5. Overly thick bezel >= min(w, h) / 4 must be rejected
     const hugeBezel = validateMonitorSemantics({
       ...base,
       diagonalInches: 10,
@@ -209,6 +305,28 @@ describe('Prop Family 5: electronics.monitor', () => {
       bezelMeters: 0.055,
     });
     assert.ok(hugeBezel.some((d) => d.code === 'MONITOR_BEZEL_TOO_WIDE'));
+
+    // 6. Multi-monitor articulated arm with heavy CRT must be rejected
+    const crtMultiArm = validateMonitorSemantics({
+      ...base,
+      displayType: 'crt',
+      aspectRatio: '4:3',
+      bodyDepthMeters: 0.36,
+      standStyle: 'ergonomic-arm',
+      monitorCount: 2,
+    });
+    assert.ok(crtMultiArm.some((d) => d.code === 'MONITOR_CRT_MULTI_ARM_UNSUPPORTED'));
+
+    // 7. Multi-monitor curved with portrait side monitor must be rejected
+    const curvedMultiPortrait = validateMonitorSemantics({
+      ...base,
+      displayType: 'curved',
+      aspectRatio: '21:9',
+      standStyle: 'ergonomic-arm',
+      monitorCount: 3,
+      monitor3Orientation: 'portrait',
+    });
+    assert.ok(curvedMultiPortrait.some((d) => d.code === 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED'));
   });
 
   it('differentiates all 4 implemented artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

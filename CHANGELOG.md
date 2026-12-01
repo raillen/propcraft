@@ -2,6 +2,56 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.11-saved-presets-preview-toggle] — 2026-12-01
+
+### Added
+- **Salvar Presets em JSON com recarregamento e persistência (`src/model/saved-presets.ts`, `src/agent/commands.ts`, `src/ui/studio/saved-preset-storage.ts`, `src/ui/studio/save-preset-dialog.ts`, `src/ui/catalog/catalog-panel.ts`, `src/main.ts`)**:
+  - Serialização estruturada em JSON da configuração ativa (incluindo `monitorSummary` explícito no topo com arquitetura da tela, diagonal, proporção, suporte/modelo de braço articulado, quantidade de monitores e orientação/altura/distância/yaw individuais por tela + `recipe` completo versionado).
+  - Modal **Salvar preset** com validação didática em português, visualização em tempo real do JSON serializado, cópia para área de transferência, download `.preset.json`, inspeção read-only e importação via arquivo ou JSON colado.
+  - Seção **Meus presets salvos** na aba **Modelos** com persistência automática em `localStorage`, recarregamento em 1 clique, inspeção de JSON e exclusão.
+  - 6 novos comandos tipados no registro central headless (totalizando **29 comandos**): `preset.save`, `preset.listSaved`, `preset.loadSaved`, `preset.deleteSaved`, `preset.exportSavedJson` e `preset.importSavedJson`.
+- **Painel de Preview 3D alternável em tempo real (`src/model/settings.ts`, `src/rendering/viewport/studio-viewport.ts`, `src/ui/studio/studio-shell.ts`, `src/ui/studio/export-dialog.ts`)**:
+  - Novo estado `viewport.showPreviewPane` (controlável via `session.setViewport`, botão `Ocultar 3D` / `Mostrar Preview 3D`, atalho de teclado `V` e ação `Inspecionar no Preview 3D` no modal de exportação).
+  - Ao ocultar o preview, o loop WebGL pausa sem destruir o contexto `WebGLRenderer` e o configurador expande com grade adaptativa de modelos e barra superior focada; ao reabrir, a câmera e o canvas resincronizam instantaneamente com a configuração atual pronta para rotação e inspeção antes da exportação.
+- **Nova suíte `tests/saved-presets.test.ts`** cobrindo validação, serialização/parse de setups multi-monitor em braço articulado, os 6 novos comandos headless (sucesso e erro) e alternância de `showPreviewPane` (**64/64 testes aprovados**).
+
+## [0.1.10-didactic-errors] — 2026-12-01
+
+### Added
+- **Diagnósticos didáticos em português e destaque visual de campos com erro (`src/model/assets/contract.ts`, `src/core/diagnostics.ts`, `src/model/assets/validation.ts`, `src/model/assets/seed.ts`, `src/export/serialize.ts`, `src/agent/commands.ts`, `src/model/families/**`, `src/ui/inspectors/error-feedback.ts`, `src/ui/inspectors/parameter-inspector.ts`, `src/styles.css`, `AGENTS.md`)**:
+  - Contrato `Diagnostic` ampliado de forma retrocompatível com `hint` (orientação prática de como resolver) e `relatedPaths` (lista de campos relacionados ao conflito).
+  - Todas as mensagens de validação geométrica, de esquema, de seed, de importação, de comandos e de regras semânticas das 6 famílias reescritas em português didático e acionável; regra permanente registrada em `AGENTS.md`.
+  - Inspetor exibe alerta estruturado com seção **Como resolver**, botões clicáveis para pular direto aos campos envolvidos (inclusive entre abas), borda vermelha + animação pulsante (`studio-error-flash`, respeitando `prefers-reduced-motion`) diferenciando campo principal (**Conflito**) e relacionados (**Relacionado**), abertura automática de grupos recolhidos e indicador discreto nas abas afetadas.
+  - Nova suíte `tests/error-feedback.test.ts` e matriz de regressão de 36 combinações de braço articulado em `tests/monitor.test.ts` (**60/60 testes aprovados**).
+
+### Fixed
+- **Inversão de faces (`GEOM_WINDING_MISMATCH`) ao usar 3 monitores no braço a gás (`src/generators/electronics/monitor/stand-geometry.ts`)**: eliminado o trecho em curva fechada que dobrava 24 triângulos do segmento inferior central do braço `gas-spring` em alturas baixas, substituindo o eixo central e vãos curtos por haste reta limpa e mantendo raio de dobra limitado ao comprimento real dos segmentos nos braços laterais.
+
+## [0.1.9-monitor-arms] — 2026-12-01
+
+### Added
+- **Braços articulados e rig multi-monitor (1–3 telas) em `electronics.monitor` (`src/model/families/electronics/monitor.ts`, `src/generators/electronics/monitor/stand-geometry.ts`, `src/generators/electronics/monitor/generate.ts`, `src/generators/registry.ts`)**:
+  - **4 modelos mecânicos de braço articulado** (`armModel` ativo quando `standStyle === 'ergonomic-arm'`): `gas-spring` (pistão pneumático com garra C-clamp, torre giratória, braço inferior/superior e cilindro hidráulico), `pole-articulated` (mastro vertical com abraçadeiras deslizantes na altura exata de cada tela e braços articulados de 2 segmentos), `dual-rail` (barra horizontal contínua com carros deslizantes e micro-ajustes verticais) e `heavy-boom` (braço pantográfico duplo de alta carga com tirantes paralelos).
+  - **Configuração multi-monitor lado a lado (`monitorCount: 1..3`)**: controle individual na aba **Estrutura** para orientação (`landscape` / `portrait`), deslocamento vertical (`-0.18` a `+0.25 m`), distância entre telas (`0.005` a `0.20 m`) e rotação horizontal/yaw (`-45°` a `+45°`) por monitor, com cálculo cinemático headless (`computeMultiMonitorLayout`) que evita sobreposição entre molduras e quebra-sóis mesmo em ângulos extremos e validação semântica contra CRT multi-monitor e curvo lateral em retrato.
+  - **4 novos presets multi-monitor (16 presets em Monitor, 72 no catálogo)**: `dual-dev-arm-hv` (Dual Dev Horizontal + Vertical em braço a gás), `triple-cockpit-arm` (Cockpit Triplo 3× em mastro articulado), `dual-studio-boom` (Estúdio Duplo em braço pantográfico com quebra-sóis) e `triple-tie-fighter-arm` (Setup Triplo V+H+V em trilho horizontal).
+  - **Cobertura automatizada em `tests/monitor.test.ts` (57/57 testes aprovados)**: matriz completa dos 4 modelos de braço × 1–3 telas com orientações mistas, deslocamentos de altura/distância/yaw, contato `Y=0` e regras semânticas.
+
+### Fixed
+- **Repintura imediata ao alternar presets na mesma família (`src/rendering/viewport/studio-viewport.ts`)**: em renderização software WebGL, `setAsset` agora sincroniza câmera e força render síncrono imediato quando `reframe` está ativo, evitando quadro desatualizado ao clicar em outro preset da mesma família.
+
+## [0.1.8-bottle] — 2026-11-30
+
+### Added
+- **Família 6 — Garrafa (`containers.bottle`) (`src/model/families/containers/bottle.ts`, `src/generators/containers/bottle/generate.ts`)**:
+  - **5 perfis de revolução e cavidade real**: `cylindrical` (padrão), `rounded` (orgânico/PET com leve cintura ergonômica), `flask` (frasco bojudo de alquimia/poção), `wine` (garrafa Bordeaux com ombros altos e gargalo fino) e `jug` (garrafa/ânfora cerâmica com alça lateral em curva Bézier cúbica ancorada no gargalo e ombro), todos com parede interna oca real (`rInner(y) = max(0.002, rOuter(y) - wallThicknessMeters)`) e aro anular contínuo no bocal (`mouth`).
+  - **3 classes de material, 5 fechamentos, líquido com menisco e rótulo procedural**: `glass` (vidro translúcido), `plastic` (PET moldado) e `ceramic` (grés/porcelana); tampas `none`, `screw` (rosqueada), `cork` (rolha de cortiça cônica), `crown` (tampinha metálica coroa) e `stopper` (tampa cristal lapidada); volume interno `fill` com menisco côncavo e brilho emissivo opcional (`liquidGlow`), omitido automaticamente quando opaco e tampado (preservando `fillRatio` na receita); e rótulo envolvente sem marcas com 4 layouts procedurais (`classic-vintage`, `minimal-modern`, `apothecary-potion`, `craft-band`).
+  - **3 novos materiais compartilhados + pipeline transparente PBR/PS1/GLB/OBJ (`src/model/assets/contract.ts`, `procedural-textures.ts`, `material-library.ts`, `ps1-material.ts`, `mesh-adapter.ts`, `asset-glb.ts`, `asset-obj.ts`)**: `glass-clear` (`clearcoat: 1.0`, `ior: 1.52`, `renderOrder` ordenado sobre líquido/rótulo opacos), `ceramic-glazed` e `cork-natural` (totalizando **20 materiais compartilhados**), suporte a transparência no shader `retro-ps1`, exportação GLB 2.0 com `alphaMode: 'BLEND'` e fallback documentado OBJ/MTL com `d <opacity>` e `Ni 1.52`.
+  - **10 presets oficiais (totalizando 68 presets no catálogo)** com `base-neutral` (`Modelo Base (Neutro)`) na primeira posição (`classic-glass-bottle`, `mineral-water-pet`, `health-potion-flask`, `mana-elixir-flask`, `bordeaux-red-wine`, `amber-craft-beer`, `crystal-perfume-decanter`, `artisan-ceramic-jug` e `minimal-porcelain-flask`).
+  - **Suíte dedicada `tests/bottle.test.ts`** e atualização de `tests/core-architecture.test.ts`, `tests/export.test.ts` e `tests/ps1-style.test.ts` (**56/56 testes aprovados**), validando extremos `0.08–0.55 m`, regras semânticas L3, parede interna real, omissão do líquido opaco tampado, GLB `BLEND`, fallback OBJ/MTL, orçamento `simple` (`<= 4000 tris` em LOD0), 4 estilos, LOD0–2, 5 seeds fixas e 100 seeds property-based.
+
+### Fixed
+- **Polimento visual pós-inspeção WebGL**: repintura imediata da cena principal após `captureThumbnail` em `src/rendering/viewport/studio-viewport.ts` (eliminando flash vazio ao trocar de família), compensação de proporção horizontal nos brasões dos rótulos envolventes, suavização da alça cerâmica (`jug`) com Bézier cúbica e calibração de saturação dos líquidos luminosos e contraste do vidro neutro.
+
 ## [0.1.7-monitor] — 2026-11-30
 
 ### Added

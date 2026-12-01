@@ -4,6 +4,10 @@ import {
   BARREL_PRESETS,
 } from './families/containers/barrel';
 import {
+  BOTTLE_GENERATOR_ID,
+  BOTTLE_PRESETS,
+} from './families/containers/bottle';
+import {
   CRATE_GENERATOR_ID,
   CRATE_PRESETS,
 } from './families/containers/crate';
@@ -61,6 +65,15 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...CRATE_PRESETS.map((preset) => ({
     id: preset.id,
     generatorId: CRATE_GENERATOR_ID,
+    name: preset.name,
+    description: preset.description,
+    style: preset.style,
+    seed: preset.seed,
+    parameters: preset.parameters as Partial<ParameterRecord>,
+  })),
+  ...BOTTLE_PRESETS.map((preset) => ({
+    id: preset.id,
+    generatorId: BOTTLE_GENERATOR_ID,
     name: preset.name,
     description: preset.description,
     style: preset.style,

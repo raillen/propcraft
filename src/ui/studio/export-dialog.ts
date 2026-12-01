@@ -12,10 +12,11 @@ export interface ExportDialogController {
 export function createExportDialog(
   registry: CommandRegistry,
   onStatusMessage: (msg: string) => void,
+  onInspectIn3D?: () => void,
 ): ExportDialogController {
   const backdrop = createEl(
     'div',
-    'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 dark:bg-black/65 backdrop-blur-[2px] p-4',
+    'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 dark:bg-black/70 p-4',
   );
   backdrop.setAttribute('role', 'dialog');
   backdrop.setAttribute('aria-modal', 'true');
@@ -81,9 +82,28 @@ export function createExportDialog(
 
   // Export section
   const exportSection = createEl('section', 'space-y-2.5');
-  exportSection.appendChild(
+  const exportHeaderRow = createEl('div', 'flex items-center justify-between gap-2');
+  exportHeaderRow.appendChild(
     createEl('h3', 'text-xs font-semibold text-slate-700 dark:text-slate-300', 'Exportar modelo atual'),
   );
+  if (onInspectIn3D) {
+    const inspect3dBtn = createEl(
+      'button',
+      'px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2330] hover:bg-[#e9f5f2] dark:hover:bg-teal-950/40 text-[11px] font-semibold text-[#0f6858] dark:text-teal-300 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap',
+    );
+    inspect3dBtn.type = 'button';
+    inspect3dBtn.setAttribute('data-testid', 'export-open-3d-preview-btn');
+    inspect3dBtn.append(
+      createSvgIcon(ICONS.eye, 12),
+      createEl('span', '', 'Inspecionar no Preview 3D'),
+    );
+    inspect3dBtn.addEventListener('click', () => {
+      close();
+      onInspectIn3D();
+    });
+    exportHeaderRow.appendChild(inspect3dBtn);
+  }
+  exportSection.appendChild(exportHeaderRow);
 
   const formats: readonly {
     format: ExportFormat;

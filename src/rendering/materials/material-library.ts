@@ -46,7 +46,9 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       spec.grainDirection,
       spec.tintSeed,
       spec.screenPattern ?? '',
+      spec.labelStyle ?? '',
       Math.round((spec.emissiveIntensity ?? 0) * 20),
+      Math.round((spec.opacity ?? 1) * 50),
       style,
     ].join('|');
 
@@ -126,37 +128,54 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       );
       const isPolymerOrStone = spec.preset === 'plastic-molded' || spec.preset === 'stone-marble';
       const isDisplayGlass = spec.preset === 'display-glass';
+      const isClearGlass = spec.preset === 'glass-clear';
+      const isCeramic = spec.preset === 'ceramic-glazed';
+      const isCork = spec.preset === 'cork-natural';
       const isFabric = spec.preset === 'fabric-woven';
       const isLeather = spec.preset === 'leather-grain';
-      const clearcoat = isDisplayGlass
-        ? 0.85
-        : isFabric
-          ? 0.0
-          : spec.finish === 'gloss'
-            ? 0.72
-            : spec.finish === 'satin'
-              ? isPolymerOrStone
-                ? 0.34
-                : isLeather
-                  ? 0.08
-                  : 0.18
-              : isPolymerOrStone
-                ? 0.1
-                : 0.0;
-      const baseBump = style === 'cartoon-cozy' ? 0.005 : style === 'stylized-hq' ? 0.008 : 0.011;
-      const bumpScale = isDisplayGlass
-        ? 0.0
-        : spec.preset === 'plastic-molded'
-          ? baseBump * 0.45
-          : spec.preset === 'stone-marble'
-            ? baseBump * 0.35
-            : isFabric
-              ? baseBump * 1.15
-              : isLeather
-                ? baseBump * 0.8
-                : baseBump;
+      const opacity = spec.opacity !== undefined ? Math.max(0.08, Math.min(1, spec.opacity)) : 1;
+      const isTranslucent = opacity < 0.99;
 
-      const displayGlow = isDisplayGlass && (spec.emissiveIntensity ?? 0) > 0;
+      const clearcoat = isClearGlass
+        ? 1.0
+        : isDisplayGlass
+          ? 0.85
+          : isCeramic
+            ? spec.finish === 'matte'
+              ? 0.15
+              : 0.82
+            : isFabric || isCork
+              ? 0.0
+              : spec.finish === 'gloss'
+                ? 0.72
+                : spec.finish === 'satin'
+                  ? isPolymerOrStone
+                    ? 0.34
+                    : isLeather
+                      ? 0.08
+                      : 0.18
+                  : isPolymerOrStone
+                    ? 0.1
+                    : 0.0;
+      const baseBump = style === 'cartoon-cozy' ? 0.005 : style === 'stylized-hq' ? 0.008 : 0.011;
+      const bumpScale =
+        isDisplayGlass || isClearGlass || spec.labelStyle
+          ? 0.0
+          : isCork
+            ? baseBump * 1.4
+            : isCeramic
+              ? baseBump * 0.45
+              : spec.preset === 'plastic-molded'
+                ? baseBump * 0.45
+                : spec.preset === 'stone-marble'
+                  ? baseBump * 0.35
+                  : isFabric
+                    ? baseBump * 1.15
+                    : isLeather
+                      ? baseBump * 0.8
+                      : baseBump;
+
+      const selfGlow = (spec.emissiveIntensity ?? 0) > 0;
 
       // Always keep material.color white when an albedo map is attached so textures are not double-darkened.
       const material = new THREE.MeshPhysicalMaterial({
@@ -165,35 +184,57 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
         bumpMap: textures.bumpMap,
         bumpScale,
         roughnessMap: textures.roughnessMap,
-        roughness: isDisplayGlass
-          ? Math.max(0.08, Math.min(0.45, spec.roughness))
-          : isFabric
-            ? Math.max(0.76, effectiveRoughness)
-            : isLeather
-              ? Math.max(0.54, effectiveRoughness)
-              : effectiveRoughness,
-        metalness: isFabric || isLeather || isDisplayGlass ? 0 : Math.max(0, Math.min(1, spec.metalness)),
+        roughness: isClearGlass
+          ? Math.max(0.04, Math.min(0.45, spec.roughness))
+          : isDisplayGlass
+            ? Math.max(0.08, Math.min(0.45, spec.roughness))
+            : isCork
+              ? Math.max(0.78, effectiveRoughness)
+              : isFabric
+                ? Math.max(0.76, effectiveRoughness)
+                : isLeather
+                  ? Math.max(0.54, effectiveRoughness)
+                  : effectiveRoughness,
+        metalness:
+          isFabric || isLeather || isDisplayGlass || isClearGlass || isCeramic || isCork
+            ? 0
+            : Math.max(0, Math.min(1, spec.metalness)),
         clearcoat,
-        clearcoatRoughness: isDisplayGlass
-          ? 0.08
-          : spec.preset === 'stone-marble'
-            ? 0.14
-            : isLeather
-              ? 0.52
-              : 0.24,
+        clearcoatRoughness: isClearGlass
+          ? 0.04
+          : isDisplayGlass
+            ? 0.08
+            : isCeramic
+              ? 0.12
+              : spec.preset === 'stone-marble'
+                ? 0.14
+                : isLeather
+                  ? 0.52
+                  : 0.24,
+        ior: isClearGlass ? 1.52 : 1.48,
+        reflectivity: isClearGlass ? 0.96 : 0.5,
+        transparent: isTranslucent,
+        opacity,
+        depthWrite: !isTranslucent,
         sheen: isFabric ? 0.42 : 0,
         sheenRoughness: isFabric ? 0.78 : 1,
-        envMapIntensity: style === 'cartoon-cozy' ? 0.72 : isFabric ? 0.75 : 1.0,
+        envMapIntensity: isClearGlass
+          ? 1.45
+          : style === 'cartoon-cozy'
+            ? 0.72
+            : isFabric
+              ? 0.75
+              : 1.0,
         wireframe,
         emissive: isHighlighted
           ? new THREE.Color(0xd97706)
-          : displayGlow
+          : selfGlow
             ? new THREE.Color(0xffffff)
             : new THREE.Color(0x000000),
-        emissiveMap: !isHighlighted && displayGlow ? textures.albedoMap : null,
+        emissiveMap: !isHighlighted && selfGlow ? textures.albedoMap : null,
         emissiveIntensity: isHighlighted
           ? 0.28
-          : displayGlow
+          : selfGlow
             ? (spec.emissiveIntensity ?? 0.65)
             : 0,
       });

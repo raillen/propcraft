@@ -678,6 +678,176 @@ export function buildProceduralTextureSet(
     // Display glass is optically smooth (flat neutral bump & low uniform roughness)
     bumpCtx.fillStyle = 'rgb(128,128,128)';
     bumpCtx.fillRect(0, 0, size, size);
+  } else if (spec.labelStyle) {
+    // Procedural generic brand-free bottle label (hero graphic centered around u=0.80 so it faces +Z / 3/4 hero view)
+    const paperR = baseR;
+    const paperG = baseG;
+    const paperB = baseB;
+    albedoCtx.fillStyle = `rgb(${paperR},${paperG},${paperB})`;
+    albedoCtx.fillRect(0, 0, size, size);
+
+    // Subtle cotton-paper fiber speckles
+    for (let i = 0; i < 320; i += 1) {
+      const fx = rng.nextFloat() * size;
+      const fy = rng.nextFloat() * size;
+      albedoCtx.fillStyle = rng.nextBoolean(0.5) ? 'rgba(255,252,245,0.08)' : 'rgba(60,48,36,0.06)';
+      albedoCtx.fillRect(fx, fy, rng.nextRange(1, 3), 1);
+    }
+
+    const lum = 0.299 * paperR + 0.587 * paperG + 0.114 * paperB;
+    const inkPrimary = lum > 135 ? 'rgba(34, 38, 44, 0.88)' : 'rgba(238, 240, 244, 0.90)';
+    const inkMuted = lum > 135 ? 'rgba(72, 78, 88, 0.55)' : 'rgba(186, 196, 208, 0.55)';
+    const accentGold = lum > 135 ? 'rgba(168, 124, 52, 0.85)' : 'rgba(222, 182, 92, 0.90)';
+
+    // Top & bottom trim rules around the entire circumference
+    albedoCtx.fillStyle = accentGold;
+    albedoCtx.fillRect(0, 12, size, 4);
+    albedoCtx.fillRect(0, size - 16, size, 4);
+
+    // Draw hero graphic twice (at x=size*0.80 and wrapped x=size*-0.20) so it wraps seamlessly without edge clip.
+    // Compensate horizontal aspect (2*pi*r / labelHeight ~ 2.6x) so circles, shields, and borders read crisp 1:1.
+    const drawHeroCrest = (cx: number): void => {
+      albedoCtx.save();
+      albedoCtx.translate(cx, 0);
+      albedoCtx.scale(0.45, 1);
+      if (spec.labelStyle === 'apothecary-potion') {
+        // Ornate apothecary parchment frame + geometric alchemical circle & chevron emblem
+        albedoCtx.strokeStyle = inkPrimary;
+        albedoCtx.lineWidth = 5;
+        albedoCtx.strokeRect(-72, 24, 144, size - 48);
+        albedoCtx.strokeStyle = accentGold;
+        albedoCtx.lineWidth = 3;
+        albedoCtx.strokeRect(-62, 34, 124, size - 68);
+        // Alchemical sun/flask triangle emblem
+        albedoCtx.strokeStyle = inkPrimary;
+        albedoCtx.lineWidth = 4.5;
+        albedoCtx.beginPath();
+        albedoCtx.arc(0, size * 0.42, 34, 0, Math.PI * 2);
+        albedoCtx.stroke();
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(0, size * 0.42 - 24);
+        albedoCtx.lineTo(22, size * 0.42 + 16);
+        albedoCtx.lineTo(-22, size * 0.42 + 16);
+        albedoCtx.closePath();
+        albedoCtx.stroke();
+        // Faux calligraphic script bars
+        albedoCtx.fillStyle = inkPrimary;
+        albedoCtx.fillRect(-44, size * 0.68, 88, 9);
+        albedoCtx.fillStyle = inkMuted;
+        albedoCtx.fillRect(-30, size * 0.77, 60, 5);
+      } else if (spec.labelStyle === 'craft-band') {
+        // Bold horizontal color stripe + circular badge emblem
+        albedoCtx.fillStyle = inkPrimary;
+        albedoCtx.fillRect(-96, size * 0.34, 192, size * 0.32);
+        albedoCtx.fillStyle = accentGold;
+        albedoCtx.beginPath();
+        albedoCtx.arc(0, size * 0.5, 48, 0, Math.PI * 2);
+        albedoCtx.fill();
+        albedoCtx.fillStyle = `rgb(${paperR},${paperG},${paperB})`;
+        albedoCtx.beginPath();
+        albedoCtx.arc(0, size * 0.5, 32, 0, Math.PI * 2);
+        albedoCtx.fill();
+        albedoCtx.fillStyle = inkPrimary;
+        albedoCtx.fillRect(-18, size * 0.47, 36, 8);
+      } else if (spec.labelStyle === 'minimal-modern') {
+        // Clean Swiss/Scandinavian typographic grid bars
+        albedoCtx.fillStyle = inkPrimary;
+        albedoCtx.fillRect(-62, size * 0.28, 124, 14);
+        albedoCtx.fillStyle = accentGold;
+        albedoCtx.fillRect(-62, size * 0.43, 52, 5);
+        albedoCtx.fillStyle = inkMuted;
+        albedoCtx.fillRect(-62, size * 0.55, 102, 5);
+        albedoCtx.fillRect(-62, size * 0.63, 82, 5);
+        albedoCtx.fillRect(-62, size * 0.71, 90, 5);
+      } else {
+        // classic-vintage estate crest layout (winery / gourmet glass bottle)
+        albedoCtx.strokeStyle = accentGold;
+        albedoCtx.lineWidth = 4;
+        albedoCtx.strokeRect(-72, 24, 144, size - 48);
+        // Crest shield silhouette
+        albedoCtx.fillStyle = accentGold;
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(0, 42);
+        albedoCtx.lineTo(26, 56);
+        albedoCtx.lineTo(20, 86);
+        albedoCtx.lineTo(0, 100);
+        albedoCtx.lineTo(-20, 86);
+        albedoCtx.lineTo(-26, 56);
+        albedoCtx.closePath();
+        albedoCtx.fill();
+        // Title & vintage year abstract bars
+        albedoCtx.fillStyle = inkPrimary;
+        albedoCtx.fillRect(-50, size * 0.49, 100, 10);
+        albedoCtx.fillStyle = inkMuted;
+        albedoCtx.fillRect(-38, size * 0.61, 76, 5);
+        albedoCtx.fillRect(-30, size * 0.69, 60, 5);
+        albedoCtx.fillStyle = accentGold;
+        albedoCtx.fillRect(-18, size * 0.78, 36, 4);
+      }
+      albedoCtx.restore();
+    };
+
+    const heroX = size * 0.8;
+    drawHeroCrest(heroX);
+    drawHeroCrest(heroX - size);
+
+    // Subtle back-of-bottle info block centered around u=0.30
+    const backX = size * 0.3;
+    albedoCtx.fillStyle = inkMuted;
+    for (let row = 0; row < 5; row += 1) {
+      albedoCtx.fillRect(backX - 24, 72 + row * 18, 48 - (row % 2) * 10, 4);
+    }
+  } else if (preset.grainPattern === 'glass') {
+    // Blown studio glass: ultra-smooth subtle vertical optical depth gradient + whisper-soft specular shimmer
+    const grad = albedoCtx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, `rgb(${clampByte(baseR * 1.08)},${clampByte(baseG * 1.08)},${clampByte(baseB * 1.08)})`);
+    grad.addColorStop(0.5, `rgb(${baseR},${baseG},${baseB})`);
+    grad.addColorStop(1, `rgb(${clampByte(baseR * 0.82)},${clampByte(baseG * 0.82)},${clampByte(baseB * 0.82)})`);
+    albedoCtx.fillStyle = grad;
+    albedoCtx.fillRect(0, 0, size, size);
+    // Neutral flat bump map for crisp liquid/glass speculars
+    bumpCtx.fillStyle = 'rgb(128,128,128)';
+    bumpCtx.fillRect(0, 0, size, size);
+  } else if (preset.grainPattern === 'ceramic') {
+    // Wheel-thrown kiln-glazed stoneware / porcelain with delicate horizontal lathe rings & warm glaze speckles
+    for (let y = 0; y < size; y += 4) {
+      const wave = Math.sin(y * 0.19) * 5 + (rng.nextFloat() - 0.5) * 4;
+      albedoCtx.fillStyle =
+        wave > 0 ? `rgba(255,252,246,${Math.min(0.06, wave * 0.01)})` : `rgba(30,24,18,${Math.min(0.06, -wave * 0.01)})`;
+      albedoCtx.fillRect(0, y, size, 3);
+      const bVal = clampByte(128 + wave * 2.2);
+      bumpCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+      bumpCtx.fillRect(0, y, size, 3);
+    }
+    for (let i = 0; i < 240; i += 1) {
+      const cx = rng.nextFloat() * size;
+      const cy = rng.nextFloat() * size;
+      albedoCtx.fillStyle = rng.nextBoolean(0.65) ? 'rgba(55,40,28,0.09)' : 'rgba(255,252,248,0.08)';
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, rng.nextRange(0.7, 2.2), 0, Math.PI * 2);
+      albedoCtx.fill();
+    }
+  } else if (preset.grainPattern === 'cork') {
+    // Natural bark cork: warm tan granular matrix + dark elongated lenticel pores
+    for (let i = 0; i < 650; i += 1) {
+      const cx = rng.nextFloat() * size;
+      const cy = rng.nextFloat() * size;
+      const w = rng.nextRange(2, 9);
+      const h = rng.nextRange(1.5, 4);
+      const dark = rng.nextBoolean(0.55);
+      albedoCtx.fillStyle = dark ? 'rgba(64, 38, 18, 0.24)' : 'rgba(235, 205, 165, 0.16)';
+      albedoCtx.fillRect(cx, cy, w, h);
+      bumpCtx.fillStyle = dark ? 'rgba(56, 56, 56, 0.45)' : 'rgba(176, 176, 176, 0.25)';
+      bumpCtx.fillRect(cx, cy, w, h);
+    }
+    for (let p = 0; p < 55; p += 1) {
+      const px = rng.nextFloat() * size;
+      const py = rng.nextFloat() * size;
+      albedoCtx.fillStyle = 'rgba(42, 24, 10, 0.42)';
+      albedoCtx.fillRect(px, py, rng.nextRange(4, 14), rng.nextRange(1.5, 3));
+      bumpCtx.fillStyle = 'rgba(30, 30, 30, 0.72)';
+      bumpCtx.fillRect(px, py, rng.nextRange(4, 14), rng.nextRange(1.5, 3));
+    }
   } else {
     // Painted subtle eggshell micro-texture
     for (let i = 0; i < 180; i += 1) {
@@ -693,9 +863,10 @@ export function buildProceduralTextureSet(
   }
 
   const isDisplayGlass = preset.grainPattern === 'display-glass';
+  const isCleanGlassOrLabel = isDisplayGlass || preset.grainPattern === 'glass' || Boolean(spec.labelStyle);
 
   // Controlled edge wear & surface scratches
-  if (!isDisplayGlass && spec.wear > 0.02) {
+  if (!isCleanGlassOrLabel && spec.wear > 0.02) {
     const scratchCount = Math.round(spec.wear * 85);
     for (let s = 0; s < scratchCount; s += 1) {
       const x0 = rng.nextFloat() * size;
@@ -725,7 +896,7 @@ export function buildProceduralTextureSet(
   }
 
   // Rust & oxidation patina overlay with soft feathered radial falloff (avoids hard roughness spots)
-  if (!isDisplayGlass && spec.rust > 0.03) {
+  if (!isCleanGlassOrLabel && spec.rust > 0.03) {
     const rustBlobs = Math.round(spec.rust * 75);
     for (let r = 0; r < rustBlobs; r += 1) {
       const cx = rng.nextFloat() * size;
@@ -758,8 +929,10 @@ export function buildProceduralTextureSet(
     }
   }
 
+  const effectiveRepeat = spec.labelStyle ? 1 : spec.textureScale;
+
   if (style === 'retro-ps1') {
-    if (!isDisplayGlass) {
+    if (!isCleanGlassOrLabel) {
       // Classic late-90s PS1 baked grime & edge darkening so 64x64 textures stay punchy without normal maps
       const grimeCount = 110;
       for (let g = 0; g < grimeCount; g += 1) {
@@ -791,15 +964,15 @@ export function buildProceduralTextureSet(
     const ps1Bump = downsampleCanvasToPs1(bumpCanvas, ps1Size, false);
     const ps1Rough = downsampleCanvasToPs1(roughCanvas, ps1Size, false);
     return {
-      albedoMap: configureTexture(ps1Albedo, true, spec.textureScale, 1, true, isDisplayGlass),
-      bumpMap: configureTexture(ps1Bump, false, spec.textureScale, 1, true, isDisplayGlass),
-      roughnessMap: configureTexture(ps1Rough, false, spec.textureScale, 1, true, isDisplayGlass),
+      albedoMap: configureTexture(ps1Albedo, true, effectiveRepeat, 1, true, isDisplayGlass),
+      bumpMap: configureTexture(ps1Bump, false, effectiveRepeat, 1, true, isDisplayGlass),
+      roughnessMap: configureTexture(ps1Rough, false, effectiveRepeat, 1, true, isDisplayGlass),
     };
   }
 
   return {
-    albedoMap: configureTexture(albedoCanvas, true, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
-    bumpMap: configureTexture(bumpCanvas, false, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
-    roughnessMap: configureTexture(roughCanvas, false, spec.textureScale, maxAnisotropy, false, isDisplayGlass),
+    albedoMap: configureTexture(albedoCanvas, true, effectiveRepeat, maxAnisotropy, false, isDisplayGlass),
+    bumpMap: configureTexture(bumpCanvas, false, effectiveRepeat, maxAnisotropy, false, isDisplayGlass),
+    roughnessMap: configureTexture(roughCanvas, false, effectiveRepeat, maxAnisotropy, false, isDisplayGlass),
   };
 }

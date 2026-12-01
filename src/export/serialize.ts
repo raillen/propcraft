@@ -22,7 +22,8 @@ export function parseRecipeJsonText(rawText: string): JsonParseOutcome {
           code: 'IMPORT_PAYLOAD_TOO_LARGE',
           severity: 'error',
           path: '$',
-          message: `Recipe JSON exceeds maximum allowed size of ${MAX_RECIPE_BYTES} bytes.`,
+          message: `O arquivo JSON excede o tamanho máximo permitido de ${Math.round(MAX_RECIPE_BYTES / 1024)} KB.`,
+          hint: 'Importe apenas receitas geradas pelo PropCraft (arquivos .recipe.json leves).',
         },
       ],
     };
@@ -36,7 +37,7 @@ export function parseRecipeJsonText(rawText: string): JsonParseOutcome {
       diagnostics: [],
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Malformed JSON syntax.';
+    const msg = err instanceof Error ? err.message : 'Sintaxe JSON inválida.';
     return {
       ok: false,
       value: null,
@@ -45,7 +46,8 @@ export function parseRecipeJsonText(rawText: string): JsonParseOutcome {
           code: 'IMPORT_JSON_SYNTAX_ERROR',
           severity: 'error',
           path: '$',
-          message: `Failed to parse recipe JSON: ${msg}`,
+          message: `Não foi possível ler o JSON da receita (${msg}).`,
+          hint: 'Verifique se o texto foi colado por completo, sem vírgulas faltando ou chaves abertas.',
         },
       ],
     };

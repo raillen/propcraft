@@ -43,9 +43,18 @@ export function exportAssetToObj(
   ];
 
   const emittedMaterials = new Set<string>();
+  let hasTranslucentMaterials = false;
   let vertexOffset = 1;
 
   for (const part of asset.parts) {
+    const opacity =
+      part.material.opacity !== undefined
+        ? Math.max(0.05, Math.min(1, part.material.opacity))
+        : 1;
+    if (opacity < 0.99) {
+      hasTranslucentMaterials = true;
+    }
+
     const matName = `${part.materialSlot}_${part.material.preset.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     if (!emittedMaterials.has(matName)) {
       emittedMaterials.add(matName);
@@ -59,8 +68,9 @@ export function exportAssetToObj(
         `Ns ${shininess}`,
         `Pr ${fmt(part.material.roughness)}`,
         `Pm ${fmt(part.material.metalness)}`,
-        'd 1.000000',
-        'illum 2',
+        `d ${fmt(opacity)}`,
+        opacity < 0.99 ? 'Ni 1.520000' : 'Ni 1.000000',
+        opacity < 0.99 ? 'illum 4' : 'illum 2',
         '',
       );
     }
@@ -97,13 +107,20 @@ export function exportAssetToObj(
     vertexOffset += vertCount;
   }
 
+  const documentedLosses: string[] = [
+    'OBJ is a static mesh format: parent-child transform hierarchy is flattened into object groups.',
+    'Procedural PBR textures, sockets, connectors, and support surface metadata are not supported by Wavefront OBJ.',
+  ];
+  if (hasTranslucentMaterials) {
+    documentedLosses.push(
+      'Translucent glass materials fall back to Wavefront MTL dissolve (d) and Ni 1.52 without physical clearcoat or volumetric refraction.',
+    );
+  }
+
   return {
     obj: objLines.join('\n'),
     mtl: mtlLines.join('\n'),
     mtlFilename,
-    documentedLosses: [
-      'OBJ is a static mesh format: parent-child transform hierarchy is flattened into object groups.',
-      'Procedural PBR textures, sockets, connectors, and support surface metadata are not supported by Wavefront OBJ.',
-    ],
+    documentedLosses,
   };
 }

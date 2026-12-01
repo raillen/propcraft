@@ -28,6 +28,7 @@ export interface ViewportRenderMetrics {
 export interface StudioViewportController {
   setAsset(asset: AssetResult, reframe?: boolean): void;
   applySettings(settings: StudioViewportSettings): void;
+  setVisible(visible: boolean): void;
   setCameraPreset(preset: CameraPresetId): void;
   zoomIn(): void;
   zoomOut(): void;
@@ -242,6 +243,7 @@ export function createStudioViewport(
   let renderBusy = false;
   let renderDirty = false;
   let isDisposed = false;
+  let isPaneVisible = true;
 
   const afterDraw = (callback: () => void): void => {
     const gl = renderer.getContext();
@@ -250,7 +252,7 @@ export function createStudioViewport(
       const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl2.flush();
       const poll = (): void => {
-        if (isDisposed) {
+        if (isDisposed || !isPaneVisible) {
           if (sync) gl2.deleteSync(sync);
           return;
         }
@@ -269,14 +271,17 @@ export function createStudioViewport(
   };
 
   const requestRender = (): void => {
-    if (isDisposed) return;
+    if (isDisposed || !isPaneVisible) return;
     if (renderBusy) {
       renderDirty = true;
       return;
     }
     renderBusy = true;
     frameId = window.requestAnimationFrame(() => {
-      if (isDisposed) return;
+      if (isDisposed || !isPaneVisible) {
+        renderBusy = false;
+        return;
+      }
       renderDirty = false;
 
       const now = performance.now();
@@ -431,8 +436,10 @@ export function createStudioViewport(
   };
 
   const handleResize = (): void => {
-    const width = Math.max(1, mountElement.clientWidth);
-    const height = Math.max(1, mountElement.clientHeight);
+    if (!isPaneVisible) return;
+    const width = mountElement.clientWidth;
+    const height = mountElement.clientHeight;
+    if (width < 2 || height < 2) return;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     applyRenderResolution(width, height);
@@ -450,6 +457,7 @@ export function createStudioViewport(
   };
   controls.addEventListener('start', onControlsStart);
   controls.addEventListener('change', onControlsChange);
+  controls.addEventListener('end', onControlsChange);
 
   // Lightweight click raycasting onto currentAssetObj parts only (never scene.children recursively).
   const raycaster = new THREE.Raycaster();
@@ -506,7 +514,46 @@ export function createStudioViewport(
       rebuildAssetMesh();
       if (reframe || familyChanged) {
         computePresetCamera('three-quarter');
+        if (isSoftwareGl && hasCameraTransition) {
+          camera.position.copy(desiredCamPos);
+          controls.target.copy(desiredTarget);
+          controls.update();
+          hasCameraTransition = false;
+        }
       }
+      if (isSoftwareGl && isPaneVisible) {
+        renderer.render(scene, camera);
+      }
+    },
+
+    setVisible(visible: boolean): void {
+      if (isPaneVisible === visible) return;
+      isPaneVisible = visible;
+      if (!visible) {
+        window.cancelAnimationFrame(frameId);
+        window.clearTimeout(frameId);
+        renderBusy = false;
+        renderDirty = false;
+        return;
+      }
+      // Wait one layout tick if needed, plus immediate resize when dimensions are already available.
+      const syncAndPaint = (): void => {
+        if (isDisposed || !isPaneVisible) return;
+        const width = mountElement.clientWidth;
+        const height = mountElement.clientHeight;
+        if (width >= 2 && height >= 2) {
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          applyRenderResolution(width, height);
+          controls.update();
+          if (isSoftwareGl) {
+            renderer.render(scene, camera);
+          }
+          requestRender();
+        }
+      };
+      syncAndPaint();
+      window.requestAnimationFrame(syncAndPaint);
     },
 
     applySettings(settings: StudioViewportSettings): void {
@@ -603,6 +650,7 @@ export function createStudioViewport(
 
     captureThumbnail(asset: AssetResult): string {
       const url = renderAssetThumbnailDataUrl(asset, renderer, scene.environment, materialLibrary, 200, 150);
+      renderer.render(scene, camera);
       requestRender();
       return url;
     },
@@ -622,6 +670,7 @@ export function createStudioViewport(
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlsStart);
       controls.removeEventListener('change', onControlsChange);
+      controls.removeEventListener('end', onControlsChange);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);

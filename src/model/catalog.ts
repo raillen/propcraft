@@ -1,4 +1,5 @@
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
+import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
 import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
@@ -104,14 +105,15 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'containers.bottle',
+    id: BOTTLE_GENERATOR_ID,
     categoryId: 'containers',
     name: 'Bottle',
-    summary: 'Planned P0 vertical slice: revolved vessels with hollow interior, liquid level, and cap.',
-    generatorVersion: 1,
+    summary:
+      'Parametric revolved vessel with 5 profiles (cylindrical, rounded, flask, wine, jug), real hollow inner wall, translucent glass/plastic/ceramic materials, 5 closures, internal meniscus liquid fill, and generic wrap-around labels.',
+    generatorVersion: BOTTLE_GENERATOR_VERSION,
     budgetClass: 'simple',
-    engines: ['revolution', 'assembly'],
-    status: 'planned',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'implemented',
   },
   {
     id: 'furniture.shelf',

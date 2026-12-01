@@ -2,6 +2,7 @@ import type { CommandRegistry } from '../../core/agent-api';
 import type { AssetLod } from '../../model/assets/contract';
 import { PROP_CATALOG } from '../../model/catalog';
 import { listPresetsForFamily } from '../../model/presets';
+import type { SavedUserPreset } from '../../model/saved-presets';
 import type { StudioSessionSnapshot } from '../../model/studio';
 import { createEl, createSvgIcon, ICONS } from '../components/dom-helpers';
 
@@ -10,11 +11,33 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'containers.barrel': 'Barris',
   'furniture.chair': 'Cadeiras',
   'containers.crate': 'Caixas',
+  'containers.bottle': 'Garrafas',
   'electronics.monitor': 'Monitores',
+};
+
+const ARM_SHORT_PT: Readonly<Record<string, string>> = {
+  'gas-spring': 'Braço a Gás',
+  'pole-articulated': 'Mastro',
+  'dual-rail': 'Trilho',
+  'heavy-boom': 'Pantográfico',
 };
 
 export function getFamilyDisplayLabel(familyId: string, fallbackName: string): string {
   return FAMILY_LABELS_PT[familyId] ?? fallbackName;
+}
+
+function formatSavedPresetMeta(preset: SavedUserPreset): string {
+  const fam = getFamilyDisplayLabel(preset.familyId, preset.familyId);
+  if (preset.monitorSummary) {
+    const ms = preset.monitorSummary;
+    if (ms.standStyle === 'ergonomic-arm') {
+      const arm = ms.armModel ? (ARM_SHORT_PT[ms.armModel] ?? ms.armModel) : 'Braço';
+      const screens = ms.monitorCount === 1 ? '1 tela' : `${ms.monitorCount} telas`;
+      return `${fam} · ${screens} · ${arm} · ${ms.diagonalInches}"`;
+    }
+    return `${fam} · ${ms.diagonalInches}" (${ms.aspectRatio})`;
+  }
+  return `${fam} · LOD${preset.recipe.lod} · ${preset.recipe.style}`;
 }
 
 export interface ModelsTabOptions {
@@ -24,13 +47,26 @@ export interface ModelsTabOptions {
   readonly isSeedOpen: boolean;
   readonly onToggleSeed: () => void;
   readonly onFeedback: (message: string) => void;
+  readonly onOpenSavePreset?: () => void;
+  readonly onInspectSavedPreset?: (preset: SavedUserPreset) => void;
+  readonly onOpenImportSavedPreset?: () => void;
 }
 
 export function renderModelsTabContent(
   container: HTMLElement,
   options: ModelsTabOptions,
 ): void {
-  const { registry, snapshot, presetThumbnails, isSeedOpen, onToggleSeed, onFeedback } = options;
+  const {
+    registry,
+    snapshot,
+    presetThumbnails,
+    isSeedOpen,
+    onToggleSeed,
+    onFeedback,
+    onOpenSavePreset,
+    onInspectSavedPreset,
+    onOpenImportSavedPreset,
+  } = options;
 
   // 1. Família (Category / Prop Family Selector — mirrors PolyCraft "Categoria")
   const familySection = createEl('section', 'space-y-2');
@@ -95,7 +131,157 @@ export function renderModelsTabContent(
   familySection.append(familyLabel, selectWrap);
   container.appendChild(familySection);
 
-  // 2. Modelos prontos (2-column visual card gallery with real 3D transparent thumbnails)
+  // 2. Meus presets salvos (JSON serialized user setups with 1-click reload)
+  const savedSection = createEl('section', 'space-y-2');
+  savedSection.setAttribute('data-testid', 'saved-presets-section');
+
+  const savedHeader = createEl('div', 'flex items-center justify-between gap-2');
+  const savedTitleWrap = createEl('div', 'flex items-center gap-1.5 min-w-0');
+  savedTitleWrap.append(
+    createEl(
+      'h3',
+      'text-xs font-semibold text-slate-700 dark:text-slate-300 truncate',
+      'Meus presets salvos',
+    ),
+    createEl(
+      'span',
+      'text-[11px] text-slate-400 dark:text-slate-500 tabular-nums shrink-0',
+      `(${snapshot.savedPresets.length})`,
+    ),
+  );
+
+  const savedActions = createEl('div', 'flex items-center gap-1 shrink-0');
+  if (onOpenImportSavedPreset) {
+    const importBtn = createEl(
+      'button',
+      'px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap',
+      'Importar',
+    );
+    importBtn.type = 'button';
+    importBtn.title = 'Importar preset JSON salvo';
+    importBtn.setAttribute('data-testid', 'catalog-import-saved-preset-btn');
+    importBtn.addEventListener('click', onOpenImportSavedPreset);
+    savedActions.appendChild(importBtn);
+  }
+  if (onOpenSavePreset) {
+    const saveBtn = createEl(
+      'button',
+      'px-2.5 py-1 rounded-lg bg-[#0f6858] hover:bg-[#0c5649] dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap',
+    );
+    saveBtn.type = 'button';
+    saveBtn.title = 'Salvar configuração atual em JSON';
+    saveBtn.setAttribute('data-testid', 'catalog-save-preset-btn');
+    saveBtn.append(createSvgIcon(ICONS.bookmark, 11), createEl('span', '', 'Salvar atual'));
+    saveBtn.addEventListener('click', onOpenSavePreset);
+    savedActions.appendChild(saveBtn);
+  }
+  savedHeader.append(savedTitleWrap, savedActions);
+  savedSection.appendChild(savedHeader);
+
+  if (snapshot.savedPresets.length === 0) {
+    const emptyNote = createEl(
+      'p',
+      'rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#191f2b]/60 px-3 py-2.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed',
+      'Nenhum preset salvo ainda. Clique em "Salvar atual" para guardar sua configuração de braço, telas ou prop em JSON.',
+    );
+    savedSection.appendChild(emptyNote);
+  } else {
+    const savedList = createEl('div', 'space-y-1.5');
+    for (const saved of snapshot.savedPresets) {
+      const isActive = snapshot.activeSavedPresetId === saved.id;
+      const row = createEl(
+        'div',
+        `rounded-xl border transition-colors flex items-center gap-1.5 p-1.5 ${
+          isActive
+            ? 'border-[#0f6858] dark:border-teal-400 bg-[#e9f5f2] dark:bg-teal-950/35'
+            : 'border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#1a202c] hover:border-slate-300 dark:hover:border-slate-600'
+        }`,
+      );
+      row.setAttribute('data-saved-preset-card', saved.id);
+
+      const loadBtn = createEl(
+        'button',
+        'flex-1 min-w-0 text-left px-2 py-1 rounded-lg cursor-pointer',
+      );
+      loadBtn.type = 'button';
+      loadBtn.setAttribute('aria-label', `Carregar preset ${saved.name}`);
+      loadBtn.setAttribute('aria-pressed', String(isActive));
+      loadBtn.setAttribute('data-load-saved-preset', saved.id);
+
+      const titleLine = createEl(
+        'div',
+        `text-xs font-semibold truncate ${
+          isActive
+            ? 'text-[#0b4f43] dark:text-teal-200'
+            : 'text-slate-800 dark:text-slate-100'
+        }`,
+        saved.name,
+      );
+      const metaLine = createEl(
+        'div',
+        'text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5',
+        formatSavedPresetMeta(saved),
+      );
+      loadBtn.append(titleLine, metaLine);
+      if (saved.description) {
+        loadBtn.appendChild(
+          createEl(
+            'div',
+            'text-[10.5px] text-slate-400 dark:text-slate-500 truncate mt-0.5',
+            saved.description,
+          ),
+        );
+      }
+      loadBtn.addEventListener('click', () => {
+        const res = registry.dispatch('preset.loadSaved', { presetId: saved.id });
+        if (res.ok) {
+          onFeedback(`Preset carregado: ${saved.name}`);
+        } else {
+          onFeedback(res.diagnostics[0]?.message ?? 'Erro ao carregar preset salvo.');
+        }
+      });
+
+      const iconGroup = createEl('div', 'flex items-center gap-0.5 shrink-0');
+
+      if (onInspectSavedPreset) {
+        const jsonBtn = createEl(
+          'button',
+          'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0f6858] dark:hover:text-teal-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer',
+        );
+        jsonBtn.type = 'button';
+        jsonBtn.title = `Ver JSON de ${saved.name}`;
+        jsonBtn.setAttribute('aria-label', `Ver JSON de ${saved.name}`);
+        jsonBtn.setAttribute('data-inspect-saved-preset', saved.id);
+        jsonBtn.appendChild(createSvgIcon(ICONS.code, 13));
+        jsonBtn.addEventListener('click', () => onInspectSavedPreset(saved));
+        iconGroup.appendChild(jsonBtn);
+      }
+
+      const deleteBtn = createEl(
+        'button',
+        'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer',
+      );
+      deleteBtn.type = 'button';
+      deleteBtn.title = `Excluir preset ${saved.name}`;
+      deleteBtn.setAttribute('aria-label', `Excluir preset ${saved.name}`);
+      deleteBtn.setAttribute('data-delete-saved-preset', saved.id);
+      deleteBtn.appendChild(createSvgIcon(ICONS.trash, 13));
+      deleteBtn.addEventListener('click', () => {
+        const res = registry.dispatch('preset.deleteSaved', { presetId: saved.id });
+        if (res.ok) {
+          onFeedback(`Preset removido: ${saved.name}`);
+        }
+      });
+      iconGroup.appendChild(deleteBtn);
+
+      row.append(loadBtn, iconGroup);
+      savedList.appendChild(row);
+    }
+    savedSection.appendChild(savedList);
+  }
+  container.appendChild(savedSection);
+
+  // 3. Modelos prontos (2-column visual card gallery with real 3D transparent thumbnails)
   const presets = listPresetsForFamily(snapshot.activeFamilyId);
   const presetSection = createEl('section', 'space-y-2.5');
   const presetHeader = createEl('div', 'flex items-center justify-between');
@@ -109,7 +295,7 @@ export function renderModelsTabContent(
   );
   presetSection.appendChild(presetHeader);
 
-  const presetGrid = createEl('div', 'grid grid-cols-2 gap-2.5');
+  const presetGrid = createEl('div', 'grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2.5');
   for (const preset of presets) {
     const isActive = snapshot.recipe.presetId === preset.id;
     const thumbKey = `${preset.generatorId}:${preset.id}`;
