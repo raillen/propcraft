@@ -172,6 +172,7 @@ function buildSideFrameMesh(
     // Cast-iron ground anchor footpads (or flared Space-Age chrome foot discs) flush on Y=0
     if (style === 'retro-futurist' && lod < 2) {
       const discH = padH * 1.4;
+      const discLod: AssetLod = lod === 0 ? 1 : lod;
       parts.push(
         translateMesh(
           buildSpunTrumpetBaseMesh({
@@ -179,7 +180,7 @@ function buildSideFrameMesh(
             waistRadiusMeters: 0.02,
             topRadiusMeters: 0.024,
             heightMeters: discH,
-            lod,
+            lod: discLod,
             style,
           }),
           xPos,
@@ -192,7 +193,7 @@ function buildSideFrameMesh(
             waistRadiusMeters: 0.02,
             topRadiusMeters: 0.024,
             heightMeters: discH,
-            lod,
+            lod: discLod,
             style,
           }),
           xPos,
@@ -641,7 +642,7 @@ export function generateParkBenchAsset(
       slotLengthMeters: 0.068,
       slotWidthMeters: 0.0085,
       slotDepthMeters: 0.008,
-      withChromeSurround: lod === 0,
+      withChromeSurround: false,
       lod,
       style,
     });

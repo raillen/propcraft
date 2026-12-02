@@ -104,8 +104,8 @@ describe('Prop Family: furniture.shelf', () => {
     }
   });
 
-  it('validates and generates all 6 official shelf presets within medium LOD0 triangle budgets', () => {
-    assert.equal(SHELF_PRESETS.length, 6);
+  it('validates and generates all 7 official shelf presets within medium LOD0 triangle budgets', () => {
+    assert.equal(SHELF_PRESETS.length, 7);
     assert.equal(SHELF_PRESETS[0]?.id, 'base-neutral');
     for (const preset of SHELF_PRESETS) {
       const asset = assertHealthyShelf(preset.parameters, {

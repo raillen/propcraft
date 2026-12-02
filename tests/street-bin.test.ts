@@ -96,8 +96,8 @@ describe('Prop Family: street.street-bin', () => {
     );
   });
 
-  it('validates and generates all 6 official street-bin presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_BIN_PRESETS.length, 6);
+  it('validates and generates all 7 official street-bin presets within medium LOD0 budgets', () => {
+    assert.equal(STREET_BIN_PRESETS.length, 7);
     assert.equal(STREET_BIN_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_BIN_PRESETS) {
       const asset = assertHealthyStreetBin(preset.parameters, {

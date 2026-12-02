@@ -264,6 +264,7 @@ export function generateRefrigeratorAsset(
       [-halfW + footInsetX, bodyFrontZ - footInsetZ],
       [halfW - footInsetX, bodyFrontZ - footInsetZ],
     ];
+    const footLod: AssetLod = lod === 0 ? 1 : lod;
     for (const [fx, fz] of footCoords) {
       footParts.push(
         translateMesh(
@@ -272,7 +273,7 @@ export function generateRefrigeratorAsset(
             waistRadiusMeters: pedWaistR,
             topRadiusMeters: pedTopR,
             heightMeters: pedH,
-            lod,
+            lod: footLod,
             style,
           }),
           fx,
@@ -313,11 +314,12 @@ export function generateRefrigeratorAsset(
   });
 
   if (isRetro && lod < 2) {
+    const shellTrimT = 0.016;
     const shellBezel = translateMesh(
       buildChromePerimeterBezelMesh({
-        widthMeters: p.widthMeters + 0.008,
-        spanMeters: shellH + 0.004,
-        trimThicknessMeters: 0.016,
+        widthMeters: p.widthMeters + 0.004,
+        spanMeters: Math.max(0.1, shellH - shellTrimT * 0.7),
+        trimThicknessMeters: shellTrimT,
         trimDepthMeters: 0.016,
         cornerRadiusMeters: Math.min(p.widthMeters, shellH) * 0.14,
         orientation: 'xy',
@@ -344,7 +346,7 @@ export function generateRefrigeratorAsset(
       slotWidthMeters: 0.014,
       slotDepthMeters: 0.012,
       withChromeSurround: lod === 0,
-      lod,
+      lod: lod === 0 ? 1 : lod,
       style,
     });
     const louverY = footH + shellH * 0.72;
@@ -425,12 +427,12 @@ export function generateRefrigeratorAsset(
       label: 'Freezer Horizontal Mullion',
       materialSlot: 'enamel',
       material: enamelMat,
-      mesh: buildBox(innerW, dividerT, innerDepth + 0.004, 0, duplexSplitY - dividerT * 0.5, innerCenterZ, 0.002, lod, style),
+      mesh: buildBox(innerW, dividerT, innerDepth + 0.004, 0, duplexSplitY - dividerT * 0.5, innerCenterZ, 0.002, lod, 'realistic-pbr'),
     });
     // One freezer shelf inside top freezer when tall enough
     if (freezerH >= 0.34) {
       interiorParts.push(
-        buildBox(innerW - linerT * 2 - 0.008, 0.012, innerDepth - 0.04, 0, duplexSplitY + freezerH * 0.48, innerCenterZ - 0.01, 0, lod, style),
+        buildBox(innerW - linerT * 2 - 0.008, 0.012, innerDepth - 0.04, 0, duplexSplitY + freezerH * 0.48, innerCenterZ - 0.01, 0, lod, 'realistic-pbr'),
       );
     }
   } else if (p.layout === 'side-by-side') {
@@ -443,7 +445,7 @@ export function generateRefrigeratorAsset(
       label: 'Vertical Freezer Mullion',
       materialSlot: 'enamel',
       material: enamelMat,
-      mesh: buildBox(dividerT, innerH, innerDepth + 0.004, sbsSplitX, innerBottomY, innerCenterZ, 0.002, lod, style),
+      mesh: buildBox(dividerT, innerH, innerDepth + 0.004, sbsSplitX, innerBottomY, innerCenterZ, 0.002, lod, 'realistic-pbr'),
     });
     // Add 2 freezer shelves in left freezer bay
     const freezerShelfW = Math.max(0.06, freezerInnerW - dividerT * 0.5 - linerT - 0.01);
@@ -498,7 +500,7 @@ export function generateRefrigeratorAsset(
       label: `Glass Shelf ${s + 1}`,
       materialSlot: 'glass',
       material: glassMat,
-      mesh: buildBox(sw, 0.01, shelfDepth, fridgeZoneCx, sy, shelfCenterZ, 0.001, lod, style),
+      mesh: buildBox(sw, 0.01, shelfDepth, fridgeZoneCx, sy, shelfCenterZ, 0.001, lod, 'realistic-pbr'),
     });
 
     builder.addSupportSurface({
@@ -648,11 +650,12 @@ export function generateRefrigeratorAsset(
     });
 
     if (isRetro && lod < 2) {
+      const doorTrimT = 0.014;
       const doorBezelLocal = translateMesh(
         buildChromePerimeterBezelMesh({
-          widthMeters: spec.width,
-          spanMeters: spec.height,
-          trimThicknessMeters: 0.014,
+          widthMeters: Math.max(0.06, spec.width - doorTrimT * 0.7),
+          spanMeters: Math.max(0.06, spec.height - doorTrimT * 0.7),
+          trimThicknessMeters: doorTrimT,
           trimDepthMeters: doorT * 0.52,
           cornerRadiusMeters: Math.min(spec.width, spec.height) * 0.14,
           orientation: 'xy',

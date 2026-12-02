@@ -237,8 +237,8 @@ describe('Prop Family 5: electronics.monitor', () => {
     }
   });
 
-  it('validates and generates all 16 official monitor presets including Modelo Base (Neutro) and 4 articulated multi-monitor rigs', () => {
-    assert.equal(MONITOR_PRESETS.length, 16);
+  it('validates and generates all 17 official monitor presets including Modelo Base (Neutro) and 4 articulated multi-monitor rigs', () => {
+    assert.equal(MONITOR_PRESETS.length, 17);
     assert.equal(MONITOR_PRESETS[0]?.id, 'base-neutral');
     const agent = createStudioAgent();
 

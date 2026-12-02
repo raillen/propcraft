@@ -177,8 +177,8 @@ describe('Prop Family 3: furniture.chair', () => {
     assert.equal(basePartsSnapshot[1], basePartsSnapshot[2]);
   });
 
-  it('validates and generates all 14 official chair presets without errors', () => {
-    assert.equal(CHAIR_PRESETS.length, 14);
+  it('validates and generates all 15 official chair presets without errors', () => {
+    assert.equal(CHAIR_PRESETS.length, 15);
     assert.equal(CHAIR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CHAIR_PRESETS) {
       const asset = assertHealthyChair(preset.parameters, {

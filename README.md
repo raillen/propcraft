@@ -7,8 +7,8 @@ Estúdio web para gerar props 3D procedurais, modulares, determinísticos e expo
 - **Implementado e validado**:
   - Fundação técnica: Vite 6 + TypeScript estrito (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) + Three.js + Tailwind CSS v4.
   - Motores geométricos reutilizáveis: **Panel Engine**, **Bevel Engine**, **Revolution Engine**, **Sweep Engine**, **Loft Engine** e **Assembly Engine**.
-  - **12 famílias P0 completas** (**108 presets oficiais**, LOD0–2): `furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator` e `electronics.monitor`.
-  - Estilos artísticos oficiais: **5 implementados** (`realistic-pbr`, `stylized-hq`, `cartoon-cozy`, `retro-ps1` e `retro-futurist` — Space-Age/Atompunk em todas as 12 famílias P0) e 3 estilos adicionais planejados.
+  - **12 famílias P0 completas** (**120 presets oficiais**, LOD0–2): `furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator` e `electronics.monitor`.
+  - Estilos artísticos oficiais: **5 implementados** (`realistic-pbr`, `stylized-hq`, `cartoon-cozy`, `retro-ps1` e `retro-futurist` — Space-Age/Atompunk em todas as 12 famílias P0, com 1 modelo pronto retrofuturista por categoria) e 3 estilos adicionais planejados.
   - Biblioteca procedural compartilhada de **20 materiais PBR** com geração de texturas `CanvasTexture` em memória, quantização PS1 RGB555 e descarte de GPU.
   - Registro central de **29 comandos headless** (`src/core/agent-api.ts` + `src/agent/commands.ts`) e adaptador stdio fino (`scripts/mcp-bridge.ts`).
   - Exportação real validada: **GLB 2.0** (escritor binário headless + round-trip), **OBJ + MTL**, **JSON versionado** (receitas e presets salvos do usuário) e **HTML autônomo** (WebGL interativo zero-CDN).
@@ -22,7 +22,7 @@ Estúdio web para gerar props 3D procedurais, modulares, determinísticos e expo
 ```bash
 npm install          # Instala dependências
 npm run dev          # Inicia servidor de desenvolvimento em http://localhost:3000
-npm test             # Executa suíte automatizada (97 testes em 20 suítes)
+npm test             # Executa suíte automatizada (98 testes em 20 suítes)
 npm run typecheck    # Valida TypeScript estrito (tsc --noEmit)
 npm run build        # Compila bundle estático de produção em dist/
 npm run preview      # Pré-visualiza dist/ localmente

@@ -19,8 +19,8 @@ import {
 } from '../src/model/families/containers/bottle';
 
 describe('Bottle Prop Family (containers.bottle — L3 Spec)', () => {
-  it('places base-neutral at index 0 and validates all 10 official presets with zero errors', () => {
-    assert.equal(BOTTLE_PRESETS.length, 10);
+  it('places base-neutral at index 0 and validates all 11 official presets with zero errors', () => {
+    assert.equal(BOTTLE_PRESETS.length, 11);
     assert.equal(BOTTLE_PRESETS[0]?.id, 'base-neutral');
     assert.equal(BOTTLE_PRESETS[0]?.parameters.capStyle, 'none');
     assert.equal(BOTTLE_PRESETS[0]?.parameters.hasLabel, false);

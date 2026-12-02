@@ -78,8 +78,8 @@ describe('Prop Family: street.street-light', () => {
     }
   });
 
-  it('validates and generates all 6 official street-light presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_LIGHT_PRESETS.length, 6);
+  it('validates and generates all 7 official street-light presets within medium LOD0 budgets', () => {
+    assert.equal(STREET_LIGHT_PRESETS.length, 7);
     assert.equal(STREET_LIGHT_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_LIGHT_PRESETS) {
       const asset = assertHealthyStreetLight(preset.parameters, {

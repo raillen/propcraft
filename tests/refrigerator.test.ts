@@ -115,8 +115,8 @@ describe('Prop Family: appliances.refrigerator', () => {
     );
   });
 
-  it('validates and generates all 6 official refrigerator presets within medium LOD0 budgets', () => {
-    assert.equal(REFRIGERATOR_PRESETS.length, 6);
+  it('validates and generates all 7 official refrigerator presets within medium LOD0 budgets', () => {
+    assert.equal(REFRIGERATOR_PRESETS.length, 7);
     assert.equal(REFRIGERATOR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of REFRIGERATOR_PRESETS) {
       const asset = assertHealthyRefrigerator(preset.parameters, {

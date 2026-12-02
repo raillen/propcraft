@@ -42,6 +42,8 @@ import { createDefaultTableRecipe } from '../src/model/families/furniture/table'
 import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
 import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
 import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
+import { PROP_CATALOG } from '../src/model/catalog';
+import { ALL_PRESETS, listPresetsForFamily } from '../src/model/presets';
 
 interface RetroFamilyCase {
   readonly id: string;
@@ -322,6 +324,54 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
           ? exported.data.content.byteLength
           : (exported.data?.content.length ?? 0);
       assert.ok(payloadLen > 100, `Expected non-empty payload for ${format}, got ${payloadLen}`);
+    }
+  });
+
+  it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
+    const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
+    assert.equal(implementedFamilies.length, 12);
+    assert.equal(ALL_PRESETS.length, 120);
+
+    const agent = createStudioAgent();
+    for (const family of implementedFamilies) {
+      const familyPresets = listPresetsForFamily(family.id);
+      const retroPresets = familyPresets.filter((preset) => preset.style === 'retro-futurist');
+      assert.ok(
+        retroPresets.length >= 1,
+        `Expected at least one official retro-futurist preset for ${family.id}`,
+      );
+
+      for (const preset of retroPresets) {
+        const applied = agent.registry.dispatch('preset.apply', {
+          familyId: family.id,
+          presetId: preset.id,
+        });
+        assert.equal(
+          applied.ok,
+          true,
+          `Failed applying retro-futurist preset ${family.id}/${preset.id}: ${JSON.stringify(applied.diagnostics)}`,
+        );
+
+        const snap = agent.getSnapshot();
+        assert.equal(snap.recipe.generatorId, family.id);
+        assert.equal(snap.recipe.presetId, preset.id);
+        assert.equal(snap.recipe.style, 'retro-futurist');
+
+        const errors = snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(
+          errors,
+          [],
+          `Retro-futurist preset ${family.id}/${preset.id} emitted errors: ${errors.map((e) => e.message).join('; ')}`,
+        );
+        assert.ok(
+          Math.abs(snap.lastValidResult.metadata.bounds.min[1]) <= 0.003,
+          `Retro-futurist preset ${family.id}/${preset.id} Ymin expected ~0, got ${snap.lastValidResult.metadata.bounds.min[1]}`,
+        );
+        assert.ok(
+          snap.lastValidResult.metrics.triangleCount > 0,
+          `Retro-futurist preset ${family.id}/${preset.id} must emit triangles`,
+        );
+      }
     }
   });
 });

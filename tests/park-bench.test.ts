@@ -82,8 +82,8 @@ describe('Prop Family: street.park-bench', () => {
     }
   });
 
-  it('validates and generates all 6 official park-bench presets within medium LOD0 budgets', () => {
-    assert.equal(PARK_BENCH_PRESETS.length, 6);
+  it('validates and generates all 7 official park-bench presets within medium LOD0 budgets', () => {
+    assert.equal(PARK_BENCH_PRESETS.length, 7);
     assert.equal(PARK_BENCH_PRESETS[0]?.id, 'base-neutral');
     for (const preset of PARK_BENCH_PRESETS) {
       const asset = assertHealthyParkBench(preset.parameters, {

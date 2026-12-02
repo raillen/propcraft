@@ -143,8 +143,8 @@ describe('Prop Family 4: containers.crate', () => {
     );
   });
 
-  it('validates and generates all 9 official crate presets including Modelo Base (Neutro)', () => {
-    assert.equal(CRATE_PRESETS.length, 9);
+  it('validates and generates all 10 official crate presets including Modelo Base (Neutro)', () => {
+    assert.equal(CRATE_PRESETS.length, 10);
     assert.equal(CRATE_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CRATE_PRESETS) {
       const asset = assertHealthyCrate(preset.parameters, {

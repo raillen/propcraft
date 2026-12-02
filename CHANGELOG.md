@@ -2,6 +2,32 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.14-retro-futurist-presets] — 2026-12-01
+
+### Added
+- **12 modelos prontos retrofuturistas oficiais — 1 por categoria/família implementada (catálogo ampliado de 108 para 120 presets oficiais)**:
+  - **Mesas (`furniture.table`)**: `retrofuturist-orbital` (*Mesa Orbital Retrofuturista*) — tampo oval em vidro água translúcido, base tulipa cromada e anel apoia-pés.
+  - **Barris (`containers.barrel`)**: `retrofuturist-capsule` (*Barril Cápsula Retrofuturista*) — cápsula metálica Space-Age com 3 aros cromados e tampa removível.
+  - **Cadeiras (`furniture.chair`)**: `retrofuturist-tulip` (*Poltrona Tulipa Retrofuturista*) — base tulipa cromada, concha curva, braços integrados e estofado laranja queimado.
+  - **Caixas (`containers.crate`)**: `retrofuturist-cargo` (*Caixa Cápsula Retrofuturista*) — caixa logística cápsula com tampa articulada a 32°, reforços e ferragens cromadas.
+  - **Garrafas (`containers.bottle`)**: `retrofuturist-elixir` (*Frasco Orbital Retrofuturista*) — frasco alquímico em vidro água translúcido, rolha stopper, líquido âmbar e rótulo minimalista.
+  - **Estantes (`furniture.shelf`)**: `retrofuturist-display` (*Estante Cápsula Retrofuturista*) — 2 colunas, 4 prateleiras, fundo fechado e vão inferior com pés cônicos cromados inclinados.
+  - **Armários (`furniture.cabinet`)**: `retrofuturist-console` (*Armário Console Retrofuturista*) — console 1.32 × 1.18 × 0.50 m com 2 portas, 2 gavetas, prateleira interna, pés cônicos e puxadores esféricos cromados.
+  - **Bancos de Praça (`street.park-bench`)**: `retrofuturist-plaza` (*Banco Orbital Retrofuturista*) — banco de 1.65 m com laterais metálicas cápsula, braços, ripas amplas em laranja/creme e luzes âmbar laterais.
+  - **Lixeiras Urbanas (`street.street-bin`)**: `retrofuturist-pod` (*Lixeira Cápsula Retrofuturista*) — cápsula cilíndrica de 0.96 m com cúpula basculante e saco interno.
+  - **Postes de Iluminação (`street.street-light`)**: `retrofuturist-orbital-globe` (*Poste Orbital Saturno Retrofuturista*) — poste de 3.80 m sobre base tulipa cromada com 2 braços e globos orbitais com anéis planetários inclinados.
+  - **Geladeiras (`appliances.refrigerator`)**: `retrofuturist-cosmos` (*Geladeira Cosmos Retrofuturista*) — duplex de 1.76 m em esmalte creme com portas laranja arredondadas, frisos cromados, puxadores tubulares e visor orbital Saturno.
+  - **Monitores (`electronics.monitor`)**: `retrofuturist-cosmos-pod` (*Monitor Orbital Retrofuturista*) — CRT 17" 4:3 em carenagem retrofuturista sobre base tulipa giratória, quebra-sol e tela cósmica Saturno.
+- **Cobertura de testes ampliada (`tests/retro-futurist-style.test.ts` e todas as 12 suítes de família)**: novo teste headless validando que todas as 12 famílias implementadas possuem ao menos um preset oficial `retro-futurist`, somando 120 presets e aplicando cada um via comando `preset.apply` sem erros e com `Ymin ~ 0`.
+
+### Fixed
+- **Altura exata e orçamento LOD0 da geladeira retrofuturista (`src/generators/appliances/refrigerator/generate.ts`)**: descontada a projeção externa das molduras cromadas perimetrais para preservar `Ymax === heightMeters` dentro da tolerância, e otimizada a malha de peças pequenas/internas (pés disco, divisórias e prateleiras internas de vidro) trazendo `retrofuturist-cosmos` para ~9.772 triângulos (`<= 12.000`).
+- **Orçamento LOD0 do banco de praça retrofuturista (`src/generators/street/park-bench/generate.ts`)**: ajustada a resolução dos discos de apoio de 4 cm no piso e removida a geração de surround cromado não anexado nos indicadores laterais para manter o orçamento médio abaixo de `12.000` triângulos.
+
+### Evidências e Limitações
+- `npm test`: **98/98 aprovados (20 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) validando todas as 12 contagens no seletor de Categoria e a aplicação dos modelos prontos retrofuturistas: **0 erros de console e 0 warnings**.
+
 ## [0.1.13-retro-futurist-style] — 2026-12-01
 
 ### Added

@@ -99,8 +99,8 @@ describe('Prop Family: furniture.cabinet', () => {
     assert.ok(openDoor?.pivot, 'Articulated door should define hinge pivot');
   });
 
-  it('validates and generates all 6 official cabinet presets within medium LOD0 budgets', () => {
-    assert.equal(CABINET_PRESETS.length, 6);
+  it('validates and generates all 7 official cabinet presets within medium LOD0 budgets', () => {
+    assert.equal(CABINET_PRESETS.length, 7);
     assert.equal(CABINET_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CABINET_PRESETS) {
       const asset = assertHealthyCabinet(preset.parameters, {

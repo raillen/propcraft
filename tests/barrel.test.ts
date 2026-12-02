@@ -129,8 +129,8 @@ describe('Prop Family 2: containers.barrel', () => {
     }
   });
 
-  it('validates and generates all 7 official barrel presets without errors', () => {
-    assert.equal(BARREL_PRESETS.length, 7);
+  it('validates and generates all 8 official barrel presets without errors', () => {
+    assert.equal(BARREL_PRESETS.length, 8);
     assert.equal(BARREL_PRESETS[0]?.id, 'base-neutral');
     for (const preset of BARREL_PRESETS) {
       const asset = assertHealthyBarrel(preset.parameters, {

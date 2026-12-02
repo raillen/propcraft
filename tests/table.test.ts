@@ -101,8 +101,8 @@ describe('Prop Family 1: furniture.table', () => {
     }
   });
 
-  it('validates and generates all 16 official table presets without errors', () => {
-    assert.equal(TABLE_PRESETS.length, 16);
+  it('validates and generates all 17 official table presets without errors', () => {
+    assert.equal(TABLE_PRESETS.length, 17);
     assert.equal(TABLE_PRESETS[0]?.id, 'base-neutral');
     for (const preset of TABLE_PRESETS) {
       const asset = assertHealthyTable(preset.parameters, {
