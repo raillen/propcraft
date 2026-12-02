@@ -61,10 +61,14 @@ export function exportAssetToObj(
       const [r, g, b] = hexToRgbTuple(part.material.baseColor);
       const spec = Math.max(0.05, 1 - part.material.roughness);
       const shininess = Math.round(10 + (1 - part.material.roughness) * 240);
+      const emissiveScale = Math.max(0, Math.min(2, part.material.emissiveIntensity ?? 0));
       mtlLines.push(
         `newmtl ${matName}`,
         `Kd ${fmt(r)} ${fmt(g)} ${fmt(b)}`,
         `Ks ${fmt(spec)} ${fmt(spec)} ${fmt(spec)}`,
+        ...(emissiveScale > 0
+          ? [`Ke ${fmt(r * emissiveScale)} ${fmt(g * emissiveScale)} ${fmt(b * emissiveScale)}`]
+          : []),
         `Ns ${shininess}`,
         `Pr ${fmt(part.material.roughness)}`,
         `Pm ${fmt(part.material.metalness)}`,

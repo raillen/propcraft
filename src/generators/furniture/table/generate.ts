@@ -1,3 +1,8 @@
+import {
+  mergeMeshes,
+  rotateMeshEulerXYZ,
+  translateMesh,
+} from '../../../core/geometry/mesh-math';
 import { createComponentRng } from '../../../core/random/prng';
 import {
   getMaterialPresetDescriptor,
@@ -17,6 +22,12 @@ import {
   buildExtrudedPanelMesh,
   buildHollowContourSkirtMesh,
 } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildChromePerimeterBezelMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildTableBase } from './supports';
 
 function resolveTabletopSupportPolygon(params: TableParameters): readonly VectorTuple[] {
@@ -74,7 +85,7 @@ export function generateTableAsset(
   const structureMatPreset = getMaterialPresetDescriptor(p.structureMaterial);
   const hardwareMatPreset = getMaterialPresetDescriptor(p.hardwareMaterial);
 
-  const topMaterial: PartMaterialSpec = {
+  const rawTopMaterial: PartMaterialSpec = {
     preset: p.topMaterial,
     baseColor: p.topColor,
     roughness: p.topRoughness,
@@ -93,7 +104,7 @@ export function generateTableAsset(
     tintSeed: topFinishRng.seedInt,
   };
 
-  const structureMaterial: PartMaterialSpec = {
+  const rawStructureMaterial: PartMaterialSpec = {
     preset: p.structureMaterial,
     baseColor: p.structureColor,
     roughness: p.structureRoughness,
@@ -115,7 +126,7 @@ export function generateTableAsset(
     tintSeed: baseFinishRng.seedInt,
   };
 
-  const hardwareMaterial: PartMaterialSpec = {
+  const rawHardwareMaterial: PartMaterialSpec = {
     preset: p.hardwareMaterial,
     baseColor: p.hardwareColor,
     roughness: hardwareMatPreset.defaultRoughness,
@@ -128,6 +139,29 @@ export function generateTableAsset(
     grainDirection: 'horizontal',
     tintSeed: hardwareFinishRng.seedInt,
   };
+
+  const isRetroFuturist = recipe.style === 'retro-futurist';
+  const useAquaGlassTop =
+    p.topMaterial === 'glass-clear' ||
+    p.topShape === 'round' ||
+    p.topShape === 'oval' ||
+    p.baseStyle === 'pedestal' ||
+    p.baseStyle === 'bistro-claw';
+  const topMaterial = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    useAquaGlassTop ? 'aqua-glass' : 'cream-shell',
+    rawTopMaterial,
+  );
+  const structureMaterial = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'cream-shell',
+    rawStructureMaterial,
+  );
+  const hardwareMaterial = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'chrome-trim',
+    rawHardwareMaterial,
+  );
 
   const legHeightMeters = p.heightMeters - p.topThicknessMeters;
 
@@ -178,8 +212,9 @@ export function generateTableAsset(
     });
   }
 
-  // Brass or polished-chrome perimeter bezel trim on marble bistro and chrome diner tabletops (LOD0/1)
+  // Brass or polished-chrome perimeter bezel trim on marble bistro, chrome diner, or retro-futurist tabletops (LOD0/1)
   const needsEdgeBezel =
+    !isRetroFuturist &&
     p.hasHardware &&
     recipe.lod < 2 &&
     (p.topMaterial === 'stone-marble' ||
@@ -205,6 +240,128 @@ export function generateTableAsset(
       material: hardwareMaterial,
       mesh: bezelMesh,
     });
+  }
+
+  // Space-Age brushed-chrome perimeter bezel + burnt-orange under-top accent collar & amber indicator louvers
+  if (isRetroFuturist && recipe.lod < 2) {
+    const bezelHeight = Math.max(0.008, p.topThicknessMeters * 0.72);
+    const bezelY = legHeightMeters + (p.topThicknessMeters - bezelHeight) * 0.5;
+    const isRectLike =
+      p.topShape === 'rectangle' ||
+      p.topShape === 'square' ||
+      p.topShape === 'rounded-rectangle';
+    const minSpan = Math.min(p.widthMeters, p.depthMeters);
+    const bezelCornerR =
+      p.topShape === 'rounded-rectangle'
+        ? Math.max(0.014, p.cornerRadiusMeters)
+        : Math.min(0.08, minSpan * 0.14);
+
+    const bezelMesh = isRectLike
+      ? translateMesh(
+          buildChromePerimeterBezelMesh({
+            widthMeters: p.widthMeters + 0.002,
+            spanMeters: p.depthMeters + 0.002,
+            trimThicknessMeters: 0.006,
+            trimDepthMeters: bezelHeight,
+            cornerRadiusMeters: bezelCornerR,
+            orientation: 'xz',
+            lod: recipe.lod,
+            style: recipe.style,
+          }),
+          0,
+          bezelY,
+          0,
+        )
+      : buildHollowContourSkirtMesh({
+          widthMeters: p.widthMeters + 0.004,
+          depthMeters: p.depthMeters + 0.004,
+          heightMeters: bezelHeight,
+          wallThicknessMeters: 0.005,
+          shape: p.topShape,
+          cornerRadiusMeters: 0,
+          lod: recipe.lod,
+          style: recipe.style,
+          yBottomMeters: bezelY,
+        });
+
+    assembly.addPart({
+      partId: 'tabletop-bezel-trim',
+      parentId: 'tabletop',
+      label: 'Space-Age Chrome Perimeter Bezel',
+      materialSlot: 'hardware',
+      material: hardwareMaterial,
+      mesh: bezelMesh,
+    });
+
+    if (p.hasApron || p.baseStyle === 'pedestal' || p.baseStyle === 'bistro-claw') {
+      const collarH = Math.min(0.022, legHeightMeters * 0.06);
+      const collarMesh = buildHollowContourSkirtMesh({
+        widthMeters: Math.max(0.08, p.widthMeters * 0.88),
+        depthMeters: Math.max(0.08, p.depthMeters * 0.88),
+        heightMeters: collarH,
+        wallThicknessMeters: 0.014,
+        shape: p.topShape,
+        cornerRadiusMeters: bezelCornerR * 0.88,
+        lod: recipe.lod,
+        style: recipe.style,
+        yBottomMeters: legHeightMeters - collarH,
+      });
+      assembly.addPart({
+        partId: 'tabletop-retro-accent',
+        parentId: 'tabletop',
+        label: 'Retro-Futurist Under-Top Accent Collar',
+        materialSlot: 'accent',
+        material: createRetroFuturistMaterial('orange-accent'),
+        mesh: collarMesh,
+      });
+    }
+
+    if (
+      p.hasHardware &&
+      p.hasApron &&
+      p.baseStyle === 'four-legs' &&
+      isRectLike &&
+      p.widthMeters >= 0.55 &&
+      p.depthMeters >= 0.45
+    ) {
+      const apronZ = p.depthMeters * 0.5 - p.legInsetMeters + Math.max(0.018, p.legWidthMeters * 0.36) * 0.5;
+      const apronH = Math.min(Math.max(0.045, p.topThicknessMeters * 1.9), legHeightMeters * 0.22);
+      const clusterY = legHeightMeters - apronH * 0.5;
+      const cluster = buildAmberLightClusterMesh({
+        orientation: 'vertical',
+        slotCount: 3,
+        slotLengthMeters: Math.min(0.03, apronH * 0.54),
+        slotWidthMeters: 0.008,
+        slotDepthMeters: 0.006,
+        withChromeSurround: true,
+        lod: recipe.lod,
+        style: recipe.style,
+      });
+      const pocketMeshes = [
+        translateMesh(cluster.darkPocketMesh, 0, clusterY, apronZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI, 0), 0, clusterY, -apronZ),
+      ];
+      const glowMeshes = [
+        translateMesh(cluster.glowLensMesh, 0, clusterY, apronZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI, 0), 0, clusterY, -apronZ),
+      ];
+      assembly.addPart({
+        partId: 'tabletop-amber-recess',
+        parentId: 'tabletop',
+        label: 'Apron Indicator Pocket',
+        materialSlot: 'recess',
+        material: createRetroFuturistMaterial('dark-recess'),
+        mesh: mergeMeshes(pocketMeshes),
+      });
+      assembly.addPart({
+        partId: 'tabletop-amber-lights',
+        parentId: 'tabletop',
+        label: 'Warm-Amber Indicator Louvers',
+        materialSlot: 'amber',
+        material: createRetroFuturistMaterial('amber-glow'),
+        mesh: mergeMeshes(glowMeshes),
+      });
+    }
   }
 
   // Modular base structure attached to the tabletop underside socket.

@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createStudioAgent } from '../src/agent/commands';
+import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
+import { exportAssetToObj } from '../src/export/asset-obj';
+import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
+import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
+import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
+import { generateCrateAsset } from '../src/generators/containers/crate/generate';
+import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
+import { generateChairAsset } from '../src/generators/furniture/chair/generate';
+import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
+import { generateTableAsset } from '../src/generators/furniture/table/generate';
+import {
+  BARREL_FAMILY_DESCRIPTOR,
+  BOTTLE_FAMILY_DESCRIPTOR,
+  CABINET_FAMILY_DESCRIPTOR,
+  CHAIR_FAMILY_DESCRIPTOR,
+  CRATE_FAMILY_DESCRIPTOR,
+  MONITOR_FAMILY_DESCRIPTOR,
+  PARK_BENCH_FAMILY_DESCRIPTOR,
+  REFRIGERATOR_FAMILY_DESCRIPTOR,
+  SHELF_FAMILY_DESCRIPTOR,
+  STREET_BIN_FAMILY_DESCRIPTOR,
+  STREET_LIGHT_FAMILY_DESCRIPTOR,
+  TABLE_FAMILY_DESCRIPTOR,
+} from '../src/generators/registry';
+import { generateParkBenchAsset } from '../src/generators/street/park-bench/generate';
+import { generateStreetBinAsset } from '../src/generators/street/street-bin/generate';
+import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
+import type { AssetLod, AssetResult, ParameterRecord } from '../src/model/assets/contract';
+import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
+import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
+import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
+import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
+import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
+import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
+import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
+import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
+import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
+import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
+import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
+
+interface RetroFamilyCase {
+  readonly id: string;
+  readonly generate: (lod: AssetLod, seed?: string) => AssetResult<ParameterRecord>;
+  readonly maxLod2Triangles?: number;
+  readonly expectAmberGlow?: boolean;
+}
+
+const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
+  {
+    id: 'furniture.table',
+    generate: (lod, seed = 'retro-table') => {
+      const base = createDefaultTableRecipe(lod, seed);
+      return generateTableAsset({ ...base, style: 'retro-futurist' });
+    },
+  },
+  {
+    id: 'furniture.chair',
+    generate: (lod, seed = 'retro-chair') => {
+      const base = createDefaultChairRecipe(lod, seed);
+      return generateChairAsset({
+        ...base,
+        style: 'retro-futurist',
+        parameters: {
+          ...base.parameters,
+          baseStyle: 'pedestal',
+          backStyle: 'curved-shell',
+          upholstery: 'fabric',
+          hasArms: true,
+        },
+      });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'furniture.cabinet',
+    generate: (lod, seed = 'retro-cabinet') => {
+      const base = createDefaultCabinetRecipe(lod, seed);
+      return generateCabinetAsset({ ...base, style: 'retro-futurist' });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'furniture.shelf',
+    generate: (lod, seed = 'retro-shelf') => {
+      const base = createDefaultShelfRecipe(lod, seed);
+      return generateShelfAsset({ ...base, style: 'retro-futurist' });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'appliances.refrigerator',
+    generate: (lod, seed = 'retro-fridge') => {
+      const base = createDefaultRefrigeratorRecipe(lod, seed);
+      return generateRefrigeratorAsset({ ...base, style: 'retro-futurist' });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.monitor',
+    generate: (lod, seed = 'retro-monitor') => {
+      const base = createDefaultMonitorRecipe(lod, seed);
+      return generateMonitorAsset({
+        ...base,
+        style: 'retro-futurist',
+        parameters: {
+          ...base.parameters,
+          displayType: 'retro-futurist',
+          aspectRatio: '4:3',
+          diagonalInches: 17,
+          bodyDepthMeters: 0.34,
+          bezelMeters: 0.032,
+          standStyle: 'pedestal',
+        },
+      });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'street.street-light',
+    generate: (lod, seed = 'retro-light') => {
+      const base = createDefaultStreetLightRecipe(lod, seed);
+      return generateStreetLightAsset({ ...base, style: 'retro-futurist' });
+    },
+    maxLod2Triangles: 1600,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'street.street-bin',
+    generate: (lod, seed = 'retro-bin') => {
+      const base = createDefaultStreetBinRecipe(lod, seed);
+      return generateStreetBinAsset({ ...base, style: 'retro-futurist' });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'street.park-bench',
+    generate: (lod, seed = 'retro-bench') => {
+      const base = createDefaultParkBenchRecipe(lod, seed);
+      return generateParkBenchAsset({ ...base, style: 'retro-futurist' });
+    },
+    maxLod2Triangles: 1800,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'containers.barrel',
+    generate: (lod, seed = 'retro-barrel') => {
+      const base = createDefaultBarrelRecipe(lod, seed);
+      return generateBarrelAsset({ ...base, style: 'retro-futurist' });
+    },
+    expectAmberGlow: true,
+  },
+  {
+    id: 'containers.crate',
+    generate: (lod, seed = 'retro-crate') => {
+      const base = createDefaultCrateRecipe(lod, seed);
+      return generateCrateAsset({ ...base, style: 'retro-futurist' });
+    },
+    maxLod2Triangles: 300,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'containers.bottle',
+    generate: (lod, seed = 'retro-bottle') => {
+      const base = createDefaultBottleRecipe(lod, seed);
+      return generateBottleAsset({
+        ...base,
+        style: 'retro-futurist',
+        parameters: {
+          ...base.parameters,
+          material: 'glass',
+          capStyle: 'screw',
+          fillRatio: 0.6,
+          hasLabel: true,
+        },
+      });
+    },
+  },
+];
+
+describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', () => {
+  it('generates all 12 P0 families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
+    assert.equal(RETRO_FAMILY_CASES.length, 12);
+
+    for (const entry of RETRO_FAMILY_CASES) {
+      const lod0 = entry.generate(0);
+      const lod0Repeat = entry.generate(0);
+      const lod1 = entry.generate(1);
+      const lod2 = entry.generate(2);
+
+      // 1. Determinism & zero errors
+      assert.equal(lod0.metrics.triangleCount, lod0Repeat.metrics.triangleCount, `${entry.id}: deterministic tris`);
+      assert.deepEqual(lod0.metadata.bounds, lod0Repeat.metadata.bounds, `${entry.id}: deterministic bounds`);
+      for (const [idx, asset] of ([lod0, lod1, lod2] as const).entries()) {
+        const errors = asset.diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(
+          errors,
+          [],
+          `${entry.id} LOD${idx} emitted errors: ${errors.map((e) => e.message).join('; ')}`,
+        );
+        assert.ok(
+          Math.abs(asset.metadata.bounds.min[1]) <= 0.003,
+          `${entry.id} LOD${idx} Ymin expected ~0, got ${asset.metadata.bounds.min[1]}`,
+        );
+        assert.ok(asset.metrics.triangleCount > 0, `${entry.id} LOD${idx} must emit triangles`);
+      }
+
+      // 2. Monotonic LOD reduction & explicit LOD2 budgets
+      assert.ok(
+        lod0.metrics.triangleCount >= lod1.metrics.triangleCount,
+        `${entry.id}: expected LOD0 (${lod0.metrics.triangleCount}) >= LOD1 (${lod1.metrics.triangleCount})`,
+      );
+      assert.ok(
+        lod1.metrics.triangleCount > lod2.metrics.triangleCount,
+        `${entry.id}: expected LOD1 (${lod1.metrics.triangleCount}) > LOD2 (${lod2.metrics.triangleCount})`,
+      );
+      if (entry.maxLod2Triangles !== undefined) {
+        assert.ok(
+          lod2.metrics.triangleCount <= entry.maxLod2Triangles,
+          `${entry.id}: LOD2 (${lod2.metrics.triangleCount}) exceeded budget ${entry.maxLod2Triangles}`,
+        );
+      }
+
+      // 3. Space-Age materials & warm amber accent verification
+      if (entry.expectAmberGlow) {
+        assert.ok(
+          lod0.parts.some(
+            (part) => part.materialSlot === 'amber-glow' || (part.material.emissiveIntensity ?? 0) > 0,
+          ),
+          `${entry.id}: expected emissive warm-amber/cosmos material at LOD0`,
+        );
+      }
+      assert.ok(
+        lod0.parts.some(
+          (part) =>
+            part.material.baseColor.toLowerCase() === '#e6dac4' ||
+            part.material.baseColor.toLowerCase() === '#ca4b16' ||
+            part.material.baseColor.toLowerCase() === '#ccd3da' ||
+            part.material.baseColor.toLowerCase() === '#88c2bd',
+        ),
+        `${entry.id}: expected Space-Age harmonized palette color`,
+      );
+    }
+  });
+
+  it('passes family validation and bottle BLEND glass export + cosmic/amber emissive MTL export', () => {
+    const allDescriptors = [
+      TABLE_FAMILY_DESCRIPTOR,
+      BARREL_FAMILY_DESCRIPTOR,
+      CHAIR_FAMILY_DESCRIPTOR,
+      CRATE_FAMILY_DESCRIPTOR,
+      BOTTLE_FAMILY_DESCRIPTOR,
+      SHELF_FAMILY_DESCRIPTOR,
+      CABINET_FAMILY_DESCRIPTOR,
+      PARK_BENCH_FAMILY_DESCRIPTOR,
+      STREET_BIN_FAMILY_DESCRIPTOR,
+      STREET_LIGHT_FAMILY_DESCRIPTOR,
+      REFRIGERATOR_FAMILY_DESCRIPTOR,
+      MONITOR_FAMILY_DESCRIPTOR,
+    ];
+    for (const desc of allDescriptors) {
+      const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), style: 'retro-futurist' as const };
+      const validation = desc.validateRecipe(recipe);
+      assert.equal(validation.isValid, true, `${desc.id} recipe failed validation under retro-futurist`);
+    }
+
+    // Aqua translucent glass bottle GLB export check
+    const bottleBase = createDefaultBottleRecipe(0, 'retro-aqua-glb');
+    const bottleAsset = generateBottleAsset({
+      ...bottleBase,
+      style: 'retro-futurist',
+      parameters: { ...bottleBase.parameters, material: 'glass', capStyle: 'screw', fillRatio: 0.5 },
+    });
+    const bottleGlb = exportAssetToGlb(bottleAsset);
+    const glbSummary = parseAndValidateGlb(bottleGlb);
+    assert.equal(glbSummary.isValid, true, glbSummary.error);
+    const view = new DataView(bottleGlb.buffer, bottleGlb.byteOffset, bottleGlb.byteLength);
+    const jsonLen = view.getUint32(12, true);
+    const gltfJson = JSON.parse(new TextDecoder().decode(bottleGlb.subarray(20, 20 + jsonLen))) as {
+      materials?: { alphaMode?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
+    };
+    const hasAquaBlend = (gltfJson.materials ?? []).some(
+      (m) => m.alphaMode === 'BLEND' && (m.pbrMetallicRoughness?.baseColorFactor?.[3] ?? 1) < 0.9,
+    );
+    assert.equal(hasAquaBlend, true, 'Retro-futurist glass bottle GLB must preserve BLEND opacity');
+
+    // Refrigerator Saturn porthole + amber glow OBJ/MTL emissive export check
+    const fridgeAsset = generateRefrigeratorAsset({
+      ...createDefaultRefrigeratorRecipe(0, 'retro-fridge-mtl'),
+      style: 'retro-futurist',
+    });
+    assert.ok(
+      fridgeAsset.parts.some((p) => p.material.screenPattern === 'space-cosmos'),
+      'Retro-futurist refrigerator should include cosmic Saturn porthole display',
+    );
+    const fridgeObj = exportAssetToObj(fridgeAsset, 'retro-fridge');
+    assert.ok(fridgeObj.mtl.includes('Ke '), 'MTL must export Ke emissive channel for retro-futurist glow');
+  });
+
+  it('switches to retro-futurist via agent command and exports GLB, OBJ, JSON, and HTML cleanly', () => {
+    const agent = createStudioAgent();
+    const switched = agent.registry.dispatch('recipe.patch', { style: 'retro-futurist' });
+    assert.equal(switched.ok, true);
+
+    const snap = agent.getSnapshot();
+    assert.equal(snap.recipe.style, 'retro-futurist');
+    assert.equal(snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error').length, 0);
+
+    for (const format of ['glb', 'obj', 'json', 'html'] as const) {
+      const exported = agent.registry.dispatch<{
+        readonly filename: string;
+        readonly content: string | Uint8Array;
+      }>('asset.export', { format });
+      assert.equal(exported.ok, true, `Expected retro-futurist ${format} export to succeed`);
+      const payloadLen =
+        exported.data?.content instanceof Uint8Array
+          ? exported.data.content.byteLength
+          : (exported.data?.content.length ?? 0);
+      assert.ok(payloadLen > 100, `Expected non-empty payload for ${format}, got ${payloadLen}`);
+    }
+  });
+});

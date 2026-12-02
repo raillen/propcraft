@@ -1,5 +1,6 @@
 import {
   mergeMeshes,
+  rotateMeshEulerXYZ,
   translateMesh,
 } from '../../../core/geometry/mesh-math';
 import { createComponentRng } from '../../../core/random/prng';
@@ -23,6 +24,13 @@ import {
 } from '../../../model/families/furniture/shelf';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildChromePerimeterBezelMesh,
+  buildTaperedChromeConeFootMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -112,8 +120,9 @@ export function generateShelfAsset(
   const backThick = p.hasBackPanel ? Math.min(0.01, t * 0.4) : 0;
   const bevel = lod === 0 ? Math.min(0.004, t * 0.16) : lod === 1 ? Math.min(0.002, t * 0.1) : 0;
 
+  const isRetroFuturist = style === 'retro-futurist';
   const frameRng = createComponentRng(recipe.seed, SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION, 'shelf.frame');
-  const frameMat = buildMaterialSpec(
+  const rawFrameMat = buildMaterialSpec(
     p.frameMaterial,
     p.frameColor,
     p.frameStyle === 'industrial' ? Math.max(0.24, p.panelRoughness - 0.12) : p.panelRoughness,
@@ -122,8 +131,13 @@ export function generateShelfAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
+  const frameMat = harmonizeRetroFuturistMaterial(
+    style,
+    p.frameStyle === 'industrial' ? 'chrome-trim' : 'cream-shell',
+    rawFrameMat,
+  );
 
-  const backingMat = buildMaterialSpec(
+  const rawBackingMat = buildMaterialSpec(
     p.backingMaterial,
     p.backingColor,
     p.panelRoughness + 0.06,
@@ -132,9 +146,10 @@ export function generateShelfAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
+  const backingMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawBackingMat);
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
-  const hardwareMat = buildMaterialSpec(
+  const rawHardwareMat = buildMaterialSpec(
     p.hardwareMaterial,
     p.hardwareColor,
     hwDesc.defaultRoughness,
@@ -143,6 +158,7 @@ export function generateShelfAsset(
     'horizontal',
     frameRng.nextInt(1, 9999),
   );
+  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMat);
 
   // Compute upright X centers (columnCount + 1 verticals spanning -halfW..+halfW)
   const uprightCentersX: number[] = [];
@@ -164,9 +180,11 @@ export function generateShelfAsset(
   const shelfZMax = halfD;
 
   if (p.frameStyle === 'panel') {
-    // Solid side panels running full height from Y=0 to heightMeters (flush sides)
     const leftX = uprightCentersX[0] ?? -halfW + uprightT * 0.5;
     const rightX = uprightCentersX[uprightCentersX.length - 1] ?? halfW - uprightT * 0.5;
+    const useRetroFeet = isRetroFuturist && p.baseClearanceMeters >= 0.04;
+    const sideBottomY = useRetroFeet ? p.baseClearanceMeters : 0;
+    const sideHeight = p.heightMeters - sideBottomY;
 
     builder.addPart({
       partId: 'side-left',
@@ -174,7 +192,7 @@ export function generateShelfAsset(
       label: 'Left Side Panel',
       materialSlot: 'frame',
       material: frameMat,
-      mesh: buildBox(uprightT, p.heightMeters, p.depthMeters, leftX, 0, 0, bevel, lod, style),
+      mesh: buildBox(uprightT, sideHeight, p.depthMeters, leftX, sideBottomY, 0, bevel, lod, style),
     });
     builder.addPart({
       partId: 'side-right',
@@ -182,11 +200,59 @@ export function generateShelfAsset(
       label: 'Right Side Panel',
       materialSlot: 'frame',
       material: frameMat,
-      mesh: buildBox(uprightT, p.heightMeters, p.depthMeters, rightX, 0, 0, bevel, lod, style),
+      mesh: buildBox(uprightT, sideHeight, p.depthMeters, rightX, sideBottomY, 0, bevel, lod, style),
     });
 
-    // Recessed toe-kick plinth skirt when baseClearanceMeters > 0
-    if (p.baseClearanceMeters > 0.004) {
+    if (useRetroFeet) {
+      const footTopX = Math.max(0.06, halfW - uprightT * 1.3);
+      const footBotX = Math.max(footTopX, halfW - uprightT * 0.65);
+      const footZ = Math.max(0.05, halfD - Math.max(0.032, uprightT * 1.4));
+      const footTopY = p.baseClearanceMeters + t * 0.25;
+      const footTopR = Math.min(0.022, Math.max(0.012, uprightT * 0.65));
+      const footBotR = footTopR * 0.45;
+      builder.addPart({
+        partId: 'shelf-feet',
+        parentId: null,
+        label: 'Space-Age Splayed Chrome Cone Feet',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: mergeMeshes([
+          buildTaperedChromeConeFootMesh({
+            topPosition: [-footTopX, footTopY, footZ],
+            bottomPosition: [-footBotX, 0, footZ + 0.01],
+            topRadiusMeters: footTopR,
+            bottomRadiusMeters: footBotR,
+            lod,
+            style,
+          }),
+          buildTaperedChromeConeFootMesh({
+            topPosition: [footTopX, footTopY, footZ],
+            bottomPosition: [footBotX, 0, footZ + 0.01],
+            topRadiusMeters: footTopR,
+            bottomRadiusMeters: footBotR,
+            lod,
+            style,
+          }),
+          buildTaperedChromeConeFootMesh({
+            topPosition: [-footTopX, footTopY, -footZ],
+            bottomPosition: [-footBotX, 0, -footZ - 0.01],
+            topRadiusMeters: footTopR,
+            bottomRadiusMeters: footBotR,
+            lod,
+            style,
+          }),
+          buildTaperedChromeConeFootMesh({
+            topPosition: [footTopX, footTopY, -footZ],
+            bottomPosition: [footBotX, 0, -footZ - 0.01],
+            topRadiusMeters: footTopR,
+            bottomRadiusMeters: footBotR,
+            lod,
+            style,
+          }),
+        ]),
+      });
+    } else if (p.baseClearanceMeters > 0.004) {
+      // Recessed toe-kick plinth skirt when baseClearanceMeters > 0
       const innerSpanW = p.widthMeters - uprightT * 2;
       const kickThick = Math.min(t, 0.022);
       const kickInsetZ = Math.min(0.04, p.depthMeters * 0.14);
@@ -222,6 +288,69 @@ export function generateShelfAsset(
         material: frameMat,
         mesh: mergeMeshes(plinthMeshes),
       });
+    }
+
+    if (isRetroFuturist && lod < 2) {
+      const bodyH = p.heightMeters - sideBottomY;
+      const frontBezel = translateMesh(
+        buildChromePerimeterBezelMesh({
+          widthMeters: p.widthMeters,
+          spanMeters: bodyH,
+          trimThicknessMeters: Math.max(0.007, uprightT * 0.34),
+          trimDepthMeters: 0.009,
+          cornerRadiusMeters: Math.min(0.05, uprightT * 1.4),
+          orientation: 'xy',
+          lod,
+          style,
+        }),
+        0,
+        sideBottomY + bodyH * 0.5,
+        halfD - 0.004,
+      );
+      builder.addPart({
+        partId: 'shelf-chrome-bezel',
+        parentId: null,
+        label: 'Space-Age Chrome Front Bezel',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: frontBezel,
+      });
+
+      if (p.depthMeters >= 0.22 && bodyH >= 0.45) {
+        const podY = sideBottomY + bodyH * 0.74;
+        const cluster = buildAmberLightClusterMesh({
+          orientation: 'vertical',
+          slotCount: 3,
+          slotLengthMeters: Math.min(0.085, bodyH * 0.13),
+          slotWidthMeters: 0.009,
+          slotDepthMeters: 0.006,
+          withChromeSurround: true,
+          lod,
+          style,
+        });
+        builder.addPart({
+          partId: 'shelf-amber-recess',
+          parentId: null,
+          label: 'Space-Age Side Louver Pocket',
+          materialSlot: 'recess',
+          material: createRetroFuturistMaterial('dark-recess'),
+          mesh: mergeMeshes([
+            translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), -halfW + 0.001, podY, 0),
+            translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), halfW - 0.001, podY, 0),
+          ]),
+        });
+        builder.addPart({
+          partId: 'shelf-amber-lights',
+          parentId: null,
+          label: 'Space-Age Side Amber Glow Louvers',
+          materialSlot: 'amber',
+          material: createRetroFuturistMaterial('amber-glow'),
+          mesh: mergeMeshes([
+            translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -halfW + 0.001, podY, 0),
+            translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), halfW - 0.001, podY, 0),
+          ]),
+        });
+      }
     }
 
     // Internal vertical column dividers (between bottom shelf top and top shelf bottom)
@@ -354,7 +483,7 @@ export function generateShelfAsset(
       SHELF_GENERATOR_VERSION,
       `shelf-${i}.finish`,
     );
-    const shelfMat = buildMaterialSpec(
+    const rawShelfMat = buildMaterialSpec(
       p.panelMaterial,
       p.panelColor,
       p.panelRoughness,
@@ -363,10 +492,13 @@ export function generateShelfAsset(
       'horizontal',
       shelfRng.nextInt(1, 9999),
     );
-
-    // Top shelf on industrial frames spans cleanly between uprights; on panel frames sits flush between side panels
     const isTop = i === p.shelfCount - 1;
     const isBottom = i === 0;
+    const shelfMat = harmonizeRetroFuturistMaterial(
+      style,
+      p.frameStyle === 'industrial' && (isTop || isBottom) ? 'orange-accent' : 'cream-shell',
+      rawShelfMat,
+    );
     const sDepth = p.frameStyle === 'industrial' ? shelfDepth - uprightT * 0.25 : shelfDepth;
     const sCenterZ = p.frameStyle === 'industrial' ? shelfCenterZ : shelfCenterZ;
 

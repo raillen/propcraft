@@ -200,7 +200,7 @@ export function validateRecipeEnvelope(
         severity: 'error',
         path: 'style',
         message: `O estilo visual "${styleDescriptor.label}" ainda está planejado e não foi ativado nesta fase.`,
-        hint: 'Escolha um dos estilos implementados: PBR Estúdio, Estilizado HQ, Cartoon Cozy ou Retrô PS1.',
+        hint: 'Escolha um dos estilos implementados: PBR Estúdio, Estilizado HQ, Cartoon Cozy, Retrô PS1 ou Retrofuturista.',
       });
     }
   }

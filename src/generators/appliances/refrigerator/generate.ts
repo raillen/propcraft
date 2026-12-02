@@ -25,6 +25,15 @@ import {
 } from '../../../model/families/appliances/refrigerator';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildChromePerimeterBezelMesh,
+  buildSpunTrumpetBaseMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
+import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
+import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -139,7 +148,8 @@ export function generateRefrigeratorAsset(
     REFRIGERATOR_GENERATOR_VERSION,
     'fridge.main',
   );
-  const enamelMat = buildMaterialSpec(
+  const isRetro = style === 'retro-futurist';
+  const baseEnamelMat = buildMaterialSpec(
     p.enamelMaterial,
     p.enamelColor,
     p.enamelRoughness,
@@ -148,7 +158,11 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const interiorMat = buildMaterialSpec(
+  const enamelMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', baseEnamelMat);
+  const doorMat = isRetro
+    ? createRetroFuturistMaterial('orange-accent', enamelMat)
+    : enamelMat;
+  const baseInteriorMat = buildMaterialSpec(
     'plastic-molded',
     p.interiorColor,
     0.26,
@@ -157,7 +171,17 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const sealMat = buildMaterialSpec(
+  const interiorMat: PartMaterialSpec = isRetro
+    ? {
+        ...baseInteriorMat,
+        preset: 'plastic-molded',
+        baseColor: '#f2ece1',
+        roughness: 0.2,
+        wear: 0,
+        finish: 'gloss',
+      }
+    : baseInteriorMat;
+  const baseSealMat = buildMaterialSpec(
     'plastic-molded',
     p.sealColor,
     0.78,
@@ -166,8 +190,11 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
+  const sealMat = isRetro
+    ? createRetroFuturistMaterial('dark-recess', baseSealMat)
+    : baseSealMat;
   const metalDesc = getMaterialPresetDescriptor(p.metalMaterial);
-  const metalMat = buildMaterialSpec(
+  const baseMetalMat = buildMaterialSpec(
     p.metalMaterial,
     p.metalColor,
     metalDesc.defaultRoughness,
@@ -176,6 +203,7 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
+  const metalMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseMetalMat);
   const glassMat = buildMaterialSpec(
     'glass-clear',
     '#cde7f2',
@@ -184,18 +212,20 @@ export function generateRefrigeratorAsset(
     p,
     'horizontal',
     rng.nextInt(1, 9999),
-    { opacity: 0.44 },
+    { opacity: isRetro ? 0.52 : 0.44 },
   );
-  const dispenserPanelMat = buildMaterialSpec(
-    'display-glass',
-    '#1b222c',
-    0.16,
-    0,
-    p,
-    'vertical',
-    rng.nextInt(1, 9999),
-    { emissiveIntensity: 0.22 },
-  );
+  const dispenserPanelMat = isRetro
+    ? createRetroFuturistMaterial('cosmos-screen')
+    : buildMaterialSpec(
+        'display-glass',
+        '#1b222c',
+        0.16,
+        0,
+        p,
+        'vertical',
+        rng.nextInt(1, 9999),
+        { emissiveIntensity: 0.22 },
+      );
 
   // 1. Hollow 5-panel insulated outer shell + leveling feet + lower front toe grille touching Y=0
   const shellH = p.heightMeters - footH;
@@ -219,17 +249,51 @@ export function generateRefrigeratorAsset(
     buildBox(innerW, innerH, wall, 0, innerBottomY, bodyRearZ + wall * 0.5, 0, lod, style),
   ];
 
-  // Four rubber leveling feet touching Y=0 + lower front compressor ventilation grille
+  // Four rubber leveling feet (or Space-Age flared spun-chrome pedestals) touching Y=0 + lower front compressor ventilation grille
   const footInsetX = Math.min(0.075, p.widthMeters * 0.12);
   const footInsetZ = Math.min(0.075, bodyDepth * 0.14);
-  const footParts: MeshData[] = [
-    buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
-    buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
-    buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
-    buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
-    // Lower front ventilation kick grille
-    buildBox(p.widthMeters - 0.03, footH * 0.85, 0.022, 0, 0.004, bodyFrontZ + 0.005, 0.002, lod, style),
-  ];
+  const footParts: MeshData[] = [];
+  if (isRetro) {
+    const pedBotR = Math.min(0.062, footInsetX * 0.88);
+    const pedWaistR = Math.max(0.016, pedBotR * 0.36);
+    const pedTopR = Math.max(0.024, pedBotR * 0.56);
+    const pedH = footH + 0.008;
+    const footCoords: readonly [number, number][] = [
+      [-halfW + footInsetX, bodyRearZ + footInsetZ],
+      [halfW - footInsetX, bodyRearZ + footInsetZ],
+      [-halfW + footInsetX, bodyFrontZ - footInsetZ],
+      [halfW - footInsetX, bodyFrontZ - footInsetZ],
+    ];
+    for (const [fx, fz] of footCoords) {
+      footParts.push(
+        translateMesh(
+          buildSpunTrumpetBaseMesh({
+            bottomRadiusMeters: pedBotR,
+            waistRadiusMeters: pedWaistR,
+            topRadiusMeters: pedTopR,
+            heightMeters: pedH,
+            lod,
+            style,
+          }),
+          fx,
+          0,
+          fz,
+        ),
+      );
+    }
+    footParts.push(
+      buildBox(p.widthMeters - 0.04, Math.max(0.012, footH * 0.72), 0.022, 0, 0.005, bodyFrontZ + 0.004, 0.004, lod, style),
+    );
+  } else {
+    footParts.push(
+      buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
+      buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
+      buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
+      buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
+      // Lower front ventilation kick grille
+      buildBox(p.widthMeters - 0.03, footH * 0.85, 0.022, 0, 0.004, bodyFrontZ + 0.005, 0.002, lod, style),
+    );
+  }
 
   builder.addPart({
     partId: 'shell',
@@ -242,11 +306,87 @@ export function generateRefrigeratorAsset(
   builder.addPart({
     partId: 'base-feet',
     parentId: 'shell',
-    label: 'Leveling Feet & Vent Grille',
-    materialSlot: 'seal',
-    material: sealMat,
+    label: isRetro ? 'Space-Age Chrome Pedestal Feet' : 'Leveling Feet & Vent Grille',
+    materialSlot: isRetro ? 'metal' : 'seal',
+    material: isRetro ? metalMat : sealMat,
     mesh: mergeMeshes(footParts),
   });
+
+  if (isRetro && lod < 2) {
+    const shellBezel = translateMesh(
+      buildChromePerimeterBezelMesh({
+        widthMeters: p.widthMeters + 0.008,
+        spanMeters: shellH + 0.004,
+        trimThicknessMeters: 0.016,
+        trimDepthMeters: 0.016,
+        cornerRadiusMeters: Math.min(p.widthMeters, shellH) * 0.14,
+        orientation: 'xy',
+        lod,
+        style,
+      }),
+      0,
+      footH + shellH * 0.5,
+      bodyFrontZ - 0.012,
+    );
+    builder.addPart({
+      partId: 'shell-chrome-bezel',
+      parentId: 'shell',
+      label: 'Cabinet Chrome Perimeter Trim',
+      materialSlot: 'metal',
+      material: metalMat,
+      mesh: shellBezel,
+    });
+
+    const cluster = buildAmberLightClusterMesh({
+      orientation: 'vertical',
+      slotCount: 3,
+      slotLengthMeters: clamp(shellH * 0.16, 0.09, 0.24),
+      slotWidthMeters: 0.014,
+      slotDepthMeters: 0.012,
+      withChromeSurround: lod === 0,
+      lod,
+      style,
+    });
+    const louverY = footH + shellH * 0.72;
+    const louverZ = bodyCenterZ + bodyDepth * 0.14;
+    const recessParts: MeshData[] = [
+      translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+      translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+    ];
+    const glowParts: MeshData[] = [
+      translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+      translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+    ];
+    builder.addPart({
+      partId: 'shell-amber-recess',
+      parentId: 'shell',
+      label: 'Side Indicator Recess',
+      materialSlot: 'seal',
+      material: sealMat,
+      mesh: mergeMeshes(recessParts),
+    });
+    builder.addPart({
+      partId: 'shell-amber-lights',
+      parentId: 'shell',
+      label: 'Side Amber Glow Louvers',
+      materialSlot: 'emissive',
+      material: createRetroFuturistMaterial('amber-glow'),
+      mesh: mergeMeshes(glowParts),
+    });
+    if (cluster.bezelMesh) {
+      builder.addPart({
+        partId: 'shell-amber-bezel',
+        parentId: 'shell',
+        label: 'Side Louver Chrome Surrounds',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: mergeMeshes([
+          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+        ]),
+      });
+    }
+  }
 
   // Top surface support
   builder.addSupportSurface({
@@ -455,18 +595,41 @@ export function generateRefrigeratorAsset(
     const signedAngle = spec.hingeOnRight ? doorAngleRad : -doorAngleRad;
     const localCx = spec.hingeOnRight ? -spec.width * 0.5 : spec.width * 0.5;
 
-    // Insulated beveled front door slab in hinge-local coordinates
-    const doorSlab = buildBox(
-      spec.width,
-      spec.height,
-      doorT,
-      localCx,
-      spec.yBottom,
-      doorT * 0.5,
-      bevel * 1.25,
-      lod,
-      style,
-    );
+    // Insulated beveled front door slab in hinge-local coordinates (rounded corners in retro-futurist to hug chrome bezel)
+    const doorSlab =
+      isRetro && lod < 2
+        ? translateMesh(
+            rotateMeshEulerXYZ(
+              buildExtrudedPanelMesh({
+                widthMeters: Math.max(0.002, spec.width),
+                depthMeters: Math.max(0.002, spec.height),
+                thicknessMeters: Math.max(0.002, doorT),
+                shape: 'rounded-rectangle',
+                cornerRadiusMeters: Math.min(spec.width, spec.height) * 0.14,
+                bevelMeters: Math.min(bevel * 1.25, doorT * 0.28),
+                lod,
+                style,
+                yBottomMeters: 0,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
+            localCx,
+            spec.yBottom + spec.height * 0.5,
+            0,
+          )
+        : buildBox(
+            spec.width,
+            spec.height,
+            doorT,
+            localCx,
+            spec.yBottom,
+            doorT * 0.5,
+            bevel * 1.25,
+            lod,
+            style,
+          );
     const placedDoor = translateMesh(
       rotateMeshEulerXYZ(doorSlab, 0, signedAngle, 0),
       pivotX,
@@ -479,10 +642,113 @@ export function generateRefrigeratorAsset(
       parentId: 'shell',
       label: spec.label,
       materialSlot: 'enamel',
-      material: enamelMat,
+      material: doorMat,
       pivot: [pivotX, spec.yBottom + spec.height * 0.5, pivotZ],
       mesh: placedDoor,
     });
+
+    if (isRetro && lod < 2) {
+      const doorBezelLocal = translateMesh(
+        buildChromePerimeterBezelMesh({
+          widthMeters: spec.width,
+          spanMeters: spec.height,
+          trimThicknessMeters: 0.014,
+          trimDepthMeters: doorT * 0.52,
+          cornerRadiusMeters: Math.min(spec.width, spec.height) * 0.14,
+          orientation: 'xy',
+          lod,
+          style,
+        }),
+        localCx,
+        spec.yBottom + spec.height * 0.5,
+        doorT * 0.54,
+      );
+      builder.addPart({
+        partId: `${spec.partId}-chrome-bezel`,
+        parentId: spec.partId,
+        label: `${spec.label} Chrome Trim`,
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(doorBezelLocal, 0, signedAngle, 0),
+          pivotX,
+          0,
+          pivotZ,
+        ),
+      });
+
+      if (
+        spec.partId === 'fridge-door' &&
+        !spec.includeDispenser &&
+        spec.width >= 0.34 &&
+        spec.height >= 0.48
+      ) {
+        const portholeR = clamp(Math.min(spec.width * 0.27, spec.height * 0.15), 0.065, 0.145);
+        const portholeY = spec.yBottom + spec.height * 0.62;
+        const screenDisc = translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: portholeR * 0.88 },
+                { y: 0.008, radius: portholeR * 0.88 },
+              ],
+              radialSegments: lod === 0 ? 20 : 12,
+              capBottom: false,
+              capTop: true,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          ),
+          localCx,
+          portholeY,
+          doorT - 0.001,
+        );
+        const bezelRing = translateMesh(
+          rotateMeshEulerXYZ(
+            buildTubularRingMesh({
+              yCenterMeters: 0,
+              majorRadiusMeters: portholeR * 0.94,
+              tubeRadiusMeters: Math.max(0.011, portholeR * 0.13),
+              radialSegments: lod === 0 ? 20 : 12,
+              tubeSegments: lod === 0 ? 8 : 6,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          ),
+          localCx,
+          portholeY,
+          doorT + 0.004,
+        );
+        builder.addPart({
+          partId: `${spec.partId}-porthole-screen`,
+          parentId: spec.partId,
+          label: `${spec.label} Cosmic Porthole`,
+          materialSlot: 'display',
+          material: createRetroFuturistMaterial('cosmos-screen'),
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(screenDisc, 0, signedAngle, 0),
+            pivotX,
+            0,
+            pivotZ,
+          ),
+        });
+        builder.addPart({
+          partId: `${spec.partId}-porthole-bezel`,
+          parentId: spec.partId,
+          label: `${spec.label} Porthole Chrome Ring`,
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(bezelRing, 0, signedAngle, 0),
+            pivotX,
+            0,
+            pivotZ,
+          ),
+        });
+      }
+    }
 
     // Magnetic rubber perimeter gasket frame seated on back of door
     const gBorder = 0.018;
@@ -523,15 +789,38 @@ export function generateRefrigeratorAsset(
 
     const handleParts: MeshData[] = [];
     if (p.handleStyle === 'bar') {
-      const barThick = 0.018;
-      handleParts.push(
-        buildBox(barThick, handleLen, barThick, localHandleX, handleBaseY, doorT + 0.032, 0.003, lod, style),
-      );
-      if (lod === 0) {
+      if (isRetro && lod < 2) {
+        const arcPath = buildFilletedPolyline({
+          points: [
+            [localHandleX, handleBaseY, doorT - 0.002],
+            [localHandleX, handleBaseY, doorT + 0.048],
+            [localHandleX, handleBaseY + handleLen, doorT + 0.048],
+            [localHandleX, handleBaseY + handleLen, doorT - 0.002],
+          ],
+          bendRadiusMeters: 0.022,
+          segmentsPerBend: lod === 0 ? 4 : 2,
+        });
         handleParts.push(
-          buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
-          buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
+          buildSweepTubeMesh({
+            path: arcPath,
+            radiusXMeters: 0.011,
+            crossSection: 'round',
+            capEnds: true,
+            lod,
+            style,
+          }),
         );
+      } else {
+        const barThick = 0.018;
+        handleParts.push(
+          buildBox(barThick, handleLen, barThick, localHandleX, handleBaseY, doorT + 0.032, 0.003, lod, style),
+        );
+        if (lod === 0) {
+          handleParts.push(
+            buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
+            buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
+          );
+        }
       }
     } else if (p.handleStyle === 'recessed') {
       handleParts.push(

@@ -14,6 +14,10 @@ import type { ChairParameters } from '../../../model/families/furniture/chair';
 import type { AssemblyBuilder } from '../../shared/assembly';
 import { buildCushionLoftMesh, buildCurvedPanelLoftMesh } from '../../shared/loft';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  createRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 export interface ChairUpperContext {
@@ -797,7 +801,9 @@ export function buildChairBackrestAssembly(
     material:
       params.backStyle === 'open-frame' && params.baseStyle === 'folding-x'
         ? frameMaterial
-        : seatMaterial,
+        : style === 'retro-futurist' && params.upholstery === 'none'
+          ? createRetroFuturistMaterial('orange-accent', seatMaterial)
+          : seatMaterial,
     mesh: tiltAndPlaceBackMesh(mergeMeshes(backPanelMeshes), tiltRad, backPivotY, backPivotZ),
   });
 
@@ -815,6 +821,90 @@ export function buildChairBackrestAssembly(
       material: upholsteryMaterial,
       mesh: tiltAndPlaceBackMesh(cushionLocalMesh, tiltRad, backPivotY, backPivotZ),
     });
+  }
+
+  // Space-Age rear glowing 3-slot amber indicator louvers & chrome pocket bezel (LOD0/1)
+  if (
+    style === 'retro-futurist' &&
+    lod < 2 &&
+    (params.backStyle === 'curved-shell' ||
+      params.backStyle === 'solid' ||
+      params.backStyle === 'slatted' ||
+      params.backStyle === 'gaming-bucket')
+  ) {
+    let rearFaceZ = -0.025;
+    let podY = backH * 0.64;
+    if (params.backStyle === 'curved-shell') {
+      const shellW = backW * 1.02;
+      const curveD = Math.min(0.068, shellW * 0.14);
+      const shellT = Math.min(0.024, Math.max(0.013, params.seatThicknessMeters * 0.35));
+      rearFaceZ = -curveD * 0.28 - shellT * 0.5;
+      podY = backH * 0.62;
+    } else if (params.backStyle === 'solid') {
+      const panelW = stileX * 2 + stileW * 0.25;
+      const curveD = Math.min(0.038, panelW * 0.075);
+      const panelT = Math.min(0.028, Math.max(0.016, params.seatThicknessMeters * 0.45));
+      rearFaceZ = -curveD * 0.3 - panelT * 0.5;
+      podY = backH * 0.58;
+    } else if (params.backStyle === 'slatted') {
+      const curveD = Math.min(0.036, backW * 0.075);
+      const slatThick = Math.min(0.022, Math.max(0.012, stileW * 0.56));
+      rearFaceZ = -curveD * 0.35 - slatThick * 0.58;
+      podY = backH - Math.min(0.085, Math.max(0.048, backH * 0.2)) * 0.5;
+    } else if (params.backStyle === 'gaming-bucket') {
+      const bodyW = params.seatWidthMeters * 0.88;
+      const shellT = 0.052;
+      const curveD = Math.min(0.052, bodyW * 0.11);
+      rearFaceZ = -shellT * 0.55 - curveD * 0.2 - 0.008;
+      podY = backH * 0.68;
+    }
+
+    const slotLen = params.backStyle === 'slatted' ? Math.min(0.036, backH * 0.1) : Math.min(0.065, backH * 0.18);
+    const cluster = buildAmberLightClusterMesh({
+      orientation: 'vertical',
+      slotCount: 3,
+      slotLengthMeters: slotLen,
+      slotWidthMeters: 0.009,
+      slotDepthMeters: 0.006,
+      withChromeSurround: true,
+      lod,
+      style,
+    });
+
+    const placeRear = (m: MeshData): MeshData =>
+      tiltAndPlaceBackMesh(
+        translateMesh(rotateMeshEulerXYZ(m, 0, Math.PI, 0), 0, podY, rearFaceZ + 0.0015),
+        tiltRad,
+        backPivotY,
+        backPivotZ,
+      );
+
+    builder.addPart({
+      partId: 'back-amber-recess',
+      parentId: 'back',
+      label: 'Space-Age Rear Louver Pocket',
+      materialSlot: 'recess',
+      material: createRetroFuturistMaterial('dark-recess'),
+      mesh: placeRear(cluster.darkPocketMesh),
+    });
+    builder.addPart({
+      partId: 'back-amber-lights',
+      parentId: 'back',
+      label: 'Space-Age Rear Amber Glow Louvers',
+      materialSlot: 'amber',
+      material: createRetroFuturistMaterial('amber-glow'),
+      mesh: placeRear(cluster.glowLensMesh),
+    });
+    if (cluster.bezelMesh) {
+      builder.addPart({
+        partId: 'back-amber-bezel',
+        parentId: 'back',
+        label: 'Space-Age Rear Louver Chrome Bezel',
+        materialSlot: 'hardware',
+        material: ctx.hardwareMaterial,
+        mesh: placeRear(cluster.bezelMesh),
+      });
+    }
   }
 }
 

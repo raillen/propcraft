@@ -1,6 +1,6 @@
 # Roadmap | PropCraft
 
-Estado atual: **Fundação F0 + todas as 12 famílias P0 entregues e validadas** (`furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator` e `electronics.monitor` — 108 presets oficiais, 4 estilos artísticos implementados, 20 materiais compartilhados). Catálogo P1–P3 e estilos artísticos adicionais permanecem planejados. Catálogo e especificações: [docs/props](docs/props/README.md).
+Estado atual: **Fundação F0 + todas as 12 famílias P0 + 5 estilos artísticos universais entregues e validados** (`furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator` e `electronics.monitor` — 108 presets oficiais, 5 estilos implementados incluindo **Retrofuturista (`retro-futurist`)**, 20 materiais compartilhados). **Próxima etapa antes da P1**: concluir os próximos estilos artísticos universais para todas as 12 famílias P0 existentes, estendendo-os automaticamente junto com `retro-futurist` como contrato obrigatório para os novos props P1–P3. Catálogo e especificações: [docs/props](docs/props/README.md).
 
 ## F0 — Fundação (bloqueia as demais ondas)
 
@@ -10,7 +10,7 @@ Estado atual: **Fundação F0 + todas as 12 famílias P0 entregues e validadas**
 - [x] Primitivas reutilizáveis: Panel Engine, Bevel Engine, Revolution Engine, Sweep Engine (`sweep.ts`), Loft Engine (`loft.ts`), Assembly Engine, suportes e sockets.
 - [x] Workspace responsivo, preview WebGL alternável em tempo real (`Ocultar 3D` / `Mostrar Preview 3D` / atalho `V`) com iluminação 3 pontos + RoomEnvironment IBL, câmera (6 vistas + Reframe + Auto-Rotate), catálogo com miniaturas 3D reais, presets salvos pelo usuário em JSON (`Salvar preset` + `localStorage` + importar/inspecionar), inspetor derivado do schema, undo/redo, locks, randomização parcial/global e preservação transacional da última cena válida.
 - [x] 29 comandos headless (`src/core/agent-api.ts` + `src/agent/commands.ts`) + adaptador stdio fino (`scripts/mcp-bridge.ts`); exportadores reais GLB 2.0 (com validação round-trip), OBJ+MTL, JSON versionado (export/import) e HTML autônomo zero-CDN.
-- [x] Baseline medido de tempo, triângulos, vértices e draw calls para todas as 12 famílias P0 (LOD0–2); build e testes automatizados (94/94 em 19 suítes) + verificação visual WebGL com 0 erros de console.
+- [x] Baseline medido de tempo, triângulos, vértices e draw calls para todas as 12 famílias P0 (LOD0–2); build e testes automatizados (97/97 em 20 suítes) + verificação visual WebGL com 0 erros de console.
 - **Limitação registrada**: ambiente de execução sem repositório `.git` inicializado; commit, tag e push para publicação no GitHub Pages ficam sob ação do mantenedor usando o workflow `.github/workflows/ci-pages.yml` entregue.
 
 ## P0 — Biblioteca essencial (vertical slices)
@@ -27,9 +27,16 @@ Estado atual: **Fundação F0 + todas as 12 famílias P0 entregues e validadas**
 - [x] **Lixeira urbana (`street.street-bin`)**: variantes `cylindrical`, `rectangular` (1–3 bocas seletivas com placas de cor) e `mounted` em poste de piso respeitando altura da tampa, cavidade oca real com saco interno opcional, tampas `open`, `swing` e `hinged` articulada (`0°–110°`), 6 presets (incluindo Modelo Base Neutro), 4 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação GLB round-trip e inspeção visual WebGL.
 - [x] **Poste de iluminação (`street.street-light`)**: poste cônico revolucionado com base `flanged` (parafusos de ancoragem) ou `embedded`, 1–3 braços radiais em curva Bézier suave, cabeças `led` (com aletas de dissipação), `lantern` (hexagonal com vidro) e `globe` (globo opalino), brilho emissivo calibrável e conectores `head-socket-*`/`ground-anchor`, 6 presets (incluindo Modelo Base Neutro), 4 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação GLB round-trip e inspeção visual WebGL.
 - [x] **Geladeira (`appliances.refrigerator`)**: layouts `single`, `duplex` e `side-by-side`, carcaça isolada oca com revestimento sanitário interno, prateleiras de vidro temperado + gavetão hortifrúti, portas articuladas (`0°–110°`) com gaxetas magnéticas, dobradiças em LOD0, 3 estilos de puxador (`bar`, `recessed`, `integrated`) e dispenser frontal de água/gelo opcional em `side-by-side`, 6 presets (incluindo Modelo Base Neutro), 4 estilos implementados, LOD0–2, 5 seeds fixas + 100 seeds property-based, exportação GLB round-trip e inspeção visual WebGL.
-- [ ] Estilos artísticos planejados: `realistic-low-poly`, `hand-painted`, `toon-fantasy`.
 
-## P1 — Expansão universal
+## Próxima etapa (antes da P1) — Novos estilos artísticos universais
+
+Antes de iniciar a expansão de famílias **P1**, o foco passa a ser a criação e validação de novos estilos artísticos aplicados de ponta a ponta (geometria, materiais/texturas procedurais, shaders de viewport, LODs, exportadores e testes):
+
+- [x] **Estilo universal 1 — Retrofuturista (`retro-futurist`, Space-Age / Atompunk)**: implementado de ponta a ponta nas **12 famílias P0** (`table`, `barrel`, `chair`, `crate`, `bottle`, `shelf`, `cabinet`, `park-bench`, `street-bin`, `street-light`, `refrigerator` e `monitor`), com shell creme acetinado (`#e6dac4`), acentos laranja queimado (`#ca4b16`/`#c94d1c`), molduras e pés cônicos/tulipas cromados (`#ccd3da`), aletas âmbar emissivas de 3 fendas (`#ffb347`), vidro água-translúcido (`#88c2bd`, preservado em `BLEND` no GLB), visor cósmico Saturno procedural (`space-cosmos`), exportação `Ke` no OBJ/MTL, verificação WebGL em 0 erros e suíte dedicada `tests/retro-futurist-style.test.ts`.
+- [ ] **Aplicação universal dos demais estilos planejados nas 12 famílias P0 existentes**: os próximos estilos (incluindo `realistic-low-poly`, `hand-painted`, `toon-fantasy` e novos estilos definidos pelo mantenedor) devem seguir o mesmo padrão de integração completa em todas as 12 famílias P0, preservando pivô, bounds, conectores, apoios e orçamentos.
+- [ ] **Extensão obrigatória para novos props (P1–P3)**: todo estilo aprovado nesta etapa (a começar por `retro-futurist`) passa a integrar o contrato base de geração, rendering, catálogo e testes (`tests/core-architecture.test.ts` e suítes por família), sendo herdado e validado obrigatoriamente por cada nova família P1–P3 desde o primeiro vertical slice.
+
+## P1 — Expansão universal (após conclusão dos estilos artísticos)
 
 - [ ] Demais móveis, utensílios, eletrônicos, luminárias, recipientes, sinalização, armazenamento e ferramentas P1 do catálogo.
 - [ ] Peças articuladas, encaixes empilháveis e de parede; kits coerentes de interior, escritório e rua.
@@ -50,4 +57,4 @@ Estado atual: **Fundação F0 + todas as 12 famílias P0 entregues e validadas**
 
 ## Ordem de trabalho
 
-Uma fatia vertical por PR. Escrever ou revisar ficha L3 antes da implementação de cada família que entrar na fila. Atualizar caixas acima somente com evidências (teste, benchmark, inspeção visual ou aprovação). Documentar bloqueios aqui, não em cópias do catálogo.
+Uma fatia vertical por PR. Concluída a biblioteca P0 (12 famílias), a sequência imediata antes da P1 é entregar novos estilos artísticos para os 12 props existentes e incorporá-los ao contrato de todos os novos props futuros. Ao iniciar cada família P1–P3, escrever ou revisar ficha L3 antes da implementação. Atualizar caixas acima somente com evidências (teste, benchmark, inspeção visual ou aprovação). Documentar bloqueios aqui, não em cópias do catálogo.

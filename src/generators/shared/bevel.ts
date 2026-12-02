@@ -47,9 +47,14 @@ export function resolveBevelProfile(config: BevelProfileConfig): ResolvedBevel {
   if (config.lod === 2) {
     segments = 1;
   } else if (config.lod === 1) {
-    segments = config.style === 'cartoon-cozy' ? 2 : 1;
+    segments = config.style === 'cartoon-cozy' || config.style === 'retro-futurist' ? 2 : 1;
   } else {
-    segments = config.style === 'cartoon-cozy' ? 3 : config.style === 'stylized-hq' ? 2 : 2;
+    segments =
+      config.style === 'cartoon-cozy' || config.style === 'retro-futurist'
+        ? 3
+        : config.style === 'stylized-hq'
+          ? 2
+          : 2;
   }
 
   const samples: BevelProfileSample[] = [];

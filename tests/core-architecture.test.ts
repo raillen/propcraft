@@ -197,12 +197,18 @@ describe('Architecture & Clean Code Gates', () => {
     assert.deepEqual(violations, [], `Clean code violations:\n${violations.join('\n')}`);
   });
 
-  it('exposes strictly the 7 official artistic styles (4 implemented, 3 planned) with zero Voxel or Faceted styles', () => {
-    assert.equal(ARTISTIC_STYLES.length, 7);
+  it('exposes strictly the 8 official artistic styles (5 implemented, 3 planned) with zero Voxel or Faceted styles', () => {
+    assert.equal(ARTISTIC_STYLES.length, 8);
     const implemented = ARTISTIC_STYLES.filter((s) => s.isImplemented).map((s) => s.id);
     const planned = ARTISTIC_STYLES.filter((s) => !s.isImplemented).map((s) => s.id);
 
-    assert.deepEqual(implemented, ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1']);
+    assert.deepEqual(implemented, [
+      'realistic-pbr',
+      'stylized-hq',
+      'cartoon-cozy',
+      'retro-ps1',
+      'retro-futurist',
+    ]);
     assert.deepEqual(planned, ['realistic-low-poly', 'hand-painted', 'toon-fantasy']);
 
     for (const style of ARTISTIC_STYLES) {

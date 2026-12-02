@@ -1,6 +1,7 @@
 import {
   computeMeshBounds,
   degreesToRadians,
+  mergeMeshes,
   rotateMeshEulerXYZ,
   translateMesh,
 } from '../../../core/geometry/mesh-math';
@@ -21,6 +22,11 @@ import {
   type MonitorUnitPlacement,
 } from '../../../model/families/electronics/monitor';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  buildAmberLightClusterMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import {
   buildCrtDisplayHead,
   buildCurvedDisplayHead,
@@ -136,7 +142,11 @@ function createMonitorMaterials(
   const isMetalStand =
     p.standMaterial.startsWith('metal-') || p.standMaterial === 'fantasy-ornate';
 
-  const body: PartMaterialSpec = {
+  const isRetro = recipe.style === 'retro-futurist';
+  const useCosmosScreen =
+    isRetro && (p.screenState === 'off' || p.screenState === 'generic-ui');
+
+  const bodyRaw: PartMaterialSpec = {
     preset: p.bodyMaterial,
     baseColor: p.bodyColor,
     roughness: p.bodyRoughness,
@@ -149,8 +159,9 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.body'),
   };
+  const body = harmonizeRetroFuturistMaterial(recipe.style, 'orange-accent', bodyRaw);
 
-  const bezel: PartMaterialSpec = {
+  const bezelRaw: PartMaterialSpec = {
     preset: p.bezelMaterial,
     baseColor: p.bezelColor,
     roughness: Math.min(0.88, p.bodyRoughness + 0.04),
@@ -163,24 +174,29 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.bezel'),
   };
+  const bezel = harmonizeRetroFuturistMaterial(recipe.style, 'cream-shell', bezelRaw);
 
-  const display: PartMaterialSpec = {
-    preset: 'display-glass',
-    baseColor: resolveScreenBaseColor(p),
-    roughness: isCrt ? 0.1 : 0.2,
-    metalness: 0.04,
-    textureScale: 1.0,
-    wear: 0,
-    rust: 0,
-    colorVariation: 0,
-    finish: 'gloss',
-    grainDirection: 'horizontal',
-    tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
-    screenPattern: p.screenState,
-    emissiveIntensity: resolveScreenEmissive(p),
-  };
+  const display: PartMaterialSpec = useCosmosScreen
+    ? createRetroFuturistMaterial('cosmos-screen', {
+        tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
+      })
+    : {
+        preset: 'display-glass',
+        baseColor: resolveScreenBaseColor(p),
+        roughness: isCrt ? 0.1 : 0.2,
+        metalness: 0.04,
+        textureScale: 1.0,
+        wear: 0,
+        rust: 0,
+        colorVariation: 0,
+        finish: 'gloss',
+        grainDirection: 'horizontal',
+        tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
+        screenPattern: p.screenState,
+        emissiveIntensity: resolveScreenEmissive(p),
+      };
 
-  const stand: PartMaterialSpec = {
+  const standRaw: PartMaterialSpec = {
     preset: p.standMaterial,
     baseColor: p.standColor,
     roughness: Math.max(0.14, p.bodyRoughness - (isMetalStand ? 0.14 : 0)),
@@ -193,8 +209,9 @@ function createMonitorMaterials(
     grainDirection: 'vertical',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.stand'),
   };
+  const stand = harmonizeRetroFuturistMaterial(recipe.style, 'chrome-trim', standRaw);
 
-  const accent: PartMaterialSpec = {
+  const accentRaw: PartMaterialSpec = {
     preset: p.standMaterial === 'plastic-molded' ? 'metal-iron' : p.standMaterial,
     baseColor: p.displayType === 'broadcast-pvm' ? '#c8d0d8' : p.standColor,
     roughness: 0.28,
@@ -207,6 +224,7 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.accent'),
   };
+  const accent = harmonizeRetroFuturistMaterial(recipe.style, 'chrome-trim', accentRaw);
 
   return { body, bezel, display, stand, accent };
 }
@@ -441,6 +459,46 @@ export function generateMonitorAsset(
   let bezelMesh = placeHeadMesh(head.bezelMesh);
   let screenMesh = placeHeadMesh(head.screenMesh);
   let accentMesh = head.accentMesh ? placeHeadMesh(head.accentMesh) : null;
+  let amberRecessMesh: MeshData | null = null;
+  let amberGlowMesh: MeshData | null = null;
+  let amberBezelMesh: MeshData | null = null;
+
+  if (style === 'retro-futurist' && lod < 2 && isCrt && p.bodyDepthMeters >= 0.18) {
+    const slotLen = Math.min(0.085, head.outerHeight * 0.24);
+    const cluster = buildAmberLightClusterMesh({
+      orientation: 'vertical',
+      slotCount: 3,
+      slotLengthMeters: slotLen,
+      slotWidthMeters: 0.0085,
+      slotDepthMeters: 0.007,
+      withChromeSurround: lod === 0,
+      lod,
+      style,
+    });
+    const flankX = head.outerWidth * 0.5 - 0.002;
+    const flankZ = -Math.max(0.05, p.bodyDepthMeters * 0.12);
+    amberRecessMesh = placeHeadMesh(
+      mergeMeshes([
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), -flankX, 0, flankZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), flankX, 0, flankZ),
+      ]),
+    );
+    amberGlowMesh = placeHeadMesh(
+      mergeMeshes([
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -flankX, 0, flankZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), flankX, 0, flankZ),
+      ]),
+    );
+    if (cluster.bezelMesh) {
+      amberBezelMesh = placeHeadMesh(
+        mergeMeshes([
+          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, -Math.PI * 0.5, 0), -flankX, 0, flankZ),
+          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, Math.PI * 0.5, 0), flankX, 0, flankZ),
+        ]),
+      );
+    }
+  }
+
   const standMesh = stand.standMesh;
 
   if (p.standStyle !== 'wall') {
@@ -454,6 +512,15 @@ export function generateMonitorAsset(
       screenMesh = translateMesh(screenMesh, 0, liftDelta, 0);
       if (accentMesh) {
         accentMesh = translateMesh(accentMesh, 0, liftDelta, 0);
+      }
+      if (amberRecessMesh) {
+        amberRecessMesh = translateMesh(amberRecessMesh, 0, liftDelta, 0);
+      }
+      if (amberGlowMesh) {
+        amberGlowMesh = translateMesh(amberGlowMesh, 0, liftDelta, 0);
+      }
+      if (amberBezelMesh) {
+        amberBezelMesh = translateMesh(amberBezelMesh, 0, liftDelta, 0);
       }
     }
   }
@@ -500,6 +567,34 @@ export function generateMonitorAsset(
       material: materials.accent,
       mesh: accentMesh,
     });
+  }
+  if (amberRecessMesh && amberGlowMesh) {
+    assembly.addPart({
+      partId: 'monitor.amber-recess',
+      parentId: 'monitor.chassis',
+      label: 'Side Louver Recess',
+      materialSlot: 'bezel',
+      material: createRetroFuturistMaterial('dark-recess'),
+      mesh: amberRecessMesh,
+    });
+    assembly.addPart({
+      partId: 'monitor.amber-lights',
+      parentId: 'monitor.chassis',
+      label: 'Side Amber Glow Louvers',
+      materialSlot: 'display',
+      material: createRetroFuturistMaterial('amber-glow'),
+      mesh: amberGlowMesh,
+    });
+    if (amberBezelMesh) {
+      assembly.addPart({
+        partId: 'monitor.amber-bezel',
+        parentId: 'monitor.chassis',
+        label: 'Side Louver Chrome Trim',
+        materialSlot: 'stand',
+        material: materials.stand,
+        mesh: amberBezelMesh,
+      });
+    }
   }
 
   assembly.addConnector({

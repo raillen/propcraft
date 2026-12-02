@@ -136,6 +136,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       const opacity = spec.opacity !== undefined ? Math.max(0.08, Math.min(1, spec.opacity)) : 1;
       const isTranslucent = opacity < 0.99;
 
+      const isRetroFuturistStyle = style === 'retro-futurist';
       const clearcoat = isClearGlass
         ? 1.0
         : isDisplayGlass
@@ -147,7 +148,9 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             : isFabric || isCork
               ? 0.0
               : spec.finish === 'gloss'
-                ? 0.72
+                ? isRetroFuturistStyle
+                  ? 0.78
+                  : 0.72
                 : spec.finish === 'satin'
                   ? isPolymerOrStone
                     ? 0.34
@@ -166,7 +169,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             : isCeramic
               ? baseBump * 0.45
               : spec.preset === 'plastic-molded'
-                ? baseBump * 0.45
+                ? baseBump * (isRetroFuturistStyle ? 0.2 : 0.45)
                 : spec.preset === 'stone-marble'
                   ? baseBump * 0.35
                   : isFabric
@@ -206,11 +209,13 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             ? 0.08
             : isCeramic
               ? 0.12
-              : spec.preset === 'stone-marble'
-                ? 0.14
-                : isLeather
-                  ? 0.52
-                  : 0.24,
+              : isRetroFuturistStyle && spec.finish === 'gloss'
+                ? 0.1
+                : spec.preset === 'stone-marble'
+                  ? 0.14
+                  : isLeather
+                    ? 0.52
+                    : 0.24,
         ior: isClearGlass ? 1.52 : 1.48,
         reflectivity: isClearGlass ? 0.96 : 0.5,
         transparent: isTranslucent,
@@ -224,7 +229,9 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             ? 0.72
             : isFabric
               ? 0.75
-              : 1.0,
+              : isRetroFuturistStyle
+                ? 1.15
+                : 1.0,
         wireframe,
         emissive: isHighlighted
           ? new THREE.Color(0xd97706)

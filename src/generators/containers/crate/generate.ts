@@ -25,6 +25,12 @@ import {
 } from '../../../model/families/containers/crate';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildChromePerimeterBezelMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -256,26 +262,35 @@ export function generateCrateAsset(
   const wallYTop = wallYBottom + usableWallH;
 
   const isPs1 = style === 'retro-ps1';
+  const isRetro = style === 'retro-futurist';
   const baseBevel = isPs1 || lod >= 1 ? 0 : Math.min(0.002, wallT * 0.12);
 
   const bodyMaterialSlot = p.variant === 'cardboard' ? 'cardboard' : p.variant === 'plastic' ? 'plastic' : 'wood';
-  const bodyMatHorizontal = buildMaterialSpec(
-    p.bodyMaterial,
-    p.bodyColor,
-    p.bodyRoughness,
-    0.0,
-    p,
-    'horizontal',
-    bodyRng.nextInt(1, 999_999),
+  const bodyMatHorizontal = harmonizeRetroFuturistMaterial(
+    style,
+    'cream-shell',
+    buildMaterialSpec(
+      p.bodyMaterial,
+      p.bodyColor,
+      p.bodyRoughness,
+      0.0,
+      p,
+      'horizontal',
+      bodyRng.nextInt(1, 999_999),
+    ),
   );
-  const bodyMatVertical = buildMaterialSpec(
-    p.bodyMaterial,
-    p.bodyColor,
-    p.bodyRoughness,
-    0.0,
-    p,
-    'vertical',
-    bodyRng.nextInt(1, 999_999),
+  const bodyMatVertical = harmonizeRetroFuturistMaterial(
+    style,
+    'cream-shell',
+    buildMaterialSpec(
+      p.bodyMaterial,
+      p.bodyColor,
+      p.bodyRoughness,
+      0.0,
+      p,
+      'vertical',
+      bodyRng.nextInt(1, 999_999),
+    ),
   );
   const trimDesc = getMaterialPresetDescriptor(p.trimMaterial);
   const trimRoughness =
@@ -284,28 +299,36 @@ export function generateCrateAsset(
       : p.variant === 'plastic'
         ? clamp(p.bodyRoughness - 0.04, 0.2, 0.8)
         : clamp(p.bodyRoughness + 0.02, 0.2, 0.92);
-  const trimMat = buildMaterialSpec(
-    p.trimMaterial,
-    p.trimColor,
-    trimRoughness,
-    trimDesc.category === 'metal' ? p.hardwareMetalness : trimDesc.defaultMetalness,
-    p,
-    'vertical',
-    trimRng.nextInt(1, 999_999),
+  const trimMat = harmonizeRetroFuturistMaterial(
+    style,
+    'orange-accent',
+    buildMaterialSpec(
+      p.trimMaterial,
+      p.trimColor,
+      trimRoughness,
+      trimDesc.category === 'metal' ? p.hardwareMetalness : trimDesc.defaultMetalness,
+      p,
+      'vertical',
+      trimRng.nextInt(1, 999_999),
+    ),
   );
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
   const hwRoughness =
     hwDesc.category === 'metal' ? clamp(hwDesc.defaultRoughness + p.wearRatio * 0.16, 0.14, 0.85) : clamp(hwDesc.defaultRoughness, 0.2, 0.85);
   const hwMetalness = hwDesc.category === 'metal' ? p.hardwareMetalness : 0.0;
-  const hardwareMat = buildMaterialSpec(
-    p.hardwareMaterial,
-    p.hardwareColor,
-    hwRoughness,
-    hwMetalness,
-    p,
-    'horizontal',
-    hardwareRng.nextInt(1, 999_999),
+  const hardwareMat = harmonizeRetroFuturistMaterial(
+    style,
+    'chrome-trim',
+    buildMaterialSpec(
+      p.hardwareMaterial,
+      p.hardwareColor,
+      hwRoughness,
+      hwMetalness,
+      p,
+      'horizontal',
+      hardwareRng.nextInt(1, 999_999),
+    ),
   );
 
   // 1. Bottom floor panel (flush at Y = 0)
@@ -456,8 +479,8 @@ export function generateCrateAsset(
           buildRectBoxMesh(spanX, cleatW, cleatOut, 0, wallYTop - cleatW, faceZ, cleatBevel, lod, style),
         );
 
-        // Diagonal timber cross-brace flush inside front & back frame rectangle at LOD0 and LOD1
-        if (lod < 2 && spanX > 0.08 && usableWallH - cleatW * 2 > 0.06) {
+        // Diagonal timber cross-brace flush inside front & back frame rectangle at LOD0 and LOD1 (omitted on Space-Age retro-futurist)
+        if (lod < 2 && !isRetro && spanX > 0.08 && usableWallH - cleatW * 2 > 0.06) {
           const braceW = clamp(cleatW * 0.82, 0.018, 0.036);
           const diagHalfX = Math.max(0.02, spanX * 0.5 - braceW * 0.25);
           const diagY0 = cleatW + braceW * 0.25;
@@ -493,8 +516,8 @@ export function generateCrateAsset(
           buildRectBoxMesh(cleatOut, cleatW, spanZ, faceX, wallYTop - cleatW, 0, cleatBevel, lod, style),
         );
 
-        // Side diagonal braces flush inside left & right frame at LOD0 (dropped on retro-ps1 & LOD1+)
-        if (lod === 0 && !isPs1 && spanZ > 0.1 && usableWallH - cleatW * 2 > 0.08) {
+        // Side diagonal braces flush inside left & right frame at LOD0 (dropped on retro-ps1, retro-futurist & LOD1+)
+        if (lod === 0 && !isPs1 && !isRetro && spanZ > 0.1 && usableWallH - cleatW * 2 > 0.08) {
           const braceW = clamp(cleatW * 0.78, 0.016, 0.034);
           const diagHalfZ = Math.max(0.02, spanZ * 0.5 - braceW * 0.25);
           const diagY0 = cleatW + braceW * 0.25;
@@ -734,12 +757,16 @@ export function generateCrateAsset(
         }
       }
 
-      // Intermediate ribs along front and back walls
+      // Intermediate ribs along front and back walls (kept on back only under retro-futurist so front holds molded bezel & indicator)
       for (let i = 1; i < frontRibCount; i += 1) {
         const t = i / frontRibCount;
         const rx = -halfW + t * p.widthMeters;
+        if (!isRetro) {
+          rimPieces.push(
+            buildRectBoxMesh(ribThick, ribH, ribOut, rx, 0.002, halfD + ribOut * 0.5, 0, lod, style),
+          );
+        }
         rimPieces.push(
-          buildRectBoxMesh(ribThick, ribH, ribOut, rx, 0.002, halfD + ribOut * 0.5, 0, lod, style),
           buildRectBoxMesh(ribThick, ribH, ribOut, rx, 0.002, -(halfD + ribOut * 0.5), 0, lod, style),
         );
       }
@@ -758,8 +785,12 @@ export function generateCrateAsset(
       // Horizontal mid-belt rib on front/back at LOD0 for authentic Euro-crate grid rigidity
       if (lod === 0 && !isPs1 && ribH > 0.14) {
         const midY = wallYBottom + usableWallH * 0.44;
+        if (!isRetro) {
+          rimPieces.push(
+            buildRectBoxMesh(p.widthMeters, ribThick, ribOut, 0, midY, halfD + ribOut * 0.5, 0, lod, style),
+          );
+        }
         rimPieces.push(
-          buildRectBoxMesh(p.widthMeters, ribThick, ribOut, 0, midY, halfD + ribOut * 0.5, 0, lod, style),
           buildRectBoxMesh(p.widthMeters, ribThick, ribOut, 0, midY, -(halfD + ribOut * 0.5), 0, lod, style),
         );
       }
@@ -1031,6 +1062,85 @@ export function generateCrateAsset(
       material: hardwareMat,
       mesh: mergeMeshes(hingeHardwareMeshes),
     });
+  }
+
+  // 3b. Retro-Futurist front chrome perimeter bezel & warm-amber status indicator cluster (LOD0/1 only -> preserves LOD2 <= 300 tris)
+  if (isRetro && lod < 2 && p.widthMeters >= 0.22 && usableWallH >= 0.12) {
+    const frontCleatClearX =
+      p.variant === 'wood' && p.hasReinforcements
+        ? clamp(Math.min(p.widthMeters * 0.095, p.heightMeters * 0.15), 0.022, 0.048) * 2.4
+        : clamp(wallT * 1.5, 0.02, 0.045);
+    const bezelW = Math.max(0.08, p.widthMeters - frontCleatClearX - 0.02);
+    const topClearY =
+      p.variant === 'plastic'
+        ? clamp(usableWallH * 0.16, 0.02, 0.04)
+        : clamp(usableWallH * 0.18, 0.02, 0.048);
+    const bezelH = Math.max(0.04, usableWallH - topClearY - 0.02);
+    const bezelCenterY = wallYBottom + (usableWallH - topClearY) * 0.5;
+    const trimDepth = 0.007;
+    const frontBezel = translateMesh(
+      buildChromePerimeterBezelMesh({
+        widthMeters: bezelW,
+        spanMeters: bezelH,
+        trimThicknessMeters: clamp(Math.min(bezelW, bezelH) * 0.08, 0.005, 0.011),
+        trimDepthMeters: trimDepth,
+        cornerRadiusMeters: Math.min(bezelW, bezelH) * 0.22,
+        orientation: 'xy',
+        lod,
+        style,
+      }),
+      0,
+      bezelCenterY,
+      halfD - trimDepth * 0.35,
+    );
+    assembly.addPart({
+      partId: 'crate-chrome-bezel',
+      parentId: 'wall-front',
+      label: 'Front Chrome Perimeter Bezel',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: frontBezel,
+      pivot: [0, bezelCenterY, halfD],
+    });
+
+    if (bezelW >= 0.12 && bezelH >= 0.055) {
+      const slotLen = clamp(bezelW * 0.34, 0.036, 0.078);
+      const slotWidth = clamp(bezelH * 0.14, 0.007, 0.012);
+      const slotDepth = clamp(wallT * 0.45, 0.005, 0.008);
+      const amber = buildAmberLightClusterMesh({
+        orientation: 'horizontal',
+        slotCount: 3,
+        slotLengthMeters: slotLen,
+        slotWidthMeters: slotWidth,
+        slotDepthMeters: slotDepth,
+        withChromeSurround: false,
+        lod,
+        style,
+      });
+      const zFace = halfD - 0.0012;
+      assembly.addPart({
+        partId: 'crate-amber-recess',
+        parentId: 'wall-front',
+        label: 'Cargo Status Indicator Recess',
+        materialSlot: 'dark-recess',
+        material: createRetroFuturistMaterial('dark-recess', {
+          tintSeed: bodyRng.seedInt ^ 0x2a14,
+        }),
+        mesh: translateMesh(amber.darkPocketMesh, 0, bezelCenterY, zFace),
+        pivot: [0, bezelCenterY, halfD],
+      });
+      assembly.addPart({
+        partId: 'crate-amber-lights',
+        parentId: 'crate-amber-recess',
+        label: 'Warm Amber Cargo Lights',
+        materialSlot: 'amber-glow',
+        material: createRetroFuturistMaterial('amber-glow', {
+          tintSeed: bodyRng.seedInt ^ 0x5d82,
+        }),
+        mesh: translateMesh(amber.glowLensMesh, 0, bezelCenterY, zFace),
+        pivot: [0, bezelCenterY, halfD],
+      });
+    }
   }
 
   // 4. Semantic Connectors, Support Surfaces & Ground Contacts (per docs/props/specs/crate.md)

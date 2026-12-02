@@ -25,6 +25,10 @@ import {
   buildHollowContourSkirtMesh,
 } from '../../shared/panel';
 import {
+  buildChromePerimeterBezelMesh,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
+import {
   buildChairArmrestsAssembly,
   buildChairBackrestAssembly,
 } from './back-and-arms';
@@ -52,7 +56,7 @@ export function generateChairAsset(
   const isMetalFrame =
     params.frameMaterial.startsWith('metal-') || params.frameMaterial === 'fantasy-ornate';
 
-  const seatMaterial: PartMaterialSpec = {
+  const rawSeatMaterial: PartMaterialSpec = {
     preset: params.seatMaterial,
     baseColor: params.seatColor,
     roughness:
@@ -79,7 +83,7 @@ export function generateChairAsset(
     tintSeed: seatSeed,
   };
 
-  const frameMaterial: PartMaterialSpec = {
+  const rawFrameMaterial: PartMaterialSpec = {
     preset: params.frameMaterial,
     baseColor: params.frameColor,
     roughness: params.roughness,
@@ -98,7 +102,7 @@ export function generateChairAsset(
     tintSeed: frameSeed,
   };
 
-  const upholsteryMaterial: PartMaterialSpec = {
+  const rawUpholsteryMaterial: PartMaterialSpec = {
     preset: params.upholstery === 'leather' ? 'leather-grain' : 'fabric-woven',
     baseColor: params.upholsteryColor,
     roughness: params.upholstery === 'leather' ? 0.58 : 0.88,
@@ -112,7 +116,7 @@ export function generateChairAsset(
     tintSeed: upholsterySeed,
   };
 
-  const hardwareMaterial: PartMaterialSpec = {
+  const rawHardwareMaterial: PartMaterialSpec = {
     preset: params.hardwareMaterial,
     baseColor: params.hardwareColor,
     roughness:
@@ -130,6 +134,15 @@ export function generateChairAsset(
     grainDirection: 'horizontal',
     tintSeed: hardwareSeed,
   };
+
+  const seatMaterial = harmonizeRetroFuturistMaterial(style, 'cream-shell', rawSeatMaterial);
+  const frameMaterial = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawFrameMaterial);
+  const upholsteryMaterial = harmonizeRetroFuturistMaterial(
+    style,
+    'orange-fabric',
+    rawUpholsteryMaterial,
+  );
+  const hardwareMaterial = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMaterial);
 
   const builder = createAssemblyBuilder();
 
@@ -223,6 +236,29 @@ export function generateChairAsset(
       material: params.backStyle === 'gaming-bucket' && hasUpholstery ? frameMaterial : seatMaterial,
       mesh: seatMesh,
       pivot: [0, seatBottomY, 0],
+    });
+  }
+
+  // Space-Age brushed-chrome continuous rim bezel hugging the seat shell (LOD0/1)
+  if (style === 'retro-futurist' && !isBeachSlingSeat && lod < 2) {
+    const rimDepth = Math.max(0.008, seatPanThick * 0.65);
+    const rimBezel = buildChromePerimeterBezelMesh({
+      widthMeters: params.seatWidthMeters + 0.002,
+      spanMeters: params.seatDepthMeters + 0.002,
+      trimThicknessMeters: 0.005,
+      trimDepthMeters: rimDepth,
+      cornerRadiusMeters: seatCornerRadius,
+      orientation: 'xz',
+      lod,
+      style,
+    });
+    builder.addPart({
+      partId: 'seat-chrome-rim',
+      parentId: 'seat',
+      label: 'Space-Age Chrome Seat Bezel',
+      materialSlot: 'hardware',
+      material: hardwareMaterial,
+      mesh: translateMesh(rimBezel, 0, seatBottomY + (seatPanThick - rimDepth) * 0.5, 0),
     });
   }
 

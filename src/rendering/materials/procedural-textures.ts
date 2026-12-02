@@ -433,13 +433,43 @@ export function buildProceduralTextureSet(
       albedoCtx.fillStyle = grad;
       albedoCtx.fillRect(0, 0, size, size);
     } else if (pattern === 'solid-color') {
-      albedoCtx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
-      albedoCtx.fillRect(0, 0, size, size);
-      const vig = albedoCtx.createRadialGradient(size * 0.5, size * 0.5, size * 0.2, size * 0.5, size * 0.5, size * 0.72);
-      vig.addColorStop(0, 'rgba(255,255,255,0.08)');
-      vig.addColorStop(1, 'rgba(0,0,0,0.34)');
-      albedoCtx.fillStyle = vig;
-      albedoCtx.fillRect(0, 0, size, size);
+      const glowLevel = spec.emissiveIntensity ?? 0;
+      if (glowLevel > 0.85) {
+        const innerR = clampByte(baseR + (255 - baseR) * 0.65);
+        const innerG = clampByte(baseG + (246 - baseG) * 0.65);
+        const innerB = clampByte(baseB + (210 - baseB) * 0.65);
+        const outerR = clampByte(baseR * 0.78);
+        const outerG = clampByte(baseG * 0.56);
+        const outerB = clampByte(baseB * 0.36);
+        const rad = albedoCtx.createRadialGradient(
+          size * 0.5,
+          size * 0.5,
+          size * 0.08,
+          size * 0.5,
+          size * 0.5,
+          size * 0.66,
+        );
+        rad.addColorStop(0, `rgb(${innerR},${innerG},${innerB})`);
+        rad.addColorStop(0.58, `rgb(${baseR},${baseG},${baseB})`);
+        rad.addColorStop(1, `rgb(${outerR},${outerG},${outerB})`);
+        albedoCtx.fillStyle = rad;
+        albedoCtx.fillRect(0, 0, size, size);
+      } else {
+        albedoCtx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+        albedoCtx.fillRect(0, 0, size, size);
+        const vig = albedoCtx.createRadialGradient(
+          size * 0.5,
+          size * 0.5,
+          size * 0.2,
+          size * 0.5,
+          size * 0.5,
+          size * 0.72,
+        );
+        vig.addColorStop(0, 'rgba(255,255,255,0.08)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+        albedoCtx.fillStyle = vig;
+        albedoCtx.fillRect(0, 0, size, size);
+      }
     } else if (pattern === 'generic-ui') {
       // Modern dark-mode studio workspace (generic non-trademarked UI layout)
       albedoCtx.fillStyle = '#0f1722';
@@ -674,6 +704,115 @@ export function buildProceduralTextureSet(
       for (let sy = 0; sy < size; sy += 3) {
         albedoCtx.fillRect(0, sy, size, 1);
       }
+    } else if (pattern === 'space-cosmos') {
+      // Mid-century Space-Age starry cosmic teal backdrop with glowing ringed Saturn planet
+      const skyGrad = albedoCtx.createLinearGradient(0, 0, size, size);
+      skyGrad.addColorStop(0, '#133544');
+      skyGrad.addColorStop(0.55, '#1e4d5e');
+      skyGrad.addColorStop(1, '#2b6778');
+      albedoCtx.fillStyle = skyGrad;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Soft celestial radial aura around central Saturn
+      const cx = size * 0.5;
+      const cy = size * 0.52;
+      const nebula = albedoCtx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.46);
+      nebula.addColorStop(0, 'rgba(154, 232, 228, 0.28)');
+      nebula.addColorStop(0.55, 'rgba(72, 168, 178, 0.14)');
+      nebula.addColorStop(1, 'rgba(19, 53, 68, 0)');
+      albedoCtx.fillStyle = nebula;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Starry field & 4-point Space-Age starburst sparkles
+      for (let i = 0; i < 42; i += 1) {
+        const sx = rng.nextRange(12, size - 12);
+        const sy = rng.nextRange(12, size - 12);
+        const r = rng.nextRange(0.9, 2.2);
+        albedoCtx.fillStyle = i % 5 === 0 ? 'rgba(255, 244, 198, 0.92)' : 'rgba(220, 250, 248, 0.78)';
+        albedoCtx.beginPath();
+        albedoCtx.arc(sx, sy, r, 0, Math.PI * 2);
+        albedoCtx.fill();
+      }
+      const sparkles: readonly [number, number, number][] = [
+        [size * 0.18, size * 0.22, 11],
+        [size * 0.82, size * 0.24, 13],
+        [size * 0.22, size * 0.78, 9],
+        [size * 0.84, size * 0.74, 10],
+      ];
+      for (const [sx, sy, arm] of sparkles) {
+        albedoCtx.fillStyle = 'rgba(255, 246, 206, 0.95)';
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(sx, sy - arm);
+        albedoCtx.lineTo(sx + 2.4, sy - 2.4);
+        albedoCtx.lineTo(sx + arm, sy);
+        albedoCtx.lineTo(sx + 2.4, sy + 2.4);
+        albedoCtx.lineTo(sx, sy + arm);
+        albedoCtx.lineTo(sx - 2.4, sy + 2.4);
+        albedoCtx.lineTo(sx - arm, sy);
+        albedoCtx.lineTo(sx - 2.4, sy - 2.4);
+        albedoCtx.closePath();
+        albedoCtx.fill();
+      }
+
+      const planetR = size * 0.18;
+      // Back half of tilted elliptical ring (drawn behind planet)
+      albedoCtx.save();
+      albedoCtx.translate(cx, cy);
+      albedoCtx.rotate(-0.42);
+      albedoCtx.strokeStyle = 'rgba(232, 246, 240, 0.84)';
+      albedoCtx.lineWidth = 6.5;
+      albedoCtx.beginPath();
+      albedoCtx.ellipse(0, 0, planetR * 1.95, planetR * 0.5, 0, Math.PI, Math.PI * 2);
+      albedoCtx.stroke();
+      albedoCtx.strokeStyle = 'rgba(255, 198, 110, 0.7)';
+      albedoCtx.lineWidth = 2.6;
+      albedoCtx.beginPath();
+      albedoCtx.ellipse(0, 0, planetR * 1.68, planetR * 0.42, 0, Math.PI, Math.PI * 2);
+      albedoCtx.stroke();
+      albedoCtx.restore();
+
+      // Planet sphere with warm atmospheric limb shading
+      const planetGrad = albedoCtx.createRadialGradient(
+        cx - planetR * 0.34,
+        cy - planetR * 0.34,
+        planetR * 0.14,
+        cx,
+        cy,
+        planetR * 1.15,
+      );
+      planetGrad.addColorStop(0, '#c6f6f0');
+      planetGrad.addColorStop(0.55, '#6ec5c4');
+      planetGrad.addColorStop(1, '#265c6b');
+      albedoCtx.fillStyle = planetGrad;
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, planetR, 0, Math.PI * 2);
+      albedoCtx.fill();
+
+      // Subtle atmospheric latitude stripes clipped inside sphere
+      albedoCtx.save();
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, planetR, 0, Math.PI * 2);
+      albedoCtx.clip();
+      albedoCtx.fillStyle = 'rgba(255, 252, 236, 0.16)';
+      albedoCtx.fillRect(cx - planetR, cy - planetR * 0.42, planetR * 2, 5);
+      albedoCtx.fillRect(cx - planetR, cy + planetR * 0.18, planetR * 2, 4);
+      albedoCtx.restore();
+
+      // Front half of tilted Saturn ring passing across planet face
+      albedoCtx.save();
+      albedoCtx.translate(cx, cy);
+      albedoCtx.rotate(-0.42);
+      albedoCtx.strokeStyle = 'rgba(242, 252, 246, 0.94)';
+      albedoCtx.lineWidth = 6.5;
+      albedoCtx.beginPath();
+      albedoCtx.ellipse(0, 0, planetR * 1.95, planetR * 0.5, 0, 0, Math.PI);
+      albedoCtx.stroke();
+      albedoCtx.strokeStyle = 'rgba(255, 198, 110, 0.85)';
+      albedoCtx.lineWidth = 2.6;
+      albedoCtx.beginPath();
+      albedoCtx.ellipse(0, 0, planetR * 1.68, planetR * 0.42, 0, 0, Math.PI);
+      albedoCtx.stroke();
+      albedoCtx.restore();
     }
     // Display glass is optically smooth (flat neutral bump & low uniform roughness)
     bumpCtx.fillStyle = 'rgb(128,128,128)';

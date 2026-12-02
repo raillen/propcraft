@@ -25,6 +25,12 @@ import {
 } from '../../../model/families/street/park-bench';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildSpunTrumpetBaseMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 function clamp(v: number, min: number, max: number): number {
@@ -163,11 +169,43 @@ function buildSideFrameMesh(
       }),
     );
 
-    // Cast-iron ground anchor footpads flush on Y=0
-    parts.push(
-      buildBox(0.068, padH, 0.082, xPos, 0, legFrontZ + footFlare, 0.002, lod, style),
-      buildBox(0.068, padH, 0.082, xPos, 0, legRearZ - footFlare * 1.4, 0.002, lod, style),
-    );
+    // Cast-iron ground anchor footpads (or flared Space-Age chrome foot discs) flush on Y=0
+    if (style === 'retro-futurist' && lod < 2) {
+      const discH = padH * 1.4;
+      parts.push(
+        translateMesh(
+          buildSpunTrumpetBaseMesh({
+            bottomRadiusMeters: 0.042,
+            waistRadiusMeters: 0.02,
+            topRadiusMeters: 0.024,
+            heightMeters: discH,
+            lod,
+            style,
+          }),
+          xPos,
+          0,
+          legFrontZ + footFlare,
+        ),
+        translateMesh(
+          buildSpunTrumpetBaseMesh({
+            bottomRadiusMeters: 0.042,
+            waistRadiusMeters: 0.02,
+            topRadiusMeters: 0.024,
+            heightMeters: discH,
+            lod,
+            style,
+          }),
+          xPos,
+          0,
+          legRearZ - footFlare * 1.4,
+        ),
+      );
+    } else {
+      parts.push(
+        buildBox(0.068, padH, 0.082, xPos, 0, legFrontZ + footFlare, 0.002, lod, style),
+        buildBox(0.068, padH, 0.082, xPos, 0, legRearZ - footFlare * 1.4, 0.002, lod, style),
+      );
+    }
 
     let armMesh: MeshData | null = null;
     if (isOuter && p.hasArms) {
@@ -344,7 +382,8 @@ export function generateParkBenchAsset(
     PARK_BENCH_GENERATOR_VERSION,
     'bench.frame',
   );
-  const frameMat = buildMaterialSpec(
+  const isRetro = style === 'retro-futurist';
+  const baseFrameMat = buildMaterialSpec(
     p.frameMaterial,
     p.frameColor,
     p.frameStyle === 'concrete' ? 0.82 : p.frameStyle === 'wood' ? p.slatRoughness : 0.44,
@@ -353,9 +392,10 @@ export function generateParkBenchAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
+  const frameMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseFrameMat);
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
-  const hardwareMat = buildMaterialSpec(
+  const baseHardwareMat = buildMaterialSpec(
     p.hardwareMaterial,
     p.hardwareColor,
     hwDesc.defaultRoughness,
@@ -364,6 +404,7 @@ export function generateParkBenchAsset(
     'horizontal',
     frameRng.nextInt(1, 9999),
   );
+  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseHardwareMat);
 
   // Side frames + optional arms + center support for wide benches (>1.80 m)
   const leftRes = buildSideFrameMesh(leftX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style);
@@ -474,7 +515,7 @@ export function generateParkBenchAsset(
       PARK_BENCH_GENERATOR_VERSION,
       `seat-slat-${i}`,
     );
-    const slatMat = buildMaterialSpec(
+    const baseSlatMat = buildMaterialSpec(
       p.slatMaterial,
       p.slatColor,
       p.slatRoughness,
@@ -482,6 +523,12 @@ export function generateParkBenchAsset(
       p,
       'horizontal',
       slatRng.nextInt(1, 9999),
+    );
+    const isFrontSeatBorder = i === p.seatSlatCount - 1;
+    const slatMat = harmonizeRetroFuturistMaterial(
+      style,
+      isFrontSeatBorder ? 'cream-shell' : 'orange-accent',
+      baseSlatMat,
     );
     const zCenter =
       seatRearZ +
@@ -526,7 +573,7 @@ export function generateParkBenchAsset(
       PARK_BENCH_GENERATOR_VERSION,
       `back-slat-${i}`,
     );
-    const slatMat = buildMaterialSpec(
+    const baseBackSlatMat = buildMaterialSpec(
       p.slatMaterial,
       p.slatColor,
       p.slatRoughness,
@@ -534,6 +581,12 @@ export function generateParkBenchAsset(
       p,
       'horizontal',
       slatRng.nextInt(1, 9999),
+    );
+    const isTopBackBorder = i === p.backSlatCount - 1;
+    const slatMat = harmonizeRetroFuturistMaterial(
+      style,
+      isTopBackBorder ? 'cream-shell' : 'orange-accent',
+      baseBackSlatMat,
     );
     const localY =
       backStartOffset +
@@ -576,6 +629,45 @@ export function generateParkBenchAsset(
       materialSlot: 'hardware',
       material: hardwareMat,
       mesh: mergeMeshes(boltMeshes),
+    });
+  }
+
+  if (isRetro && lod < 2) {
+    const outerHalfX =
+      p.frameStyle === 'concrete' ? 0.045 : p.frameStyle === 'wood' ? 0.024 : 0.016;
+    const cluster = buildAmberLightClusterMesh({
+      orientation: 'horizontal',
+      slotCount: 3,
+      slotLengthMeters: 0.068,
+      slotWidthMeters: 0.0085,
+      slotDepthMeters: 0.008,
+      withChromeSurround: lod === 0,
+      lod,
+      style,
+    });
+    const podY = seatBottomY - 0.016;
+    const podZ = (seatFrontZ + seatRearZ) * 0.5;
+    builder.addPart({
+      partId: 'frame-amber-recess',
+      parentId: 'frame-left',
+      label: 'Side Indicator Recess',
+      materialSlot: 'hardware',
+      material: createRetroFuturistMaterial('dark-recess'),
+      mesh: mergeMeshes([
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), leftX - outerHalfX, podY, podZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), rightX + outerHalfX, podY, podZ),
+      ]),
+    });
+    builder.addPart({
+      partId: 'frame-amber-lights',
+      parentId: 'frame-left',
+      label: 'Side Amber Glow Louvers',
+      materialSlot: 'emissive',
+      material: createRetroFuturistMaterial('amber-glow'),
+      mesh: mergeMeshes([
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), leftX - outerHalfX, podY, podZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), rightX + outerHalfX, podY, podZ),
+      ]),
     });
   }
 

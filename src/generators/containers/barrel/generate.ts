@@ -1,5 +1,6 @@
 import {
   mergeMeshes,
+  rotateMeshEulerXYZ,
   translateMesh,
 } from '../../../core/geometry/mesh-math';
 import { createComponentRng } from '../../../core/random/prng';
@@ -28,6 +29,12 @@ import {
   buildRevolutionSurfaceMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
+import {
+  buildAmberLightClusterMesh,
+  buildChromeBallPullMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 
 function buildCirclePolygon(radiusMeters: number, yMeters: number, steps = 16): readonly VectorTuple[] {
   const pts: VectorTuple[] = [];
@@ -134,7 +141,9 @@ export function generateBarrelAsset(
   const bodyPreset = getMaterialPresetDescriptor(p.bodyMaterial);
   const bandPreset = getMaterialPresetDescriptor(p.bandMaterial);
 
-  const bodyMaterial: PartMaterialSpec = {
+  const isRetro = recipe.style === 'retro-futurist';
+
+  const baseBodyMaterial: PartMaterialSpec = {
     preset: p.bodyMaterial,
     baseColor: p.bodyColor,
     roughness: p.bodyRoughness,
@@ -153,26 +162,45 @@ export function generateBarrelAsset(
     tintSeed: bodyFinishRng.seedInt,
   };
 
-  const interiorMaterial: PartMaterialSpec = {
-    ...bodyMaterial,
-    roughness: Math.min(0.95, bodyMaterial.roughness + 0.12),
-    wear: Math.min(1, p.wearRatio + 0.2),
-    tintSeed: bodyFinishRng.seedInt ^ 0x55aa33,
-  };
+  const bodyMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'cream-shell',
+    baseBodyMaterial,
+  );
+  const lidMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'orange-accent',
+    baseBodyMaterial,
+  );
 
-  const bandMaterial: PartMaterialSpec = {
-    preset: p.bandMaterial,
-    baseColor: p.bandColor,
-    roughness: p.bandRoughness,
-    metalness: p.bandMetalness > 0 ? p.bandMetalness : bandPreset.defaultMetalness,
-    textureScale: p.textureScale,
-    wear: p.wearRatio,
-    rust: p.rustRatio,
-    colorVariation: p.colorVariation * 0.35,
-    finish: p.variant === 'fantasy' ? 'satin' : p.finish,
-    grainDirection: 'horizontal',
-    tintSeed: bandFinishRng.seedInt,
-  };
+  const interiorMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'dark-recess',
+    {
+      ...baseBodyMaterial,
+      roughness: Math.min(0.95, baseBodyMaterial.roughness + 0.12),
+      wear: Math.min(1, p.wearRatio + 0.2),
+      tintSeed: bodyFinishRng.seedInt ^ 0x55aa33,
+    },
+  );
+
+  const bandMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
+    recipe.style,
+    'chrome-trim',
+    {
+      preset: p.bandMaterial,
+      baseColor: p.bandColor,
+      roughness: p.bandRoughness,
+      metalness: p.bandMetalness > 0 ? p.bandMetalness : bandPreset.defaultMetalness,
+      textureScale: p.textureScale,
+      wear: p.wearRatio,
+      rust: p.rustRatio,
+      colorVariation: p.colorVariation * 0.35,
+      finish: p.variant === 'fantasy' ? 'satin' : p.finish,
+      grainDirection: 'horizontal',
+      tintSeed: bandFinishRng.seedInt,
+    },
+  );
 
   const styleBulgeBoost =
     recipe.style === 'cartoon-cozy' ? 1.04 : recipe.style === 'stylized-hq' ? 1.02 : 1.0;
@@ -199,7 +227,7 @@ export function generateBarrelAsset(
         : 7;
   const radialSegments = isPs1
     ? resolveCurveSegments(p.variant === 'metal' ? 28 : 26, recipe.lod, recipe.style, 8)
-    : p.variant === 'metal'
+    : p.variant === 'metal' || isRetro
       ? resolveCurveSegments(36, recipe.lod, recipe.style, 14)
       : Math.max(
           p.staveCount,
@@ -213,8 +241,8 @@ export function generateBarrelAsset(
     outerProfile.push({ y, radius: radiusAtY(y) });
   }
 
-  // 1. Primary outer body: 3D coopered staves for wood/fantasy on LOD0/1 (non-PS1); clean low-poly revolved shell for metal, LOD2 & PS1.
-  if (p.variant !== 'metal' && recipe.lod < 2 && !isPs1) {
+  // 1. Primary outer body: 3D coopered staves for wood/fantasy on LOD0/1 (non-PS1, non-retro); smooth revolved shell for metal, retro-futurist, LOD2 & PS1.
+  if (p.variant !== 'metal' && recipe.lod < 2 && !isPs1 && !isRetro) {
     const cosmeticJitterScale =
       recipe.style === 'cartoon-cozy'
         ? 0.0042
@@ -260,7 +288,7 @@ export function generateBarrelAsset(
     assembly.addPart({
       partId: 'shell',
       parentId: null,
-      label: p.variant === 'metal' ? 'Drum Shell' : 'Simplified Barrel Shell',
+      label: isRetro ? 'Space-Age Capsule Shell' : p.variant === 'metal' ? 'Drum Shell' : 'Simplified Barrel Shell',
       materialSlot: 'shell',
       material: bodyMaterial,
       mesh: shellMesh,
@@ -390,7 +418,7 @@ export function generateBarrelAsset(
       parentId: null,
       label: 'Sealed Top Head',
       materialSlot: 'lid',
-      material: bodyMaterial,
+      material: lidMaterial,
       mesh: mergeMeshes(lidParts),
       pivot: [0, p.heightMeters, 0],
     });
@@ -451,7 +479,7 @@ export function generateBarrelAsset(
       });
 
       const lidMeshes: MeshData[] = [lidDisc, lidLip];
-      if (recipe.lod < 2) {
+      if (recipe.lod < 2 && !isRetro) {
         const handleWidth = Math.max(0.08, topRadius * 0.72);
         const handleDepth = Math.max(0.026, topRadius * 0.16);
         const handleHeight = Math.max(0.018, lidThickness * 0.9);
@@ -474,10 +502,35 @@ export function generateBarrelAsset(
         parentId: null,
         label: 'Removable Lid',
         materialSlot: 'lid',
-        material: bodyMaterial,
+        material: lidMaterial,
         mesh: mergeMeshes(lidMeshes),
         pivot: [0, lidTopY, 0],
       });
+
+      if (isRetro && recipe.lod < 2) {
+        const knobRaw = buildChromeBallPullMesh({
+          ballRadiusMeters: Math.max(0.012, Math.min(0.022, topRadius * 0.095)),
+          stemLengthMeters: Math.max(0.01, lidThickness * 0.65),
+          lod: recipe.lod,
+          style: recipe.style,
+        });
+        // Rotate -PI/2 around X so knob protrudes upward (+Y) from lid top surface
+        const uprightKnob = translateMesh(
+          rotateMeshEulerXYZ(knobRaw, -Math.PI * 0.5, 0, 0),
+          0,
+          lidTopY + lidThickness - 0.001,
+          0,
+        );
+        assembly.addPart({
+          partId: 'lid-chrome-pull',
+          parentId: 'lid',
+          label: 'Space-Age Chrome Lid Knob',
+          materialSlot: 'bands',
+          material: bandMaterial,
+          mesh: uprightKnob,
+          pivot: [0, lidTopY + lidThickness, 0],
+        });
+      }
     }
   }
 
@@ -505,6 +558,7 @@ export function generateBarrelAsset(
     if (
       recipe.lod === 0 &&
       !isPs1 &&
+      !isRetro &&
       (p.variant === 'fantasy' || (p.variant === 'wood' && recipe.style !== 'realistic-pbr'))
     ) {
       const rivetCount = p.variant === 'fantasy' ? 12 : 8;
@@ -522,12 +576,99 @@ export function generateBarrelAsset(
     assembly.addPart({
       partId: `band-${bandIndexStr}`,
       parentId: null,
-      label: `Metal Band ${i + 1}`,
+      label: isRetro ? `Chrome Band ${i + 1}` : `Metal Band ${i + 1}`,
       materialSlot: 'bands',
       material: bandMaterial,
       mesh: mergeMeshes(bandParts),
       pivot: [0, yCenter, 0],
     });
+  }
+
+  // 4b. Retro-Futurist pressurized 3-slot warm-amber capsule level gauge louvers (LOD0/1)
+  if (isRetro && recipe.lod < 2 && p.heightMeters >= 0.32 && bottomRadius >= 0.14) {
+    const slotLen = Math.max(0.042, Math.min(0.085, p.heightMeters * 0.12));
+    const slotWidth = Math.max(0.007, Math.min(0.011, bottomRadius * 0.042));
+    const slotDepth = Math.max(0.008, Math.min(0.012, bottomRadius * 0.046));
+    const clearanceHalfY = slotLen * 0.62 + p.bandWidthMeters * 0.65;
+
+    // Pick center height if clear of hoops; otherwise shift cleanly to upper unobstructed quadrant
+    let gaugeY = p.heightMeters * 0.5;
+    if (bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY)) {
+      gaugeY = p.heightMeters * 0.68;
+      if (bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY)) {
+        gaugeY = p.heightMeters * 0.32;
+      }
+    }
+
+    if (!bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY * 0.85)) {
+      const rGauge = radiusAtY(gaugeY);
+      const amber = buildAmberLightClusterMesh({
+        orientation: 'vertical',
+        slotCount: 3,
+        slotLengthMeters: slotLen,
+        slotWidthMeters: slotWidth,
+        slotDepthMeters: slotDepth,
+        spacingMeters: slotWidth * 1.9,
+        withChromeSurround: false,
+        lod: recipe.lod,
+        style: recipe.style,
+      });
+
+      const zFront = rGauge - 0.0025;
+      const recesses: MeshData[] = [translateMesh(amber.darkPocketMesh, 0, gaugeY, zFront)];
+      const glows: MeshData[] = [translateMesh(amber.glowLensMesh, 0, gaugeY, zFront)];
+      const bezels: MeshData[] = amber.bezelMesh
+        ? [translateMesh(amber.bezelMesh, 0, gaugeY, zFront)]
+        : [];
+
+      if (recipe.lod === 0) {
+        recesses.push(
+          translateMesh(rotateMeshEulerXYZ(amber.darkPocketMesh, 0, Math.PI, 0), 0, gaugeY, -zFront),
+        );
+        glows.push(
+          translateMesh(rotateMeshEulerXYZ(amber.glowLensMesh, 0, Math.PI, 0), 0, gaugeY, -zFront),
+        );
+        if (amber.bezelMesh) {
+          bezels.push(
+            translateMesh(rotateMeshEulerXYZ(amber.bezelMesh, 0, Math.PI, 0), 0, gaugeY, -zFront),
+          );
+        }
+      }
+
+      assembly.addPart({
+        partId: 'barrel-amber-recess',
+        parentId: null,
+        label: 'Capsule Level Gauge Recess',
+        materialSlot: 'dark-recess',
+        material: createRetroFuturistMaterial('dark-recess', {
+          tintSeed: bodyFinishRng.seedInt ^ 0x3b1f,
+        }),
+        mesh: mergeMeshes(recesses),
+        pivot: [0, gaugeY, 0],
+      });
+      assembly.addPart({
+        partId: 'barrel-amber-lights',
+        parentId: 'barrel-amber-recess',
+        label: 'Warm Amber Level Lights',
+        materialSlot: 'amber-glow',
+        material: createRetroFuturistMaterial('amber-glow', {
+          tintSeed: bodyFinishRng.seedInt ^ 0x4c2e,
+        }),
+        mesh: mergeMeshes(glows),
+        pivot: [0, gaugeY, 0],
+      });
+      if (bezels.length > 0) {
+        assembly.addPart({
+          partId: 'barrel-amber-bezel',
+          parentId: 'barrel-amber-recess',
+          label: 'Amber Gauge Chrome Frame',
+          materialSlot: 'bands',
+          material: bandMaterial,
+          mesh: mergeMeshes(bezels),
+          pivot: [0, gaugeY, 0],
+        });
+      }
+    }
   }
 
   // 5. Ground contacts, connectors, and support surfaces per docs/props/specs/barrel.md.

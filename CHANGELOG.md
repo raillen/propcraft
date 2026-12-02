@@ -2,6 +2,26 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.13-retro-futurist-style] — 2026-12-01
+
+### Added
+- **Novo estilo artístico universal — Retrofuturista (`retro-futurist` / Space-Age & Atompunk) em todas as 12 famílias P0**:
+  - **Contrato, validação, UI e exportação (`src/model/assets/contract.ts`, `src/model/assets/validation.ts`, `src/ui/studio/studio-shell.ts`, `src/rendering/materials/procedural-textures.ts`, `src/rendering/materials/material-library.ts`, `src/export/asset-obj.ts`)**: promovido `retro-futurist` a estilo oficial implementado no catálogo de estilos e seletor do estúdio, com novo padrão emissivo `space-cosmos` (planeta Saturno com anel orbital e campo estelar procedural), acabamento acetinado/cromado com `clearcoat` calibrado, micro-textura limpa de polímero moldado e exportação `Ke` em `.mtl`.
+  - **Biblioteca compartilhada Space-Age (`src/generators/shared/retro-futurist.ts`, `bevel.ts`, `panel.ts`)**: primitivos geométricos reutilizáveis por P0 e futuras famílias P1–P3 — painéis pílula (`buildPillPanelMesh`), molduras cromadas perimetrais contínuas sem falhas (`buildChromePerimeterBezelMesh`), aletas emissivas âmbar em recesso de 3 fendas (`buildAmberLightClusterMesh`), puxadores esféricos cromados (`buildChromeBallPullMesh`), bases tulipa revolucionadas (`buildSpunTrumpetBaseMesh`), pés cônicos cromados inclinados nivelados a `Y=0` (`buildTaperedChromeConeFootMesh`) e harmonizador de paleta (`#e6dac4` creme acetinado, `#ca4b16`/`#c94d1c` laranja queimado, `#ccd3da` cromo escovado, `#ffb347` âmbar emissivo e `#88c2bd` vidro água-translúcido).
+  - **Aplicação completa nas 12 famílias P0**:
+    - **Mobiliário (`table`, `chair`, `cabinet`, `shelf`)**: bases tulipa ou pés cônicos cromados, molduras frontais/de assento em cromo, puxadores esféricos, encostos não-estofados em laranja queimado, prateleiras com laterais encapsuladas em cápsula e aletas âmbar traseiras/laterais.
+    - **Eletrodomésticos e Eletrônicos (`refrigerator`, `monitor`)**: geladeira com portas arredondadas harmonizadas ao friso cromado e vigia cósmica Saturno (`space-cosmos`) + pés tulipa cromados; monitor com carenagem cápsula Space-Age, quebra-sol opcional e cluster âmbar traseiro.
+    - **Mobiliário Urbano (`street-light`, `street-bin`, `park-bench`)**: poste em cônico creme sobre base tulipa cromada com chapéu disco voador laranja e fendas âmbar recuadas no fuste; lixeira cápsula com aro cromado e visor âmbar; banco de praça com laterais em cápsula creme/cromada e ripas laranja queimado.
+    - **Recipientes (`barrel`, `crate`, `bottle`)**: barril cápsula creme sem rebites rústicos, tampa laranja com puxador esférico e medidores âmbar frontais/traseiros ajustados à curvatura; caixa logística creme/laranja com aro cromado e indicador âmbar (`LOD2 <= 300 tris`); garrafa em vidro água-translúcido (`BLEND` preservado em GLB), variantes cerâmicas creme/laranja e colarinho cromado no gargalo.
+- **Nova suíte dedicada `tests/retro-futurist-style.test.ts`** e atualização de `tests/core-architecture.test.ts` (**97/97 testes aprovados em 20 suítes**): determinismo, `Ymin ~ 0`, redução monotônica `LOD0 >= LOD1 > LOD2`, orçamentos por família, emissão `Ke` no MTL, `alphaMode: 'BLEND'` no GLB e exportação headless via comando de agente.
+
+### Fixed
+- **Refinamento visual pós-inspeção WebGL (Round 2)**: ajuste das portas da geladeira retrofuturista para contorno `rounded-rectangle` coincidente 1:1 com a moldura cromada, calibração de acabamento `satin` (`cream-shell`/`orange-accent`) para evitar estouro especular branco, alinhamento dos cantos do friso cromado no armário, encaixe rente das fendas âmbar no fuste curvo do poste e no bojo do barril, e destaque laranja queimado no encosto de cadeiras sem estofamento.
+
+### Evidências e Limitações
+- `npx tsc --noEmit` e `npm test`: **97/97 aprovados (20 suítes)**; `npm run build` / `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://127.0.0.1:3000`, 1440×900) antes e após os ajustes do Round 2: **0 erros de console e 0 warnings**.
+
 ## [0.1.12-p0-complete] — 2026-12-01
 
 ### Added
@@ -16,6 +36,9 @@ Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm cont
   - Descritores, normalização/reparo determinístico de randomização, categoria `appliances` ativada, categoria `street` promovida a implementada, rótulos PT-BR na seleção do estúdio e 3 itens P1 explícitos como planejados (`furniture.sofa`, `lighting-decor.desk-lamp`, `appliances.stove`).
 - **Cobertura completa de testes (`tests/shelf.test.ts`, `tests/cabinet.test.ts`, `tests/park-bench.test.ts`, `tests/street-bin.test.ts`, `tests/street-light.test.ts`, `tests/refrigerator.test.ts`, `tests/core-architecture.test.ts`, `tests/export.test.ts`, `tests/ps1-style.test.ts`)**:
   - **94/94 testes aprovados em 19 suítes** cobrindo validação semântica didática, orçamentos PS1 e LOD0–2, 5 seeds fixas, 100 seeds property-based por família e round-trip GLB 2.0 nas 12 famílias P0.
+
+### Changed
+- **Priorização documental pré-P1 para novos estilos artísticos (`ROADMAP.md`, `README.md`, `docs/props/FOUNDATION.md`)**: registrada a etapa intermediária obrigatória antes da expansão P1, determinando que os próximos ciclos implementarão novos estilos artísticos em todas as 12 famílias P0 já existentes e que esses estilos passarão a compor o contrato base de todos os novos props P1–P3.
 
 ### Fixed
 - **Postes de estante industrial e divisão multi-coluna (`src/generators/furniture/shelf/generate.ts`)**: altura dos montantes nivelada ao topo exato da estante e prateleiras subdivididas por coluna para não cruzar divisórias centrais.

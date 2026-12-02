@@ -96,13 +96,20 @@ function buildContourLoop(
       }
     }
   } else {
-    // Crisp rectangle / square with subtle corner chamfer in cartoon-cozy or stylized-hq
+    // Crisp rectangle / square with subtle corner chamfer in cartoon-cozy, stylized-hq, or retro-futurist
+    const minHalf = Math.min(halfW, halfD);
     const cozyCorner =
-      style === 'cartoon-cozy'
-        ? Math.min(halfW, halfD) * 0.08
-        : style === 'stylized-hq'
-          ? Math.min(halfW, halfD) * 0.025
-          : 0;
+      style === 'retro-futurist'
+        ? minHalf >= 0.04
+          ? minHalf * 0.16
+          : minHalf >= 0.024
+            ? minHalf * 0.07
+            : 0
+        : style === 'cartoon-cozy'
+          ? minHalf * 0.08
+          : style === 'stylized-hq'
+            ? minHalf * 0.025
+            : 0;
     if (cozyCorner > 0.002) {
       return buildContourLoop(
         widthMeters,
@@ -187,11 +194,17 @@ export function buildExtrudedPanelMesh(options: ExtrudedPanelOptions): MeshData 
   const minHalfSpan = Math.min(widthMeters, depthMeters) * 0.5;
   const cozyCorner =
     shape === 'rectangle' || shape === 'square'
-      ? style === 'cartoon-cozy'
-        ? minHalfSpan * 0.08
-        : style === 'stylized-hq'
-          ? minHalfSpan * 0.025
-          : 0
+      ? style === 'retro-futurist'
+        ? minHalfSpan >= 0.04
+          ? minHalfSpan * 0.16
+          : minHalfSpan >= 0.024
+            ? minHalfSpan * 0.07
+            : 0
+        : style === 'cartoon-cozy'
+          ? minHalfSpan * 0.08
+          : style === 'stylized-hq'
+            ? minHalfSpan * 0.025
+            : 0
       : 0;
   const activeCornerRadius =
     shape === 'rounded-rectangle' && cornerRadiusMeters > 1e-4

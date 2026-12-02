@@ -25,6 +25,14 @@ import {
 } from '../../../model/families/furniture/cabinet';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
+import {
+  buildAmberLightClusterMesh,
+  buildChromeBallPullMesh,
+  buildChromePerimeterBezelMesh,
+  buildTaperedChromeConeFootMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -125,7 +133,8 @@ export function generateCabinetAsset(
     CABINET_GENERATOR_VERSION,
     'cabinet.carcass',
   );
-  const carcassMat = buildMaterialSpec(
+  const isRetroFuturist = style === 'retro-futurist';
+  const rawCarcassMat = buildMaterialSpec(
     p.carcassMaterial,
     p.carcassColor,
     p.carcassRoughness,
@@ -134,8 +143,9 @@ export function generateCabinetAsset(
     'vertical',
     mainRng.nextInt(1, 9999),
   );
+  const carcassMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', rawCarcassMat);
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
-  const hardwareMat = buildMaterialSpec(
+  const rawHardwareMat = buildMaterialSpec(
     p.hardwareMaterial,
     p.hardwareColor,
     hwDesc.defaultRoughness,
@@ -144,40 +154,21 @@ export function generateCabinetAsset(
     'vertical',
     mainRng.nextInt(1, 9999),
   );
+  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMat);
 
-  // 1. Hollow carcass (side panels, top, bottom, recessed toe-kick plinth, rear back panel, optional drawer deck)
+  // 1. Hollow carcass (side panels, top, bottom, recessed toe-kick plinth or Space-Age splayed chrome cone feet, rear back panel)
+  const useRetroConeFeet = isRetroFuturist && plinthH >= 0.04;
+  const sideBottomY = useRetroConeFeet ? plinthH : 0;
+  const sideHeight = p.heightMeters - sideBottomY;
   const kickInset = Math.min(0.045, carcassDepth * 0.14);
   const carcassParts: MeshData[] = [
-    // Left & right full-height carcass sides touching Y=0
-    buildBox(t, p.heightMeters, carcassDepth, -halfW + t * 0.5, 0, carcassCenterZ, bevel, lod, style),
-    buildBox(t, p.heightMeters, carcassDepth, halfW - t * 0.5, 0, carcassCenterZ, bevel, lod, style),
+    // Left & right carcass sides (above plinth when retro cone feet are used, else flush to Y=0)
+    buildBox(t, sideHeight, carcassDepth, -halfW + t * 0.5, sideBottomY, carcassCenterZ, bevel, lod, style),
+    buildBox(t, sideHeight, carcassDepth, halfW - t * 0.5, sideBottomY, carcassCenterZ, bevel, lod, style),
     // Bottom floor slab above plinth
     buildBox(layout.innerWidthMeters, t, carcassDepth, 0, plinthH, carcassCenterZ, 0, lod, style),
     // Top roof panel (overhangs door plane cleanly so top surface spans full depth)
     buildBox(p.widthMeters, t, p.depthMeters, 0, p.heightMeters - t, 0, bevel, lod, style),
-    // Recessed front & rear plinth toe-kick touching Y=0
-    buildBox(
-      layout.innerWidthMeters,
-      plinthH,
-      t,
-      0,
-      0,
-      carcassFrontZ - kickInset - t * 0.5,
-      0,
-      lod,
-      style,
-    ),
-    buildBox(
-      layout.innerWidthMeters,
-      plinthH,
-      t,
-      0,
-      0,
-      carcassRearZ + t * 0.5,
-      0,
-      lod,
-      style,
-    ),
     // Rear backing panel closing cavity
     buildBox(
       layout.innerWidthMeters + 0.008,
@@ -191,6 +182,34 @@ export function generateCabinetAsset(
       style,
     ),
   ];
+
+  if (!useRetroConeFeet) {
+    carcassParts.push(
+      // Recessed front & rear plinth toe-kick touching Y=0
+      buildBox(
+        layout.innerWidthMeters,
+        plinthH,
+        t,
+        0,
+        0,
+        carcassFrontZ - kickInset - t * 0.5,
+        0,
+        lod,
+        style,
+      ),
+      buildBox(
+        layout.innerWidthMeters,
+        plinthH,
+        t,
+        0,
+        0,
+        carcassRearZ + t * 0.5,
+        0,
+        lod,
+        style,
+      ),
+    );
+  }
 
   // Horizontal divider deck between lower drawer zone and upper door zone
   const innerBottomY = plinthH + t;
@@ -220,6 +239,141 @@ export function generateCabinetAsset(
     material: carcassMat,
     mesh: mergeMeshes(carcassParts),
   });
+
+  if (useRetroConeFeet) {
+    const footTopX = Math.max(0.06, halfW - t * 1.45);
+    const footBotX = Math.max(footTopX, halfW - t * 0.75);
+    const footFrontZ = carcassFrontZ - Math.max(0.032, t * 1.6);
+    const footRearZ = carcassRearZ + Math.max(0.032, t * 1.6);
+    const footTopY = plinthH + t * 0.25;
+    const footTopR = Math.min(0.024, Math.max(0.013, t * 0.68));
+    const footBotR = footTopR * 0.44;
+    const feetMeshes: MeshData[] = [
+      buildTaperedChromeConeFootMesh({
+        topPosition: [-footTopX, footTopY, footFrontZ],
+        bottomPosition: [-footBotX, 0, footFrontZ + 0.012],
+        topRadiusMeters: footTopR,
+        bottomRadiusMeters: footBotR,
+        lod,
+        style,
+      }),
+      buildTaperedChromeConeFootMesh({
+        topPosition: [footTopX, footTopY, footFrontZ],
+        bottomPosition: [footBotX, 0, footFrontZ + 0.012],
+        topRadiusMeters: footTopR,
+        bottomRadiusMeters: footBotR,
+        lod,
+        style,
+      }),
+      buildTaperedChromeConeFootMesh({
+        topPosition: [-footTopX, footTopY, footRearZ],
+        bottomPosition: [-footBotX, 0, footRearZ - 0.012],
+        topRadiusMeters: footTopR,
+        bottomRadiusMeters: footBotR,
+        lod,
+        style,
+      }),
+      buildTaperedChromeConeFootMesh({
+        topPosition: [footTopX, footTopY, footRearZ],
+        bottomPosition: [footBotX, 0, footRearZ - 0.012],
+        topRadiusMeters: footTopR,
+        bottomRadiusMeters: footBotR,
+        lod,
+        style,
+      }),
+    ];
+    builder.addPart({
+      partId: 'cabinet-feet',
+      parentId: 'carcass',
+      label: 'Space-Age Splayed Chrome Cone Feet',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes(feetMeshes),
+    });
+  }
+
+  if (isRetroFuturist && lod < 2) {
+    const bodyH = p.heightMeters - sideBottomY;
+    const bezelCenterY = sideBottomY + bodyH * 0.5;
+    const frontBezel = translateMesh(
+      buildChromePerimeterBezelMesh({
+        widthMeters: p.widthMeters,
+        spanMeters: bodyH,
+        trimThicknessMeters: Math.max(0.008, t * 0.36),
+        trimDepthMeters: 0.01,
+        cornerRadiusMeters: Math.max(0.004, Math.min(0.012, bevel * 2)),
+        orientation: 'xy',
+        lod,
+        style,
+      }),
+      0,
+      bezelCenterY,
+      carcassFrontZ - 0.003,
+    );
+    builder.addPart({
+      partId: 'carcass-chrome-bezel',
+      parentId: 'carcass',
+      label: 'Space-Age Chrome Front Bezel',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: frontBezel,
+    });
+
+    if (carcassDepth >= 0.22 && bodyH >= 0.45) {
+      const slotLen = Math.min(0.085, bodyH * 0.14);
+      const podY = sideBottomY + bodyH * 0.72;
+      const cluster = buildAmberLightClusterMesh({
+        orientation: 'vertical',
+        slotCount: 3,
+        slotLengthMeters: slotLen,
+        slotWidthMeters: 0.01,
+        slotDepthMeters: 0.007,
+        withChromeSurround: true,
+        lod,
+        style,
+      });
+      const leftPocket = translateMesh(
+        rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0),
+        -halfW + 0.001,
+        podY,
+        carcassCenterZ,
+      );
+      const rightPocket = translateMesh(
+        rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0),
+        halfW - 0.001,
+        podY,
+        carcassCenterZ,
+      );
+      const leftGlow = translateMesh(
+        rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0),
+        -halfW + 0.001,
+        podY,
+        carcassCenterZ,
+      );
+      const rightGlow = translateMesh(
+        rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0),
+        halfW - 0.001,
+        podY,
+        carcassCenterZ,
+      );
+      builder.addPart({
+        partId: 'carcass-amber-recess',
+        parentId: 'carcass',
+        label: 'Space-Age Side Louver Pocket',
+        materialSlot: 'recess',
+        material: createRetroFuturistMaterial('dark-recess'),
+        mesh: mergeMeshes([leftPocket, rightPocket]),
+      });
+      builder.addPart({
+        partId: 'carcass-amber-lights',
+        parentId: 'carcass',
+        label: 'Space-Age Side Amber Glow Louvers',
+        materialSlot: 'amber',
+        material: createRetroFuturistMaterial('amber-glow'),
+        mesh: mergeMeshes([leftGlow, rightGlow]),
+      });
+    }
+  }
 
   // Top support surface
   builder.addSupportSurface({
@@ -275,7 +429,7 @@ export function generateCabinetAsset(
         CABINET_GENERATOR_VERSION,
         `drawer-${d}`,
       );
-      const frontMat = buildMaterialSpec(
+      const rawFrontMat = buildMaterialSpec(
         p.frontMaterial,
         p.frontColor,
         p.carcassRoughness,
@@ -284,6 +438,7 @@ export function generateCabinetAsset(
         'horizontal',
         drRng.nextInt(1, 9999),
       );
+      const frontMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawFrontMat);
 
       const drawerBottomY =
         innerBottomY + p.gapMeters + d * (layout.singleDrawerHeightMeters + p.gapMeters);
@@ -313,15 +468,30 @@ export function generateCabinetAsset(
         mesh: mergeMeshes(drawerMeshes),
       });
 
-      // Centered horizontal pull handle attached to drawer front
+      // Centered horizontal pull handle (or Space-Age chrome ball pulls) attached to drawer front
       const handleW = Math.min(0.18, frontTotalW * 0.32);
       const handleY = drawerBottomY + faceH * 0.5;
       const handleZ = frontZ + doorT * 0.5;
-      const handleMeshes: MeshData[] = [
-        buildBox(handleW, 0.012, 0.012, 0, handleY - 0.006, handleZ + 0.022, 0.002, lod, style),
-        buildBox(0.01, 0.01, 0.02, -handleW * 0.38, handleY - 0.005, handleZ + 0.01, 0, lod, style),
-        buildBox(0.01, 0.01, 0.02, handleW * 0.38, handleY - 0.005, handleZ + 0.01, 0, lod, style),
-      ];
+      const handleMeshes: MeshData[] = isRetroFuturist && lod < 2
+        ? (() => {
+            const ball = buildChromeBallPullMesh({
+              ballRadiusMeters: Math.min(0.014, faceH * 0.14),
+              stemLengthMeters: 0.012,
+              lod,
+              style,
+            });
+            return frontTotalW >= 0.85
+              ? [
+                  translateMesh(ball, -frontTotalW * 0.25, handleY, handleZ),
+                  translateMesh(ball, frontTotalW * 0.25, handleY, handleZ),
+                ]
+              : [translateMesh(ball, 0, handleY, handleZ)];
+          })()
+        : [
+            buildBox(handleW, 0.012, 0.012, 0, handleY - 0.006, handleZ + 0.022, 0.002, lod, style),
+            buildBox(0.01, 0.01, 0.02, -handleW * 0.38, handleY - 0.005, handleZ + 0.01, 0, lod, style),
+            buildBox(0.01, 0.01, 0.02, handleW * 0.38, handleY - 0.005, handleZ + 0.01, 0, lod, style),
+          ];
       builder.addPart({
         partId: `handle-drawer-${d}`,
         parentId: `drawer-${d}`,
@@ -368,7 +538,7 @@ export function generateCabinetAsset(
       CABINET_GENERATOR_VERSION,
       `door-${i}`,
     );
-    const doorMat = buildMaterialSpec(
+    const rawDoorMat = buildMaterialSpec(
       p.frontMaterial,
       p.frontColor,
       p.carcassRoughness,
@@ -377,6 +547,7 @@ export function generateCabinetAsset(
       'vertical',
       doorRng.nextInt(1, 9999),
     );
+    const doorMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawDoorMat);
 
     const leafLeftX = -halfW + p.gapMeters + i * (leafW + p.gapMeters);
     const leafRightX = leafLeftX + leafW;
@@ -392,8 +563,8 @@ export function generateCabinetAsset(
       buildBox(leafW, doorFaceH, doorT, localCenterX, doorFaceBottomY, 0, bevel, lod, style),
     ];
 
-    // Subtle recessed shaker stile/rail trim on LOD0 for crisp architectural read
-    if (lod === 0 && leafW >= 0.22 && doorFaceH >= 0.34) {
+    // Subtle recessed shaker stile/rail trim on LOD0 for architectural styles (skipped for sleek Space-Age doors)
+    if (!isRetroFuturist && lod === 0 && leafW >= 0.22 && doorFaceH >= 0.34) {
       const frameBorder = Math.min(0.048, leafW * 0.16);
       const trimDepth = 0.005;
       const trimZ = doorT * 0.5 + trimDepth * 0.45;
@@ -422,19 +593,34 @@ export function generateCabinetAsset(
       mesh: rotatedDoor,
     });
 
-    // Vertical pull handle on the free-opening edge, rotating identically with its door
+    // Vertical pull handle (or Space-Age chrome ball pull) on the free-opening edge, rotating identically with its door
     const handleEdgeInset = Math.min(0.042, leafW * 0.18);
     const localHandleX = hingeOnRight ? -leafW + handleEdgeInset : leafW - handleEdgeInset;
     const handleLen = Math.min(0.22, Math.max(0.09, doorFaceH * 0.18));
     const handleBaseY =
       doorFaceBottomY + clamp(doorFaceH * 0.42, 0.06, Math.max(0.06, doorFaceH - handleLen - 0.06));
-    const frontFaceZ = doorT * 0.5 + (lod === 0 && leafW >= 0.22 && doorFaceH >= 0.34 ? 0.005 : 0);
+    const frontFaceZ =
+      doorT * 0.5 + (!isRetroFuturist && lod === 0 && leafW >= 0.22 && doorFaceH >= 0.34 ? 0.005 : 0);
 
-    const localHandleParts: MeshData[] = [
-      buildBox(0.012, handleLen, 0.012, localHandleX, handleBaseY, frontFaceZ + 0.022, 0.002, lod, style),
-      buildBox(0.01, 0.01, 0.02, localHandleX, handleBaseY + handleLen * 0.14, frontFaceZ + 0.01, 0, lod, style),
-      buildBox(0.01, 0.01, 0.02, localHandleX, handleBaseY + handleLen * 0.86 - 0.01, frontFaceZ + 0.01, 0, lod, style),
-    ];
+    const localHandleParts: MeshData[] = isRetroFuturist && lod < 2
+      ? [
+          translateMesh(
+            buildChromeBallPullMesh({
+              ballRadiusMeters: Math.min(0.015, leafW * 0.08),
+              stemLengthMeters: 0.013,
+              lod,
+              style,
+            }),
+            localHandleX,
+            doorFaceBottomY + doorFaceH * 0.5,
+            frontFaceZ,
+          ),
+        ]
+      : [
+          buildBox(0.012, handleLen, 0.012, localHandleX, handleBaseY, frontFaceZ + 0.022, 0.002, lod, style),
+          buildBox(0.01, 0.01, 0.02, localHandleX, handleBaseY + handleLen * 0.14, frontFaceZ + 0.01, 0, lod, style),
+          buildBox(0.01, 0.01, 0.02, localHandleX, handleBaseY + handleLen * 0.86 - 0.01, frontFaceZ + 0.01, 0, lod, style),
+        ];
 
     const rotatedHandle = translateMesh(
       rotateMeshEulerXYZ(mergeMeshes(localHandleParts), 0, signedAngle, 0),

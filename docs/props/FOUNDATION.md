@@ -69,7 +69,7 @@ Pipeline: preset → overrides explícitos → sortear não travados na ordem da
 
 ## Aparência, LOD e performance
 
-PBR Studio como baseline; estilos a validar: Stylized HQ, Cartoon Cozy, Low Poly Faceted, Hand Painted, Toon Fantasy, Voxel, Retro PS1 (referência FloraGen). Cada estilo ajusta geometria/chanfro, paleta, materiais, textura e iluminação por contrato; não apenas filtro. Metalness/roughness coerentes, mapas em espaço correto; madeira segue direção da peça; desgaste em quinas e contatos. Vidro e emissivos com fallback para formatos limitados. Sem marcas e imagens sem licença.
+PBR Studio (`realistic-pbr`), Stylized HQ (`stylized-hq`), Cartoon Cozy (`cartoon-cozy`), Retro PS1 (`retro-ps1`) e Retrofuturista (`retro-futurist`) estão implementados; estilos adicionais (`realistic-low-poly`, `hand-painted`, `toon-fantasy` e novos estilos priorizados antes da P1) são planejados sem estilos proibidos (`voxel`/`faceted`). Cada estilo ajusta geometria/chanfro, paleta, materiais, textura, shader/iluminação e LOD por contrato — não apenas filtro — e, uma vez implementado, aplica-se universalmente a todas as famílias já existentes e a todas as novas famílias criadas a partir daí. Metalness/roughness coerentes, mapas em espaço correto; madeira segue direção da peça; desgaste em quinas e contatos. Vidro e emissivos com fallback para formatos limitados. Sem marcas e imagens sem licença.
 
 | Classe | LOD0 triângulos | LOD1 | LOD2 | Draw calls LOD0 |
 |---|---:|---:|---:|---:|

@@ -17,7 +17,8 @@ export type ArtisticStyleId =
   | 'cartoon-cozy'
   | 'hand-painted'
   | 'toon-fantasy'
-  | 'retro-ps1';
+  | 'retro-ps1'
+  | 'retro-futurist';
 
 export type MaterialPresetId =
   | 'wood-light'
@@ -125,6 +126,17 @@ export const ARTISTIC_STYLES: readonly ArtisticStyleDescriptor[] = [
     segmentMultiplier: 0.34,
     roughnessBias: 0.22,
     saturationMultiplier: 0.88,
+  },
+  {
+    id: 'retro-futurist',
+    label: 'Retrofuturista',
+    description:
+      'Atompunk and Space-Age 1960s design: glossy cream shells, burnt-tangerine accents, continuous brushed-chrome bezels, flared trumpet bases, aqua glass, and warm glowing amber louvers.',
+    isImplemented: true,
+    bevelMultiplier: 1.9,
+    segmentMultiplier: 1.25,
+    roughnessBias: -0.14,
+    saturationMultiplier: 1.18,
   },
 ] as const;
 
@@ -400,6 +412,7 @@ export interface PartMaterialSpec {
     | 'phosphor-amber'
     | 'retro-radar'
     | 'broadcast-bars'
+    | 'space-cosmos'
     | 'solid-color';
   readonly emissiveIntensity?: number;
   readonly opacity?: number;

@@ -20,6 +20,7 @@ import {
   buildStrutMesh,
 } from '../../shared/panel';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
+import { buildSpunTrumpetBaseMesh } from '../../shared/retro-futurist';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 import { buildBoxPanel, buildUprightPanel } from './screen-geometry';
 
@@ -1114,55 +1115,96 @@ export function buildMonitorStandGeometry(input: StandBuildInput): StandGeometry
   const baseZ = isCrt ? -params.bodyDepthMeters * 0.34 : Math.min(rearMountZ * 0.45, -0.02);
   const baseThick = isCrt ? 0.028 : 0.014;
 
-  const basePlate = buildExtrudedPanelMesh({
-    shape: isCrt ? 'round' : 'rounded-rectangle',
-    widthMeters: baseW,
-    depthMeters: baseD,
-    thicknessMeters: baseThick,
-    bevelMeters: bevel,
-    cornerRadiusMeters: 0.018,
-    lod,
-    style,
-    yBottomMeters: 0,
-  });
-  parts.push(translateMesh(basePlate, 0, 0, baseZ));
-
-  if (isCrt) {
-    // Classic 90s CRT tilt-swivel bowl collar under the CRT chassis
-    const swivelTopY = Math.max(baseThick + 0.024, headBottomY + 0.012);
-    const collar = buildRevolutionSurfaceMesh({
-      profile: [
-        { y: baseThick, radius: baseW * 0.38 },
-        { y: (baseThick + swivelTopY) * 0.5, radius: baseW * 0.28 },
-        { y: swivelTopY, radius: baseW * 0.39 },
-      ],
-      radialSegments: Math.max(8, Math.round(resolveCurveSegments(18, lod, style, 8))),
-      capBottom: true,
-      capTop: true,
-    });
-    parts.push(translateMesh(collar, 0, 0, baseZ));
+  if (style === 'retro-futurist') {
+    const trumpetH = isCrt ? Math.max(0.042, headBottomY + 0.014) : Math.max(0.032, baseThick * 2.2);
+    parts.push(
+      translateMesh(
+        buildSpunTrumpetBaseMesh({
+          bottomRadiusMeters: baseW * 0.48,
+          waistRadiusMeters: Math.max(0.024, baseW * 0.14),
+          topRadiusMeters: isCrt ? baseW * 0.34 : Math.max(0.032, baseW * 0.19),
+          heightMeters: trumpetH,
+          lod,
+          style,
+        }),
+        0,
+        0,
+        baseZ,
+      ),
+    );
+    if (!isCrt) {
+      const neckBotZ = baseZ - baseD * 0.18;
+      const neckTopZ = rearMountZ - 0.016;
+      const colW = Math.min(0.062, Math.max(0.04, outerWidth * 0.09));
+      const neckDy = headCenterY - trumpetH * 0.9;
+      const neckDz = neckTopZ - neckBotZ;
+      const neckIsSteep = Math.abs(neckDy) / Math.max(Math.hypot(neckDy, neckDz), 1e-4) > 0.92;
+      parts.push(
+        buildStrutMesh({
+          start: [0, trumpetH * 0.9, neckBotZ],
+          end: [0, headCenterY, neckTopZ],
+          widthMeters: neckIsSteep ? 0.022 : colW,
+          depthMeters: neckIsSteep ? colW : 0.022,
+          isRound: true,
+          lod,
+          style,
+        }),
+      );
+      parts.push(
+        buildUprightPanel(0.1, 0.1, 0.014, 0, headCenterY, rearMountZ - 0.014, bevel, lod, style, 0.014),
+      );
+    }
   } else {
-    // Clean modern angled aluminum neck rising from rear of base plate to VESA mount
-    const neckBotZ = baseZ - baseD * 0.26;
-    const neckTopZ = rearMountZ - 0.016;
-    const colW = Math.min(0.068, Math.max(0.044, outerWidth * 0.095));
-    const neckDy = headCenterY - baseThick * 0.85;
-    const neckDz = neckTopZ - neckBotZ;
-    const neckIsSteep = Math.abs(neckDy) / Math.max(Math.hypot(neckDy, neckDz), 1e-4) > 0.92;
-    parts.push(
-      buildStrutMesh({
-        start: [0, baseThick * 0.85, neckBotZ],
-        end: [0, headCenterY, neckTopZ],
-        widthMeters: neckIsSteep ? 0.022 : colW,
-        depthMeters: neckIsSteep ? colW : 0.022,
-        isRound: false,
-        lod,
-        style,
-      }),
-    );
-    parts.push(
-      buildUprightPanel(0.1, 0.1, 0.014, 0, headCenterY, rearMountZ - 0.014, bevel, lod, style, 0.01),
-    );
+    const basePlate = buildExtrudedPanelMesh({
+      shape: isCrt ? 'round' : 'rounded-rectangle',
+      widthMeters: baseW,
+      depthMeters: baseD,
+      thicknessMeters: baseThick,
+      bevelMeters: bevel,
+      cornerRadiusMeters: 0.018,
+      lod,
+      style,
+      yBottomMeters: 0,
+    });
+    parts.push(translateMesh(basePlate, 0, 0, baseZ));
+
+    if (isCrt) {
+      // Classic 90s CRT tilt-swivel bowl collar under the CRT chassis
+      const swivelTopY = Math.max(baseThick + 0.024, headBottomY + 0.012);
+      const collar = buildRevolutionSurfaceMesh({
+        profile: [
+          { y: baseThick, radius: baseW * 0.38 },
+          { y: (baseThick + swivelTopY) * 0.5, radius: baseW * 0.28 },
+          { y: swivelTopY, radius: baseW * 0.39 },
+        ],
+        radialSegments: Math.max(8, Math.round(resolveCurveSegments(18, lod, style, 8))),
+        capBottom: true,
+        capTop: true,
+      });
+      parts.push(translateMesh(collar, 0, 0, baseZ));
+    } else {
+      // Clean modern angled aluminum neck rising from rear of base plate to VESA mount
+      const neckBotZ = baseZ - baseD * 0.26;
+      const neckTopZ = rearMountZ - 0.016;
+      const colW = Math.min(0.068, Math.max(0.044, outerWidth * 0.095));
+      const neckDy = headCenterY - baseThick * 0.85;
+      const neckDz = neckTopZ - neckBotZ;
+      const neckIsSteep = Math.abs(neckDy) / Math.max(Math.hypot(neckDy, neckDz), 1e-4) > 0.92;
+      parts.push(
+        buildStrutMesh({
+          start: [0, baseThick * 0.85, neckBotZ],
+          end: [0, headCenterY, neckTopZ],
+          widthMeters: neckIsSteep ? 0.022 : colW,
+          depthMeters: neckIsSteep ? colW : 0.022,
+          isRound: false,
+          lod,
+          style,
+        }),
+      );
+      parts.push(
+        buildUprightPanel(0.1, 0.1, 0.014, 0, headCenterY, rearMountZ - 0.014, bevel, lod, style, 0.01),
+      );
+    }
   }
 
   const halfW = baseW * 0.48;

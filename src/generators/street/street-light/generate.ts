@@ -25,8 +25,15 @@ import { resolveCurveSegments } from '../../shared/bevel';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
   buildRevolutionSurfaceMesh,
+  buildTubularRingMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
+import {
+  buildAmberLightClusterMesh,
+  buildSpunTrumpetBaseMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildSweepTubeMesh } from '../../shared/sweep';
 import type { VectorTuple } from '../../../model/assets/contract';
 
@@ -100,8 +107,91 @@ function buildHeadGeometry(
 } {
   const hw = p.headWidthMeters;
   const bevel = lod === 0 ? 0.006 : lod === 1 ? 0.003 : 0;
+  const isRetro = style === 'retro-futurist';
 
   if (p.headStyle === 'led') {
+    if (isRetro) {
+      // Space-Age UFO Flying Saucer Luminaire pointed forward along +X
+      const saucerR = hw * 0.72;
+      const saucerH = Math.max(0.085, hw * 0.44);
+      const cx = hw * 0.48;
+      const headMesh = mergeMeshes([
+        // Rear arm collar sleeve
+        buildBox(hw * 0.56, saucerH * 0.42, hw * 0.36, cx - saucerR * 0.75, 0, 0, bevel, lod, style),
+        // Turned UFO upper canopy dome
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: saucerR },
+              { y: saucerH * 0.16, radius: saucerR * 1.03 },
+              { y: saucerH * 0.32, radius: saucerR * 0.88 },
+              { y: saucerH * 0.58, radius: saucerR * 0.56 },
+              { y: saucerH * 0.84, radius: saucerR * 0.36 },
+              { y: saucerH, radius: 0.008 },
+            ],
+            radialSegments: radialSegs,
+            capBottom: true,
+            capTop: true,
+          }),
+          cx,
+          0,
+          0,
+        ),
+        ...(lod < 2
+          ? [
+              translateMesh(
+                buildTubularRingMesh({
+                  yCenterMeters: saucerH * 0.14,
+                  majorRadiusMeters: saucerR * 1.04,
+                  tubeRadiusMeters: Math.max(0.008, hw * 0.036),
+                  radialSegments: radialSegs,
+                  tubeSegments: lod === 0 ? 8 : 6,
+                }),
+                cx,
+                0,
+                0,
+              ),
+            ]
+          : []),
+      ]);
+      const diffuserMesh = translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -saucerH * 0.24, radius: saucerR * 0.22 },
+            { y: -saucerH * 0.14, radius: saucerR * 0.64 },
+            { y: 0.002, radius: saucerR * 0.84 },
+          ],
+          radialSegments: radialSegs,
+          capBottom: true,
+          capTop: true,
+        }),
+        cx,
+        0,
+        0,
+      );
+      const emissiveMesh = translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -saucerH * 0.26, radius: saucerR * 0.18 },
+            { y: -saucerH * 0.12, radius: saucerR * 0.46 },
+            { y: 0, radius: saucerR * 0.56 },
+          ],
+          radialSegments: Math.max(8, Math.floor(radialSegs * 0.7)),
+          capBottom: true,
+          capTop: true,
+        }),
+        cx,
+        0,
+        0,
+      );
+      return {
+        headMesh,
+        diffuserMesh,
+        emissiveMesh,
+        heightAboveSocket: saucerH,
+      };
+    }
+
     // Sleek cobra-head aluminum luminaire housing pointing along +X (rotated by azimuth later)
     const len = hw * 1.9;
     const h = Math.max(0.065, hw * 0.34);
@@ -161,7 +251,7 @@ function buildHeadGeometry(
     const r = hw * 0.5;
     const collarH = Math.max(0.05, r * 0.45);
     const sphereCenterY = collarH + r * 0.88;
-    const headMesh = buildRevolutionSurfaceMesh({
+    const collarMesh = buildRevolutionSurfaceMesh({
       profile: [
         { y: 0, radius: Math.max(0.025, r * 0.34) },
         { y: collarH * 0.5, radius: Math.max(0.032, r * 0.44) },
@@ -172,6 +262,24 @@ function buildHeadGeometry(
       capBottom: true,
       capTop: true,
     });
+    const headParts: MeshData[] = [collarMesh];
+    if (isRetro && lod < 2) {
+      // Tilted Saturn planetary orbital ring around the Space-Age globe
+      const saturnRing = rotateMeshEulerXYZ(
+        buildTubularRingMesh({
+          yCenterMeters: 0,
+          majorRadiusMeters: r * 1.38,
+          tubeRadiusMeters: Math.max(0.008, r * 0.09),
+          radialSegments: radialSegs,
+          tubeSegments: lod === 0 ? 8 : 6,
+        }),
+        0.34,
+        0,
+        0.22,
+      );
+      headParts.push(translateMesh(saturnRing, 0, sphereCenterY, 0));
+    }
+    const headMesh = mergeMeshes(headParts);
 
     const rings = lod === 2 ? 4 : lod === 1 ? 10 : 14;
     const globeProfile: RadialProfilePoint[] = [];
@@ -322,7 +430,8 @@ export function generateStreetLightAsset(
     STREET_LIGHT_GENERATOR_VERSION,
     'light.main',
   );
-  const poleMat = buildMaterialSpec(
+  const isRetro = style === 'retro-futurist';
+  const basePoleMat = buildMaterialSpec(
     p.poleMaterial,
     p.poleColor,
     p.poleRoughness,
@@ -331,7 +440,11 @@ export function generateStreetLightAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const headMat = buildMaterialSpec(
+  const poleMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', basePoleMat);
+  const baseMat = isRetro
+    ? createRetroFuturistMaterial('chrome-trim', basePoleMat)
+    : poleMat;
+  const baseHeadMat = buildMaterialSpec(
     p.headMaterial,
     p.headColor,
     Math.max(0.18, p.poleRoughness - 0.04),
@@ -340,8 +453,9 @@ export function generateStreetLightAsset(
     'horizontal',
     rng.nextInt(1, 9999),
   );
+  const headMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', baseHeadMat);
   const glowNorm = clamp(p.emissionStrength / 2.2, 0, 1.8);
-  const diffuserMat = buildMaterialSpec(
+  const baseDiffuserMat = buildMaterialSpec(
     p.headStyle === 'lantern' ? 'glass-clear' : 'plastic-molded',
     p.diffuserColor,
     p.headStyle === 'lantern' ? 0.1 : 0.24,
@@ -354,7 +468,19 @@ export function generateStreetLightAsset(
       emissiveIntensity: p.headStyle === 'lantern' ? glowNorm * 0.25 : glowNorm * 0.75,
     },
   );
-  const emissiveMat = buildMaterialSpec(
+  const diffuserMat = isRetro
+    ? {
+        ...baseDiffuserMat,
+        preset: p.headStyle === 'lantern' ? ('glass-clear' as const) : ('plastic-molded' as const),
+        baseColor: '#ffd48a',
+        roughness: 0.16,
+        wear: 0,
+        finish: 'gloss' as const,
+        opacity: p.headStyle === 'lantern' ? 0.56 : 0.92,
+        emissiveIntensity: Math.max(0.65, glowNorm * 0.85),
+      }
+    : baseDiffuserMat;
+  const baseEmissiveMat = buildMaterialSpec(
     'display-glass',
     p.diffuserColor,
     0.16,
@@ -366,6 +492,11 @@ export function generateStreetLightAsset(
       emissiveIntensity: glowNorm,
     },
   );
+  const emissiveMat = isRetro
+    ? createRetroFuturistMaterial('amber-glow', {
+        emissiveIntensity: Math.max(1.25, glowNorm),
+      })
+    : baseEmissiveMat;
 
   const radialSegs = resolveCurveSegments(24, lod, style, 8);
   const headGeom = buildHeadGeometry(p, lod, style, radialSegs);
@@ -379,9 +510,31 @@ export function generateStreetLightAsset(
   const baseH = Math.min(0.75, Math.max(0.22, p.heightMeters * 0.14));
   const topPoleR = Math.max(0.018, p.poleRadiusMeters * p.taperRatio);
 
-  // 1. Grounded decorative pedestal base (flanged with anchor bolts OR embedded tapered plinth)
+  // 1. Grounded decorative pedestal base (flanged with anchor bolts, embedded plinth, or Space-Age spun-chrome pedestal)
   const baseParts: MeshData[] = [];
-  if (p.mountStyle === 'flanged') {
+  if (isRetro) {
+    baseParts.push(
+      buildSpunTrumpetBaseMesh({
+        bottomRadiusMeters: p.baseRadiusMeters,
+        waistRadiusMeters: p.poleRadiusMeters * 1.18,
+        topRadiusMeters: p.poleRadiusMeters * 1.12,
+        heightMeters: baseH,
+        lod,
+        style,
+      }),
+    );
+    if (lod === 0) {
+      baseParts.push(
+        buildTubularRingMesh({
+          yCenterMeters: baseH * 0.56,
+          majorRadiusMeters: p.poleRadiusMeters * 1.24,
+          tubeRadiusMeters: Math.max(0.01, p.poleRadiusMeters * 0.14),
+          radialSegments: radialSegs,
+          tubeSegments: 6,
+        }),
+      );
+    }
+  } else if (p.mountStyle === 'flanged') {
     const plateH = 0.026;
     baseParts.push(
       buildRevolutionSurfaceMesh({
@@ -434,9 +587,13 @@ export function generateStreetLightAsset(
   builder.addPart({
     partId: 'base',
     parentId: null,
-    label: p.mountStyle === 'flanged' ? 'Flanged Pedestal Base' : 'Embedded Pedestal Base',
+    label: isRetro
+      ? 'Space-Age Chrome Pedestal'
+      : p.mountStyle === 'flanged'
+        ? 'Flanged Pedestal Base'
+        : 'Embedded Pedestal Base',
     materialSlot: 'base',
-    material: poleMat,
+    material: baseMat,
     mesh: mergeMeshes(baseParts),
   });
 
@@ -458,8 +615,8 @@ export function generateStreetLightAsset(
     }),
   ];
 
-  // Mid-lower maintenance access hatch panel at LOD0
-  if (lod === 0 && p.heightMeters >= 2.2) {
+  // Mid-lower maintenance access hatch panel at LOD0 (or non-retro)
+  if (!isRetro && lod === 0 && p.heightMeters >= 2.2) {
     const hatchY = baseH + 0.35;
     const hatchH = Math.min(0.28, (armAttachY - baseH) * 0.16);
     const hatchW = p.poleRadiusMeters * 1.15;
@@ -476,6 +633,60 @@ export function generateStreetLightAsset(
     material: poleMat,
     mesh: mergeMeshes(poleParts),
   });
+
+  if (isRetro && lod < 2) {
+    const louverY = baseH + Math.min(0.55, (armAttachY - baseH) * 0.35);
+    const tFrac = clamp((louverY - baseH) / Math.max(0.2, armAttachY - baseH), 0, 1);
+    const localR = p.poleRadiusMeters * (1 - tFrac) + topPoleR * tFrac;
+    const slotW = Math.max(0.0045, localR * 0.11);
+    const cluster = buildAmberLightClusterMesh({
+      orientation: 'vertical',
+      slotCount: 3,
+      slotLengthMeters: clamp(p.heightMeters * 0.085, 0.11, 0.24),
+      slotWidthMeters: slotW,
+      slotDepthMeters: Math.max(0.014, localR * 0.22),
+      spacingMeters: slotW * 1.85,
+      withChromeSurround: false,
+      lod,
+      style,
+    });
+    const rOffset = localR * 0.92;
+    builder.addPart({
+      partId: 'pole-amber-recess',
+      parentId: 'pole',
+      label: 'Shaft Indicator Recess',
+      materialSlot: 'base',
+      material: createRetroFuturistMaterial('dark-recess'),
+      mesh: mergeMeshes([
+        translateMesh(cluster.darkPocketMesh, 0, louverY, rOffset),
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI, 0), 0, louverY, -rOffset),
+      ]),
+    });
+    builder.addPart({
+      partId: 'pole-amber-lights',
+      parentId: 'pole',
+      label: 'Shaft Amber Glow Louvers',
+      materialSlot: 'emissive',
+      material: createRetroFuturistMaterial('amber-glow'),
+      mesh: mergeMeshes([
+        translateMesh(cluster.glowLensMesh, 0, louverY, rOffset),
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI, 0), 0, louverY, -rOffset),
+      ]),
+    });
+    if (cluster.bezelMesh) {
+      builder.addPart({
+        partId: 'pole-amber-bezel',
+        parentId: 'pole',
+        label: 'Shaft Louver Chrome Trim',
+        materialSlot: 'base',
+        material: baseMat,
+        mesh: mergeMeshes([
+          translateMesh(cluster.bezelMesh, 0, louverY, rOffset),
+          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, Math.PI, 0), 0, louverY, -rOffset),
+        ]),
+      });
+    }
+  }
 
   // 3. Symmetrical radial luminaire arms & heads (azimuths = 2*pi*i / armCount)
   const armTubeR = Math.max(0.014, Math.min(0.032, topPoleR * 0.62, p.armReachMeters * 0.14));

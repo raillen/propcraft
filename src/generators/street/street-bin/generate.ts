@@ -30,6 +30,12 @@ import {
   buildRevolutionSurfaceMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
+import {
+  buildAmberLightClusterMesh,
+  buildChromePerimeterBezelMesh,
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -104,7 +110,8 @@ export function generateStreetBinAsset(
     STREET_BIN_GENERATOR_VERSION,
     'bin.main',
   );
-  const shellMat = buildMaterialSpec(
+  const isRetro = style === 'retro-futurist';
+  const baseShellMat = buildMaterialSpec(
     p.shellMaterial,
     p.shellColor,
     p.shellRoughness,
@@ -113,7 +120,8 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const lidMat = buildMaterialSpec(
+  const shellMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', baseShellMat);
+  const baseLidMat = buildMaterialSpec(
     p.lidMaterial,
     p.lidColor,
     Math.max(0.22, p.shellRoughness - 0.06),
@@ -122,7 +130,8 @@ export function generateStreetBinAsset(
     'horizontal',
     rng.nextInt(1, 9999),
   );
-  const linerMat = buildMaterialSpec(
+  const lidMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', baseLidMat);
+  const baseLinerMat = buildMaterialSpec(
     p.linerMaterial,
     p.linerColor,
     0.58,
@@ -131,7 +140,8 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const metalMat = buildMaterialSpec(
+  const linerMat = harmonizeRetroFuturistMaterial(style, 'dark-recess', baseLinerMat);
+  const baseMetalMat = buildMaterialSpec(
     p.metalMaterial,
     p.metalColor,
     0.34,
@@ -140,6 +150,7 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
+  const metalMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseMetalMat);
 
   const wall = p.wallThicknessMeters;
   const bevel = lod === 0 ? 0.004 : lod === 1 ? 0.002 : 0;
@@ -220,31 +231,85 @@ export function generateStreetBinAsset(
       const bandMeshes: MeshData[] = [
         buildContouredBandMesh({
           yCenterMeters: plinthH + (bodyTopY - plinthH) * 0.22,
-          widthMeters: 0.024,
-          thicknessMeters: 0.006,
+          widthMeters: isRetro ? 0.032 : 0.024,
+          thicknessMeters: isRetro ? 0.009 : 0.006,
           radialSegments: radialSegs,
           verticalSamples: 2,
           radiusAtY: () => outerR * 0.99,
-          bevelMeters: 0.002,
+          bevelMeters: 0.0025,
         }),
         buildContouredBandMesh({
           yCenterMeters: plinthH + (bodyTopY - plinthH) * 0.78,
-          widthMeters: 0.024,
-          thicknessMeters: 0.006,
+          widthMeters: isRetro ? 0.032 : 0.024,
+          thicknessMeters: isRetro ? 0.009 : 0.006,
           radialSegments: radialSegs,
           verticalSamples: 2,
           radiusAtY: () => outerR,
-          bevelMeters: 0.002,
+          bevelMeters: 0.0025,
         }),
       ];
+      if (isRetro) {
+        bandMeshes.push(
+          buildContouredBandMesh({
+            yCenterMeters: plinthH * 0.52,
+            widthMeters: plinthH * 0.75,
+            thicknessMeters: 0.008,
+            radialSegments: radialSegs,
+            verticalSamples: 2,
+            radiusAtY: () => outerR * 1.03,
+            bevelMeters: 0.002,
+          }),
+        );
+      }
       builder.addPart({
         partId: 'trim-bands',
         parentId: 'shell',
-        label: 'Reinforcement Bands',
+        label: isRetro ? 'Space-Age Chrome Trim Rings' : 'Reinforcement Bands',
         materialSlot: 'metal',
         material: metalMat,
         mesh: mergeMeshes(bandMeshes),
       });
+
+      if (isRetro) {
+        const cluster = buildAmberLightClusterMesh({
+          orientation: 'vertical',
+          slotCount: 3,
+          slotLengthMeters: clamp((bodyTopY - plinthH) * 0.24, 0.065, 0.14),
+          slotWidthMeters: 0.011,
+          slotDepthMeters: 0.01,
+          withChromeSurround: lod === 0,
+          lod,
+          style,
+        });
+        const louverY = plinthH + (bodyTopY - plinthH) * 0.5;
+        const louverZ = outerR - 0.003;
+        builder.addPart({
+          partId: 'bin-amber-recess',
+          parentId: 'shell',
+          label: 'Front Indicator Recess',
+          materialSlot: 'liner',
+          material: createRetroFuturistMaterial('dark-recess'),
+          mesh: translateMesh(cluster.darkPocketMesh, 0, louverY, louverZ),
+        });
+        builder.addPart({
+          partId: 'bin-amber-lights',
+          parentId: 'shell',
+          label: 'Front Amber Glow Louvers',
+          materialSlot: 'emissive',
+          material: createRetroFuturistMaterial('amber-glow'),
+          mesh: translateMesh(cluster.glowLensMesh, 0, louverY, louverZ),
+        });
+        if (cluster.bezelMesh) {
+          builder.addPart({
+            partId: 'bin-amber-bezel',
+            parentId: 'shell',
+            label: 'Indicator Chrome Surround',
+            materialSlot: 'metal',
+            material: metalMat,
+            mesh: translateMesh(cluster.bezelMesh, 0, louverY, louverZ),
+          });
+        }
+      }
     }
 
     // Rolled top rim collar
@@ -577,6 +642,61 @@ export function generateStreetBinAsset(
       material: lidMat,
       mesh: mergeMeshes(rimParts),
     });
+
+    if (isRetro && lod < 2) {
+      const frontBezel = translateMesh(
+        buildChromePerimeterBezelMesh({
+          widthMeters: p.widthMeters + 0.006,
+          spanMeters: bodyH + 0.004,
+          trimThicknessMeters: 0.013,
+          trimDepthMeters: 0.012,
+          cornerRadiusMeters: Math.min(p.widthMeters, bodyH) * 0.14,
+          orientation: 'xy',
+          lod,
+          style,
+        }),
+        0,
+        baseY + bodyH * 0.5,
+        zOffset + halfD - 0.006,
+      );
+      builder.addPart({
+        partId: 'bin-chrome-bezel',
+        parentId: 'shell',
+        label: 'Space-Age Chrome Trim',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: frontBezel,
+      });
+
+      const cluster = buildAmberLightClusterMesh({
+        orientation: 'vertical',
+        slotCount: 3,
+        slotLengthMeters: clamp(bodyH * 0.22, 0.055, 0.13),
+        slotWidthMeters: 0.01,
+        slotDepthMeters: 0.009,
+        withChromeSurround: lod === 0,
+        lod,
+        style,
+      });
+      const louverY = baseY + bodyH * (slots > 1 ? 0.44 : 0.54);
+      const louverZ = zOffset + halfD - 0.002;
+      builder.addPart({
+        partId: 'bin-amber-recess',
+        parentId: 'shell',
+        label: 'Front Indicator Recess',
+        materialSlot: 'liner',
+        material: createRetroFuturistMaterial('dark-recess'),
+        mesh: translateMesh(cluster.darkPocketMesh, 0, louverY, louverZ),
+      });
+      builder.addPart({
+        partId: 'bin-amber-lights',
+        parentId: 'shell',
+        label: 'Front Amber Glow Louvers',
+        materialSlot: 'emissive',
+        material: createRetroFuturistMaterial('amber-glow'),
+        mesh: translateMesh(cluster.glowLensMesh, 0, louverY, louverZ),
+      });
+    }
 
     // Optional color-coded slot sorting bezels for 2–3 compartment recycling stations
     if (slots > 1) {

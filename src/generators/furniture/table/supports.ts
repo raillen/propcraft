@@ -29,6 +29,10 @@ import {
   buildRevolutionSurfaceMesh,
   buildTubularRingMesh,
 } from '../../shared/revolution';
+import {
+  buildSpunTrumpetBaseMesh,
+  buildTaperedChromeConeFootMesh,
+} from '../../shared/retro-futurist';
 
 export interface TableBaseBuildContext {
   readonly assembly: AssemblyBuilder;
@@ -147,7 +151,9 @@ function buildFourLegsBase(ctx: TableBaseBuildContext): void {
   const topWidth = params.legWidthMeters * styleThicknessBoost;
   const bottomWidth = isTapered ? topWidth * params.legTaperRatio : topWidth;
   const glideHeight = params.hasHardware && lod < 2 ? Math.min(0.012, legHeightMeters * 0.03) : 0;
-  const tiltRadians = degreesToRadians(params.legTiltDegrees);
+  const isRetroFuturist = style === 'retro-futurist';
+  const effectiveTilt = isRetroFuturist ? Math.max(params.legTiltDegrees, 5.5) : params.legTiltDegrees;
+  const tiltRadians = degreesToRadians(effectiveTilt);
   const splayDistance = Math.tan(tiltRadians) * (legHeightMeters - glideHeight);
 
   const hardwareMeshes: MeshData[] = [];
@@ -170,28 +176,37 @@ function buildFourLegsBase(ctx: TableBaseBuildContext): void {
     topLegPositions.push([tx, tz]);
     bottomLegPositions.push([bx, bz]);
 
-    const legMesh = buildTaperedPostMesh({
-      bottomWidthMeters: bottomWidth,
-      bottomDepthMeters: bottomWidth,
-      topWidthMeters: topWidth,
-      topDepthMeters: topWidth,
-      heightMeters: legHeightMeters - glideHeight,
-      bottomCenterX: bx,
-      bottomCenterZ: bz,
-      topCenterX: tx,
-      topCenterZ: tz,
-      yBottomMeters: glideHeight,
-      isRound,
-      lod,
-      style,
-    });
+    const legMesh = isRetroFuturist
+      ? buildTaperedChromeConeFootMesh({
+          topPosition: [tx, legHeightMeters, tz],
+          bottomPosition: [bx, 0, bz],
+          topRadiusMeters: Math.max(0.016, topWidth * 0.56),
+          bottomRadiusMeters: Math.max(0.008, topWidth * 0.24),
+          lod,
+          style,
+        })
+      : buildTaperedPostMesh({
+          bottomWidthMeters: bottomWidth,
+          bottomDepthMeters: bottomWidth,
+          topWidthMeters: topWidth,
+          topDepthMeters: topWidth,
+          heightMeters: legHeightMeters - glideHeight,
+          bottomCenterX: bx,
+          bottomCenterZ: bz,
+          topCenterX: tx,
+          topCenterZ: tz,
+          yBottomMeters: glideHeight,
+          isRound,
+          lod,
+          style,
+        });
 
     assembly.addPart({
       partId: legId,
       parentId: 'tabletop',
       label: legLabel,
-      materialSlot: 'structure',
-      material: structureMaterial,
+      materialSlot: isRetroFuturist ? 'hardware' : 'structure',
+      material: isRetroFuturist ? hardwareMaterial : structureMaterial,
       mesh: legMesh,
       pivot: [bx, 0, bz],
     });
@@ -450,34 +465,42 @@ function buildPedestalBase(ctx: TableBaseBuildContext): void {
   const columnTopY = legHeightMeters - mountPlateHeight;
   const segs = resolveCurveSegments(32, lod, style, 12);
 
-  // Turned pedestal column profile (reuses the Revolution Engine!)
+  const isRetroFuturist = style === 'retro-futurist';
   const cozyFlare = style === 'cartoon-cozy' ? 1.15 : 1.0;
   const baseFootH = Math.min(0.045, columnTopY * 0.14);
-  const profile = [
-    { y: 0, radius: baseRadius },
-    { y: baseFootH * 0.45, radius: baseRadius * 0.98 },
-    { y: baseFootH, radius: baseRadius * 0.72 },
-    { y: baseFootH * 1.9, radius: shaftRadius * 1.55 * cozyFlare },
-    { y: columnTopY * 0.25, radius: shaftRadius * 1.12 },
-    { y: columnTopY * 0.55, radius: shaftRadius * (style === 'stylized-hq' ? 0.92 : 1.0) },
-    { y: columnTopY * 0.84, radius: shaftRadius * 1.25 * cozyFlare },
-    { y: columnTopY, radius: shaftRadius * 1.75 },
-  ];
-
-  const pedestalMesh = buildRevolutionSurfaceMesh({
-    profile,
-    radialSegments: segs,
-    capBottom: true,
-    capTop: true,
-    uRepeat: 2,
-  });
+  const pedestalMesh = isRetroFuturist
+    ? buildSpunTrumpetBaseMesh({
+        bottomRadiusMeters: baseRadius,
+        waistRadiusMeters: Math.max(0.032, shaftRadius * 0.92),
+        topRadiusMeters: Math.max(shaftRadius * 2.1, baseRadius * 0.42),
+        heightMeters: columnTopY,
+        yBottomMeters: 0,
+        lod,
+        style,
+      })
+    : buildRevolutionSurfaceMesh({
+        profile: [
+          { y: 0, radius: baseRadius },
+          { y: baseFootH * 0.45, radius: baseRadius * 0.98 },
+          { y: baseFootH, radius: baseRadius * 0.72 },
+          { y: baseFootH * 1.9, radius: shaftRadius * 1.55 * cozyFlare },
+          { y: columnTopY * 0.25, radius: shaftRadius * 1.12 },
+          { y: columnTopY * 0.55, radius: shaftRadius * (style === 'stylized-hq' ? 0.92 : 1.0) },
+          { y: columnTopY * 0.84, radius: shaftRadius * 1.25 * cozyFlare },
+          { y: columnTopY, radius: shaftRadius * 1.75 },
+        ],
+        radialSegments: segs,
+        capBottom: true,
+        capTop: true,
+        uRepeat: 2,
+      });
 
   assembly.addPart({
     partId: 'pedestal-column',
     parentId: 'tabletop',
-    label: 'Turned Pedestal Base',
-    materialSlot: 'structure',
-    material: structureMaterial,
+    label: isRetroFuturist ? 'Spun-Chrome Tulip Pedestal' : 'Turned Pedestal Base',
+    materialSlot: isRetroFuturist ? 'hardware' : 'structure',
+    material: isRetroFuturist ? hardwareMaterial : structureMaterial,
     mesh: pedestalMesh,
     pivot: [0, 0, 0],
   });
@@ -730,7 +753,8 @@ function buildMonoblockPlasticBase(ctx: TableBaseBuildContext): void {
   const topWidth = Math.max(0.036, params.legWidthMeters);
   const bottomWidth = Math.max(0.022, topWidth * params.legTaperRatio);
   const footPlugH = params.hasHardware && lod < 2 ? Math.min(0.01, legHeightMeters * 0.022) : 0;
-  const effectiveTilt = Math.max(params.legTiltDegrees, 3.0);
+  const isRetroFuturist = style === 'retro-futurist';
+  const effectiveTilt = isRetroFuturist ? Math.max(params.legTiltDegrees, 5.5) : Math.max(params.legTiltDegrees, 3.0);
   const tiltRad = degreesToRadians(effectiveTilt);
   const splayDistance = Math.tan(tiltRad) * (legHeightMeters - footPlugH);
 
@@ -751,55 +775,68 @@ function buildMonoblockPlasticBase(ctx: TableBaseBuildContext): void {
     const bx = tx + dirX * splayDistance;
     const bz = tz + dirZ * splayDistance;
 
-    // Main tapered molded leg shaft
-    const shaft = buildTaperedPostMesh({
-      bottomWidthMeters: bottomWidth,
-      bottomDepthMeters: bottomWidth,
-      topWidthMeters: topWidth,
-      topDepthMeters: topWidth,
-      heightMeters: legHeightMeters - footPlugH,
-      bottomCenterX: bx,
-      bottomCenterZ: bz,
-      topCenterX: tx,
-      topCenterZ: tz,
-      yBottomMeters: footPlugH,
-      isRound: params.topShape === 'round' || params.topShape === 'oval',
-      lod,
-      style,
-    });
-
-    const legPieces: MeshData[] = [shaft];
-
-    // Flared injection-molded upper socket gusset blending leg into skirt (LOD0/1)
-    if (lod < 2) {
-      const collarH = Math.min(0.085, legHeightMeters * 0.14);
-      const frac = collarH / Math.max(0.1, legHeightMeters - footPlugH);
-      const collarBotX = tx + (bx - tx) * frac;
-      const collarBotZ = tz + (bz - tz) * frac;
-      const collar = buildTaperedPostMesh({
-        bottomWidthMeters: topWidth * 1.06,
-        bottomDepthMeters: topWidth * 1.06,
-        topWidthMeters: topWidth * 1.34,
-        topDepthMeters: topWidth * 1.34,
-        heightMeters: collarH,
-        bottomCenterX: collarBotX,
-        bottomCenterZ: collarBotZ,
+    const legPieces: MeshData[] = [];
+    if (isRetroFuturist) {
+      legPieces.push(
+        buildTaperedChromeConeFootMesh({
+          topPosition: [tx, legHeightMeters, tz],
+          bottomPosition: [bx, 0, bz],
+          topRadiusMeters: Math.max(0.018, topWidth * 0.58),
+          bottomRadiusMeters: Math.max(0.009, topWidth * 0.25),
+          lod,
+          style,
+        }),
+      );
+    } else {
+      // Main tapered molded leg shaft
+      const shaft = buildTaperedPostMesh({
+        bottomWidthMeters: bottomWidth,
+        bottomDepthMeters: bottomWidth,
+        topWidthMeters: topWidth,
+        topDepthMeters: topWidth,
+        heightMeters: legHeightMeters - footPlugH,
+        bottomCenterX: bx,
+        bottomCenterZ: bz,
         topCenterX: tx,
         topCenterZ: tz,
-        yBottomMeters: legHeightMeters - collarH,
+        yBottomMeters: footPlugH,
         isRound: params.topShape === 'round' || params.topShape === 'oval',
         lod,
         style,
       });
-      legPieces.push(collar);
+      legPieces.push(shaft);
+
+      // Flared injection-molded upper socket gusset blending leg into skirt (LOD0/1)
+      if (lod < 2) {
+        const collarH = Math.min(0.085, legHeightMeters * 0.14);
+        const frac = collarH / Math.max(0.1, legHeightMeters - footPlugH);
+        const collarBotX = tx + (bx - tx) * frac;
+        const collarBotZ = tz + (bz - tz) * frac;
+        const collar = buildTaperedPostMesh({
+          bottomWidthMeters: topWidth * 1.06,
+          bottomDepthMeters: topWidth * 1.06,
+          topWidthMeters: topWidth * 1.34,
+          topDepthMeters: topWidth * 1.34,
+          heightMeters: collarH,
+          bottomCenterX: collarBotX,
+          bottomCenterZ: collarBotZ,
+          topCenterX: tx,
+          topCenterZ: tz,
+          yBottomMeters: legHeightMeters - collarH,
+          isRound: params.topShape === 'round' || params.topShape === 'oval',
+          lod,
+          style,
+        });
+        legPieces.push(collar);
+      }
     }
 
     assembly.addPart({
       partId: legId,
       parentId: 'tabletop',
       label: legLabel,
-      materialSlot: 'structure',
-      material: structureMaterial,
+      materialSlot: isRetroFuturist ? 'hardware' : 'structure',
+      material: isRetroFuturist ? hardwareMaterial : structureMaterial,
       mesh: mergeMeshes(legPieces),
       pivot: [bx, 0, bz],
     });
@@ -1102,33 +1139,41 @@ function buildBistroClawBase(ctx: TableBaseBuildContext): void {
   const hubBaseY = Math.min(0.085, legHeightMeters * 0.14);
   const segs = resolveCurveSegments(28, lod, style, 10);
 
-  // Sculpted cast-iron central column with decorative cast collar rings
-  const profile = [
-    { y: hubBaseY * 0.55, radius: shaftRadius * 1.4 },
-    { y: hubBaseY, radius: shaftRadius * 1.85 },
-    { y: hubBaseY * 1.55, radius: shaftRadius * 1.32 },
-    { y: hubBaseY * 2.1, radius: shaftRadius * 1.05 },
-    { y: columnTopY * 0.45, radius: shaftRadius * 0.96 },
-    { y: columnTopY * 0.82, radius: shaftRadius * 1.04 },
-    { y: columnTopY * 0.89, radius: shaftRadius * 1.48 },
-    { y: columnTopY * 0.95, radius: shaftRadius * 1.18 },
-    { y: columnTopY, radius: shaftRadius * 1.65 },
-  ];
-
-  const columnMesh = buildRevolutionSurfaceMesh({
-    profile,
-    radialSegments: segs,
-    capBottom: true,
-    capTop: true,
-    uRepeat: 2,
-  });
+  const isRetroFuturist = style === 'retro-futurist';
+  const columnMesh = isRetroFuturist
+    ? buildSpunTrumpetBaseMesh({
+        bottomRadiusMeters: shaftRadius * 1.9,
+        waistRadiusMeters: shaftRadius * 0.96,
+        topRadiusMeters: shaftRadius * 2.1,
+        heightMeters: columnTopY - hubBaseY * 0.55,
+        yBottomMeters: hubBaseY * 0.55,
+        lod,
+        style,
+      })
+    : buildRevolutionSurfaceMesh({
+        profile: [
+          { y: hubBaseY * 0.55, radius: shaftRadius * 1.4 },
+          { y: hubBaseY, radius: shaftRadius * 1.85 },
+          { y: hubBaseY * 1.55, radius: shaftRadius * 1.32 },
+          { y: hubBaseY * 2.1, radius: shaftRadius * 1.05 },
+          { y: columnTopY * 0.45, radius: shaftRadius * 0.96 },
+          { y: columnTopY * 0.82, radius: shaftRadius * 1.04 },
+          { y: columnTopY * 0.89, radius: shaftRadius * 1.48 },
+          { y: columnTopY * 0.95, radius: shaftRadius * 1.18 },
+          { y: columnTopY, radius: shaftRadius * 1.65 },
+        ],
+        radialSegments: segs,
+        capBottom: true,
+        capTop: true,
+        uRepeat: 2,
+      });
 
   assembly.addPart({
     partId: 'pedestal-column',
     parentId: 'tabletop',
-    label: 'Cast-Iron Bistro Column',
-    materialSlot: 'structure',
-    material: structureMaterial,
+    label: isRetroFuturist ? 'Space-Age Chrome Bistro Column' : 'Cast-Iron Bistro Column',
+    materialSlot: isRetroFuturist ? 'hardware' : 'structure',
+    material: isRetroFuturist ? hardwareMaterial : structureMaterial,
     mesh: columnMesh,
     pivot: [0, 0, 0],
   });
@@ -1154,7 +1199,7 @@ function buildBistroClawBase(ctx: TableBaseBuildContext): void {
       end: [cosT * midR, archMidY, -sinT * midR],
       widthMeters: clawWidth * 1.08,
       depthMeters: clawDepth * 1.15,
-      isRound: false,
+      isRound: isRetroFuturist,
       lod,
       style,
     });
@@ -1163,7 +1208,7 @@ function buildBistroClawBase(ctx: TableBaseBuildContext): void {
       end: [cosT * endR, toeY, -sinT * endR],
       widthMeters: clawWidth * 0.92,
       depthMeters: clawDepth * 0.92,
-      isRound: false,
+      isRound: isRetroFuturist,
       lod,
       style,
     });
@@ -1187,8 +1232,8 @@ function buildBistroClawBase(ctx: TableBaseBuildContext): void {
       partId: `claw-foot-0${i + 1}`,
       parentId: 'pedestal-column',
       label: `Cast-Iron Claw Foot ${i + 1}`,
-      materialSlot: 'structure',
-      material: structureMaterial,
+      materialSlot: isRetroFuturist ? 'hardware' : 'structure',
+      material: isRetroFuturist ? hardwareMaterial : structureMaterial,
       mesh: mergeMeshes([upperArch, lowerArch, footPad]),
       pivot: [cosT * endR, 0, -sinT * endR],
     });

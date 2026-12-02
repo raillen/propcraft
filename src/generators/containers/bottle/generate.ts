@@ -28,8 +28,13 @@ import { createAssemblyBuilder } from '../../shared/assembly';
 import {
   buildAnnularRimMesh,
   buildRevolutionSurfaceMesh,
+  buildTubularRingMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
+import {
+  createRetroFuturistMaterial,
+  harmonizeRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildSweepTubeMesh } from '../../shared/sweep';
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -499,7 +504,22 @@ function buildJugEarHandle(
   });
 }
 
-function buildBodyMaterialSpec(p: BottleParameters, seedInt: number): PartMaterialSpec {
+function buildBodyMaterialSpec(
+  p: BottleParameters,
+  style: ArtisticStyleId,
+  seedInt: number,
+): PartMaterialSpec {
+  if (style === 'retro-futurist') {
+    if (p.material === 'glass') {
+      return createRetroFuturistMaterial('aqua-glass', {
+        opacity: clamp(p.glassOpacity, 0.34, 0.72),
+        tintSeed: seedInt,
+      });
+    }
+    return createRetroFuturistMaterial('cream-shell', {
+      tintSeed: seedInt,
+    });
+  }
   if (p.material === 'glass') {
     return {
       preset: 'glass-clear',
@@ -546,7 +566,22 @@ function buildBodyMaterialSpec(p: BottleParameters, seedInt: number): PartMateri
   };
 }
 
-function buildCapMaterialSpec(p: BottleParameters, seedInt: number): PartMaterialSpec {
+function buildCapMaterialSpec(
+  p: BottleParameters,
+  style: ArtisticStyleId,
+  seedInt: number,
+): PartMaterialSpec {
+  if (style === 'retro-futurist') {
+    if (p.capStyle === 'stopper') {
+      return createRetroFuturistMaterial('aqua-glass', {
+        opacity: clamp(p.glassOpacity + 0.12, 0.36, 0.78),
+        tintSeed: seedInt,
+      });
+    }
+    return createRetroFuturistMaterial('orange-accent', {
+      tintSeed: seedInt,
+    });
+  }
   if (p.capStyle === 'cork') {
     return {
       preset: 'cork-natural',
@@ -732,7 +767,7 @@ export function generateBottleAsset(
     materialSlot: p.material,
     pivot: [0, 0, 0],
     mesh: bodyMesh,
-    material: buildBodyMaterialSpec(p, bodySeed),
+    material: buildBodyMaterialSpec(p, recipe.style, bodySeed),
   });
 
   // Part 2: fill (internal liquid volume — omitted when opaque AND capped per L3 spec)
@@ -837,18 +872,21 @@ export function generateBottleAsset(
       pivot: [0, (yLabelBot + yLabelTop) * 0.5, 0],
       mesh: labelMesh,
       material: {
-        preset: 'wood-painted',
-        baseColor: p.labelColor,
-        roughness: 0.72,
-        metalness: 0.0,
-        finish: 'matte',
-        wear: p.wearRatio * 0.4,
-        rust: 0,
-        colorVariation: 0.03,
-        grainDirection: 'horizontal',
-        textureScale: 1,
+        ...harmonizeRetroFuturistMaterial(recipe.style, 'orange-accent', {
+          preset: 'wood-painted',
+          baseColor: p.labelColor,
+          roughness: 0.72,
+          metalness: 0.0,
+          finish: 'matte',
+          wear: p.wearRatio * 0.4,
+          rust: 0,
+          colorVariation: 0.03,
+          grainDirection: 'horizontal',
+          textureScale: 1,
+          labelStyle: p.labelStyle,
+          tintSeed: labelSeed,
+        }),
         labelStyle: p.labelStyle,
-        tintSeed: labelSeed,
       },
     });
   }
@@ -871,7 +909,30 @@ export function generateBottleAsset(
       materialSlot: 'cap',
       pivot: [0, vesselHeight, 0],
       mesh: capMesh,
-      material: buildCapMaterialSpec(p, capSeed),
+      material: buildCapMaterialSpec(p, recipe.style, capSeed),
+    });
+  }
+
+  // Retro-Futurist Space-Age chrome neck collar ring (LOD0/1)
+  if (recipe.style === 'retro-futurist' && recipe.lod < 2) {
+    const rNeck = evaluateOuterRadius(metrics.neckStartY, p.profile, metrics, isPlastic);
+    const tubeR = clamp(metrics.neckRadius * 0.13, 0.0016, 0.0036);
+    const collarSegs = recipe.lod === 0 ? 20 : 12;
+    const collarMesh = buildTubularRingMesh({
+      yCenterMeters: metrics.neckStartY,
+      majorRadiusMeters: rNeck + tubeR * 0.55,
+      tubeRadiusMeters: tubeR,
+      radialSegments: collarSegs,
+      tubeSegments: 6,
+    });
+    assembly.addPart({
+      partId: 'bottle-chrome-collar',
+      parentId: 'body',
+      label: 'Space-Age Chrome Neck Collar',
+      materialSlot: 'chrome-trim',
+      pivot: [0, metrics.neckStartY, 0],
+      mesh: collarMesh,
+      material: createRetroFuturistMaterial('chrome-trim', { tintSeed: bodySeed ^ 0x19d2 }),
     });
   }
 

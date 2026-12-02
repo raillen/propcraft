@@ -31,6 +31,7 @@ const STYLE_LABELS_PT: Readonly<Record<string, string>> = {
   'hand-painted': 'Pintado à Mão',
   'toon-fantasy': 'Toon Fantasia',
   'retro-ps1': 'Retrô PS1',
+  'retro-futurist': 'Retrofuturista',
 };
 
 function computeMeshBytes(asset: AssetResult): number {

@@ -23,6 +23,11 @@ import {
   buildRevolutionSurfaceMesh,
   buildTubularRingMesh,
 } from '../../shared/revolution';
+import {
+  buildSpunTrumpetBaseMesh,
+  buildTaperedChromeConeFootMesh,
+  createRetroFuturistMaterial,
+} from '../../shared/retro-futurist';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 export interface ChairBaseContext {
@@ -77,8 +82,10 @@ function buildFourLegsBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
   const topX = params.seatWidthMeters * 0.5 - insetX;
   const topZ = params.seatDepthMeters * 0.5 - insetZ;
 
-  const tiltRad = degreesToRadians(params.legTiltDegrees);
-  const splayDist = Math.min(0.085, Math.tan(tiltRad) * (seatBottomY - glideH));
+  const isRetroFuturist = style === 'retro-futurist';
+  const effectiveGlideH = isRetroFuturist ? 0 : glideH;
+  const tiltRad = degreesToRadians(isRetroFuturist ? Math.max(5.5, params.legTiltDegrees) : params.legTiltDegrees);
+  const splayDist = Math.min(0.085, Math.tan(tiltRad) * (seatBottomY - effectiveGlideH));
 
   const legs: readonly {
     readonly id: string;
@@ -103,25 +110,34 @@ function buildFourLegsBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
     const bz = tz + leg.sz * splayDist * (leg.sz < 0 ? 1.05 : 0.65);
 
     legMeshes.push(
-      buildTaperedPostMesh({
-        bottomWidthMeters: footW,
-        bottomDepthMeters: footW,
-        topWidthMeters: legW,
-        topDepthMeters: legW,
-        heightMeters: seatBottomY - glideH + 0.006,
-        bottomCenterX: bx,
-        bottomCenterZ: bz,
-        topCenterX: tx,
-        topCenterZ: tz,
-        yBottomMeters: glideH,
-        isRound,
-        lod,
-        style,
-      }),
+      isRetroFuturist
+        ? buildTaperedChromeConeFootMesh({
+            topPosition: [tx, seatBottomY + 0.004, tz],
+            bottomPosition: [bx, 0, bz],
+            topRadiusMeters: Math.max(0.014, legW * 0.56),
+            bottomRadiusMeters: Math.max(0.007, legW * 0.24),
+            lod,
+            style,
+          })
+        : buildTaperedPostMesh({
+            bottomWidthMeters: footW,
+            bottomDepthMeters: footW,
+            topWidthMeters: legW,
+            topDepthMeters: legW,
+            heightMeters: seatBottomY - effectiveGlideH + 0.006,
+            bottomCenterX: bx,
+            bottomCenterZ: bz,
+            topCenterX: tx,
+            topCenterZ: tz,
+            yBottomMeters: effectiveGlideH,
+            isRound,
+            lod,
+            style,
+          }),
     );
 
-    if (glideH > 0) {
-      glideMeshes.push(buildFootGlide(bx, bz, footW * 1.04, glideH, isRound, lod, style));
+    if (effectiveGlideH > 0) {
+      glideMeshes.push(buildFootGlide(bx, bz, footW * 1.04, effectiveGlideH, isRound, lod, style));
     }
     builder.addGroundContact([bx, 0, bz]);
   }
@@ -441,6 +457,68 @@ function buildPedestalBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
       const a = (i / 4) * Math.PI * 2;
       builder.addGroundContact([Math.cos(a) * baseRadius, 0, Math.sin(a) * baseRadius]);
     }
+  } else if (style === 'retro-futurist') {
+    // Mid-century Space-Age spun chrome flared tulip pedestal grounded strictly at Y=0
+    const baseRadius = Math.min(
+      0.24,
+      Math.max(0.18, Math.min(params.seatWidthMeters, params.seatDepthMeters) * 0.48),
+    );
+    const mechH = 0.026;
+    const trumpetTopY = Math.max(0.12, seatBottomY - mechH * 0.75);
+    baseMeshes.push(
+      buildSpunTrumpetBaseMesh({
+        bottomRadiusMeters: baseRadius,
+        waistRadiusMeters: 0.032,
+        topRadiusMeters: Math.min(0.11, params.seatWidthMeters * 0.25),
+        heightMeters: trumpetTopY,
+        yBottomMeters: 0,
+        lod,
+        style,
+      }),
+      buildExtrudedPanelMesh({
+        widthMeters: Math.min(params.seatWidthMeters * 0.42, 0.17),
+        depthMeters: Math.min(params.seatDepthMeters * 0.44, 0.19),
+        thicknessMeters: mechH,
+        shape: 'rounded-rectangle',
+        cornerRadiusMeters: 0.02,
+        bevelMeters: 0.004,
+        lod,
+        style,
+        yBottomMeters: seatBottomY - mechH,
+      }),
+    );
+
+    if (lod === 0) {
+      // Subtle burnt-tangerine mid-century waist collar ring at LOD0
+      accentStripeMeshes.push(
+        buildTubularRingMesh({
+          yCenterMeters: trumpetTopY * 0.84,
+          majorRadiusMeters: 0.038,
+          tubeRadiusMeters: 0.0075,
+          radialSegments: resolveCurveSegments(22, lod, style, 10),
+          tubeSegments: 8,
+        }),
+      );
+    }
+
+    if (params.hasStretcher && lod < 2) {
+      const ringY = Math.max(0.12, trumpetTopY * 0.42);
+      const ringR = Math.min(baseRadius * 0.78, 0.16);
+      hardwareMeshes.push(
+        buildTubularRingMesh({
+          yCenterMeters: ringY,
+          majorRadiusMeters: ringR,
+          tubeRadiusMeters: 0.0085,
+          radialSegments: resolveCurveSegments(22, lod, style, 10),
+          tubeSegments: 6,
+        }),
+      );
+    }
+
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2;
+      builder.addGroundContact([Math.cos(a) * baseRadius, 0, Math.sin(a) * baseRadius]);
+    }
   } else {
     // 5-star studio/office swivel pedestal with gas-lift cylinder, swept cast arms, and 5 twin-wheel casters/glides
     const casterH = 0.048;
@@ -615,9 +693,12 @@ function buildPedestalBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
     builder.addPart({
       partId: 'base-gaming-stripes',
       parentId: 'base',
-      label: 'Gaming Base Accent Stripes',
+      label: style === 'retro-futurist' ? 'Space-Age Accent Collar' : 'Gaming Base Accent Stripes',
       materialSlot: 'seat',
-      material: ctx.seatMaterial,
+      material:
+        style === 'retro-futurist'
+          ? createRetroFuturistMaterial('orange-accent')
+          : ctx.seatMaterial,
       mesh: mergeMeshes(accentStripeMeshes),
     });
   }
@@ -655,8 +736,10 @@ function buildMonoblockPlasticBase(builder: AssemblyBuilder, ctx: ChairBaseConte
   const topX = params.seatWidthMeters * 0.5 - insetX;
   const topZ = params.seatDepthMeters * 0.5 - insetZ;
 
-  const tiltRad = degreesToRadians(Math.max(4, params.legTiltDegrees));
-  const splay = Math.min(0.08, Math.tan(tiltRad) * (seatBottomY - footPlugH));
+  const isRetroFuturist = style === 'retro-futurist';
+  const effectiveFootPlugH = isRetroFuturist ? 0 : footPlugH;
+  const tiltRad = degreesToRadians(isRetroFuturist ? Math.max(5.5, params.legTiltDegrees) : Math.max(4, params.legTiltDegrees));
+  const splay = Math.min(0.08, Math.tan(tiltRad) * (seatBottomY - effectiveFootPlugH));
 
   for (const sx of [-1, 1] as const) {
     for (const sz of [-1, 1] as const) {
@@ -666,25 +749,34 @@ function buildMonoblockPlasticBase(builder: AssemblyBuilder, ctx: ChairBaseConte
       const bz = tz + sz * splay * (sz < 0 ? 1.15 : 0.72);
 
       baseMeshes.push(
-        buildTaperedPostMesh({
-          bottomWidthMeters: footW,
-          bottomDepthMeters: footW,
-          topWidthMeters: legW * 1.15,
-          topDepthMeters: legW * 1.15,
-          heightMeters: seatBottomY - footPlugH + 0.004,
-          bottomCenterX: bx,
-          bottomCenterZ: bz,
-          topCenterX: tx,
-          topCenterZ: tz,
-          yBottomMeters: footPlugH,
-          isRound: false,
-          lod,
-          style,
-        }),
+        isRetroFuturist
+          ? buildTaperedChromeConeFootMesh({
+              topPosition: [tx, seatBottomY + 0.004, tz],
+              bottomPosition: [bx, 0, bz],
+              topRadiusMeters: Math.max(0.015, legW * 0.56),
+              bottomRadiusMeters: Math.max(0.008, legW * 0.25),
+              lod,
+              style,
+            })
+          : buildTaperedPostMesh({
+              bottomWidthMeters: footW,
+              bottomDepthMeters: footW,
+              topWidthMeters: legW * 1.15,
+              topDepthMeters: legW * 1.15,
+              heightMeters: seatBottomY - effectiveFootPlugH + 0.004,
+              bottomCenterX: bx,
+              bottomCenterZ: bz,
+              topCenterX: tx,
+              topCenterZ: tz,
+              yBottomMeters: effectiveFootPlugH,
+              isRound: false,
+              lod,
+              style,
+            }),
       );
 
-      if (footPlugH > 0) {
-        plugMeshes.push(buildFootGlide(bx, bz, footW * 1.04, footPlugH, false, lod, style));
+      if (effectiveFootPlugH > 0) {
+        plugMeshes.push(buildFootGlide(bx, bz, footW * 1.04, effectiveFootPlugH, false, lod, style));
       }
       builder.addGroundContact([bx, 0, bz]);
     }
