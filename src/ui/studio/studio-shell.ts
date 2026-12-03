@@ -3,6 +3,14 @@ import type { ExportFormat } from '../../agent/protocol';
 import { APP_NAME, APP_VERSION } from '../../app-version';
 import { ARTISTIC_STYLES, type AssetResult } from '../../model/assets/contract';
 import { PROP_CATALOG } from '../../model/catalog';
+import { inferStructuralArchetype } from '../../model/design-styles/archetypes';
+import {
+  DESIGN_STYLES,
+  getDesignStyleDescriptor,
+  resolveDefaultComponentInstances,
+  resolveDefaultComponentParameters,
+  resolveDefaultDesignParameters,
+} from '../../model/design-styles/registry';
 import { listPresetsForFamily } from '../../model/presets';
 import {
   VIEWPORT_BACKGROUNDS,
@@ -31,7 +39,12 @@ const STYLE_LABELS_PT: Readonly<Record<string, string>> = {
   'hand-painted': 'Pintado à Mão',
   'toon-fantasy': 'Toon Fantasia',
   'retro-ps1': 'Retrô PS1',
-  'retro-futurist': 'Retrofuturista',
+};
+
+const DESIGN_SHORT_LABELS_PT: Readonly<Record<string, string>> = {
+  neutral: 'Neutro',
+  atompunk: 'Atompunk',
+  steampunk: 'Steampunk',
 };
 
 function computeMeshBytes(asset: AssetResult): number {
@@ -56,7 +69,7 @@ function formatByteSizePt(bytes: number): string {
 function createAboutModal(): { open: () => void; close: () => void } {
   const backdrop = createEl(
     'div',
-    'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 dark:bg-black/65 backdrop-blur-[2px] p-4',
+    'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 dark:bg-black/70 p-4',
   );
   backdrop.setAttribute('role', 'dialog');
   backdrop.setAttribute('aria-modal', 'true');
@@ -329,13 +342,41 @@ export function mountStudioShell(
   });
   historyCapsule.append(undoBtn, redoBtn);
 
-  // Style & Backdrop Dropdown Popover
+  // Orthogonal Design Style Dropdown Popover
+  const designWrap = createEl('div', 'relative');
+  const designTrigger = createEl(
+    'button',
+    'h-9 px-2.5 sm:px-3 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-slate-200/90 dark:border-slate-700/75 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800/90 text-[11.5px] sm:text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap',
+  );
+  designTrigger.type = 'button';
+  designTrigger.title = 'Estilo de Design (forma, módulos e materiais)';
+  designTrigger.setAttribute('aria-haspopup', 'menu');
+  designTrigger.setAttribute('aria-expanded', 'false');
+  designTrigger.setAttribute('data-testid', 'design-dropdown-trigger');
+
+  const designIcon = createSvgIcon(ICONS.layers, 14);
+  designIcon.classList.add('text-[#0f6858]', 'dark:text-teal-400');
+  const designLabelSpan = createEl('span', '', 'Neutro');
+  const designChevron = createSvgIcon(ICONS.chevronDown, 13);
+  designChevron.classList.add('text-slate-400');
+  designTrigger.append(designIcon, designLabelSpan, designChevron);
+
+  const designPopover = createEl(
+    'div',
+    'hidden absolute right-0 mt-2 w-72 max-h-[70vh] overflow-y-auto studio-scroll rounded-2xl bg-white dark:bg-[#181e29] border border-slate-200 dark:border-slate-700 shadow-xl p-2 space-y-2 z-30',
+  );
+  designPopover.setAttribute('role', 'menu');
+  designPopover.setAttribute('data-testid', 'design-dropdown-popover');
+  designWrap.append(designTrigger, designPopover);
+
+  // Artistic Representation & Backdrop Dropdown Popover
   const styleWrap = createEl('div', 'relative');
   const styleTrigger = createEl(
     'button',
     'h-9 px-2.5 sm:px-3 rounded-xl bg-white/95 dark:bg-[#181e29]/95 border border-slate-200/90 dark:border-slate-700/75 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800/90 text-[11.5px] sm:text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap',
   );
   styleTrigger.type = 'button';
+  styleTrigger.title = 'Representação artística e cenário';
   styleTrigger.setAttribute('aria-haspopup', 'menu');
   styleTrigger.setAttribute('aria-expanded', 'false');
   styleTrigger.setAttribute('data-testid', 'style-dropdown-trigger');
@@ -401,7 +442,7 @@ export function mountStudioShell(
   );
   previewHideBtn.addEventListener('click', () => togglePreviewPane(false));
 
-  topRightCluster.append(previewHideBtn, historyCapsule, styleWrap, themeBtn);
+  topRightCluster.append(previewHideBtn, historyCapsule, designWrap, styleWrap, themeBtn);
   topFloatingBar.append(topLeftCluster, topRightCluster);
   viewportMain.appendChild(topFloatingBar);
 
@@ -750,11 +791,95 @@ export function mountStudioShell(
   // POPOVER MANAGEMENT (Style, Overlays, File)
   // ============================================================================
   const closeAllPopovers = (): void => {
+    designPopover.classList.add('hidden');
     stylePopover.classList.add('hidden');
     inspectPopover.classList.add('hidden');
     filePopover.classList.add('hidden');
+    designTrigger.setAttribute('aria-expanded', 'false');
     styleTrigger.setAttribute('aria-expanded', 'false');
     fileTrigger.setAttribute('aria-expanded', 'false');
+  };
+
+  const renderDesignPopover = (snapshot: StudioSessionSnapshot): void => {
+    designPopover.innerHTML = '';
+
+    const activeTitle = createEl(
+      'div',
+      'px-2.5 pt-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500',
+      'Design ativo (forma e linguagem)',
+    );
+    designPopover.appendChild(activeTitle);
+
+    const implementedList = createEl('div', 'space-y-0.5');
+    const implementedDesigns = DESIGN_STYLES.filter((d) => d.availability === 'implemented');
+    const plannedDesigns = DESIGN_STYLES.filter((d) => d.availability !== 'implemented');
+
+    for (const design of implementedDesigns) {
+      const isSelected = snapshot.recipe.designStyle === design.id;
+      const btn = createEl(
+        'button',
+        `w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+          isSelected
+            ? 'bg-[#e9f5f2] dark:bg-teal-950/60 text-[#0f6858] dark:text-teal-300 font-semibold'
+            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
+        }`,
+      );
+      btn.type = 'button';
+      btn.setAttribute('data-design-id', design.id);
+      const labelWrap = createEl('div', 'min-w-0');
+      labelWrap.append(
+        createEl('div', 'truncate', design.label),
+        createEl(
+          'div',
+          'text-[10.5px] font-normal text-slate-400 dark:text-slate-500 truncate',
+          design.description,
+        ),
+      );
+      btn.appendChild(labelWrap);
+      if (isSelected) {
+        btn.appendChild(createSvgIcon(ICONS.check, 13));
+      }
+      btn.addEventListener('click', () => {
+        const res = agent.registry.dispatch('recipe.switchDesign', { designStyle: design.id });
+        if (res.ok) {
+          const infoDiag = res.diagnostics.find((d) => d.code === 'DESIGN_ARCHETYPE_ADAPTED');
+          showToast(infoDiag ? infoDiag.message : `Design alterado: ${design.label}`);
+        } else {
+          showToast(res.diagnostics[0]?.message ?? 'Não foi possível trocar o design.');
+        }
+        closeAllPopovers();
+      });
+      implementedList.appendChild(btn);
+    }
+    designPopover.appendChild(implementedList);
+
+    if (plannedDesigns.length > 0) {
+      designPopover.appendChild(createEl('div', 'border-t border-slate-100 dark:border-slate-800'));
+      designPopover.appendChild(
+        createEl(
+          'div',
+          'px-2.5 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500',
+          `Planejados no catálogo (${plannedDesigns.length})`,
+        ),
+      );
+      const plannedList = createEl('div', 'space-y-0.5 max-h-44 overflow-y-auto studio-scroll pr-0.5');
+      for (const design of plannedDesigns) {
+        const btn = createEl(
+          'button',
+          'w-full px-2.5 py-1.5 rounded-lg text-left text-[11.5px] flex items-center justify-between gap-2 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-75',
+        );
+        btn.type = 'button';
+        btn.disabled = true;
+        btn.setAttribute('data-design-id', design.id);
+        btn.setAttribute('data-design-availability', design.availability);
+        btn.append(
+          createEl('span', 'truncate', design.label),
+          createEl('span', 'text-[10px] shrink-0', 'Planejado'),
+        );
+        plannedList.appendChild(btn);
+      }
+      designPopover.appendChild(plannedList);
+    }
   };
 
   const renderStylePopover = (snapshot: StudioSessionSnapshot): void => {
@@ -763,13 +888,13 @@ export function mountStudioShell(
     const styleTitle = createEl(
       'div',
       'px-2.5 pt-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500',
-      'Estilo visual',
+      'Representação artística',
     );
     stylePopover.appendChild(styleTitle);
 
     const styleList = createEl('div', 'space-y-0.5');
     for (const style of ARTISTIC_STYLES) {
-      const isSelected = snapshot.recipe.style === style.id;
+      const isSelected = snapshot.recipe.artisticStyle === style.id;
       const label = STYLE_LABELS_PT[style.id] ?? style.label;
       const btn = createEl(
         'button',
@@ -792,7 +917,7 @@ export function mountStudioShell(
       }
       if (style.isImplemented) {
         btn.addEventListener('click', () => {
-          agent.registry.dispatch('recipe.patch', { style: style.id });
+          agent.registry.dispatch('recipe.patch', { artisticStyle: style.id });
           closeAllPopovers();
         });
       }
@@ -913,6 +1038,17 @@ export function mountStudioShell(
     inspectPopover.appendChild(overlayList);
   };
 
+  designTrigger.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const wasHidden = designPopover.classList.contains('hidden');
+    closeAllPopovers();
+    if (wasHidden) {
+      renderDesignPopover(agent.getSnapshot());
+      designPopover.classList.remove('hidden');
+      designTrigger.setAttribute('aria-expanded', 'true');
+    }
+  });
+
   styleTrigger.addEventListener('click', (ev) => {
     ev.stopPropagation();
     const wasHidden = stylePopover.classList.contains('hidden');
@@ -948,6 +1084,7 @@ export function mountStudioShell(
     const target = ev.target as Node | null;
     if (!target) return;
     if (
+      !designWrap.contains(target) &&
       !styleWrap.contains(target) &&
       !inspectWrap.contains(target) &&
       !fileWrap.contains(target)
@@ -1000,11 +1137,30 @@ export function mountStudioShell(
           mergedParams[paramKey] = paramVal;
         }
       }
+      const designDesc = getDesignStyleDescriptor(preset.designStyle);
       const presetRecipe = {
         ...baseRecipe,
         presetId: preset.id,
         seed: `${preset.id}-thumb`,
-        style: preset.style ?? baseRecipe.style,
+        designStyle: preset.designStyle,
+        designStyleVersion: designDesc.version,
+        artisticStyle: preset.artisticStyle,
+        structuralArchetype:
+          preset.structuralArchetype ??
+          inferStructuralArchetype(family.id, mergedParams, preset.designStyle),
+        condition: preset.condition ?? 'factory-new',
+        designParameters: {
+          ...resolveDefaultDesignParameters(preset.designStyle),
+          ...(preset.designParameters ?? {}),
+        },
+        componentInstances:
+          preset.componentInstances ??
+          resolveDefaultComponentInstances(preset.designStyle, family.id),
+        componentParameters: {
+          ...resolveDefaultComponentParameters(preset.designStyle, family.id),
+          ...(preset.componentParameters ?? {}),
+        },
+        materialOverrides: preset.materialOverrides ? { ...preset.materialOverrides } : {},
         parameters: mergedParams,
       };
       const asset = family.generate(presetRecipe);
@@ -1060,7 +1216,11 @@ export function mountStudioShell(
     undoBtn.disabled = !snapshot.canUndo;
     redoBtn.disabled = !snapshot.canRedo;
 
-    styleLabelSpan.textContent = STYLE_LABELS_PT[snapshot.recipe.style] ?? snapshot.recipe.style;
+    const designDesc = getDesignStyleDescriptor(snapshot.recipe.designStyle);
+    designLabelSpan.textContent =
+      DESIGN_SHORT_LABELS_PT[snapshot.recipe.designStyle] ?? designDesc.label;
+    styleLabelSpan.textContent =
+      STYLE_LABELS_PT[snapshot.recipe.artisticStyle] ?? snapshot.recipe.artisticStyle;
 
     setCapsuleBtnActive(autoRotateBtn, snapshot.viewport.autoRotate);
     setCapsuleBtnActive(gridBtn, snapshot.viewport.showGrid);
@@ -1100,7 +1260,10 @@ export function mountStudioShell(
 
     document.body.dataset['family'] = snapshot.activeFamilyId;
     document.body.dataset['lod'] = String(snapshot.recipe.lod);
-    document.body.dataset['style'] = snapshot.recipe.style;
+    document.body.dataset['design'] = snapshot.recipe.designStyle;
+    document.body.dataset['style'] = snapshot.recipe.artisticStyle;
+    document.body.dataset['archetype'] = snapshot.recipe.structuralArchetype;
+    document.body.dataset['condition'] = snapshot.recipe.condition;
     document.body.dataset['revision'] = String(snapshot.revision);
     document.body.dataset['previewVisible'] = String(snapshot.viewport.showPreviewPane);
     document.body.dataset['savedPresetCount'] = String(snapshot.savedPresets.length);

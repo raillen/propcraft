@@ -208,6 +208,26 @@ export function buildSavedUserPreset(input: BuildSavedPresetInput): SavedUserPre
     presetId: id,
     lockedParameters: [...input.recipe.lockedParameters],
     parameters: { ...input.recipe.parameters },
+    ...(input.recipe.designParameters !== undefined
+      ? { designParameters: { ...input.recipe.designParameters } }
+      : {}),
+    ...(input.recipe.componentInstances !== undefined
+      ? { componentInstances: input.recipe.componentInstances.map((inst) => ({ ...inst })) }
+      : {}),
+    ...(input.recipe.componentParameters !== undefined
+      ? {
+          componentParameters: Object.fromEntries(
+            Object.entries(input.recipe.componentParameters).map(([k, v]) => [k, { ...v }]),
+          ),
+        }
+      : {}),
+    ...(input.recipe.materialOverrides !== undefined
+      ? {
+          materialOverrides: Object.fromEntries(
+            Object.entries(input.recipe.materialOverrides).map(([k, v]) => [k, { ...v }]),
+          ),
+        }
+      : {}),
   };
 
   const monitorSummary = extractMonitorSetupSummary(cleanRecipe);

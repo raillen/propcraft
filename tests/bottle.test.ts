@@ -20,7 +20,7 @@ import {
 
 describe('Bottle Prop Family (containers.bottle — L3 Spec)', () => {
   it('places base-neutral at index 0 and validates all 11 official presets with zero errors', () => {
-    assert.equal(BOTTLE_PRESETS.length, 11);
+    assert.equal(BOTTLE_PRESETS.length, 12);
     assert.equal(BOTTLE_PRESETS[0]?.id, 'base-neutral');
     assert.equal(BOTTLE_PRESETS[0]?.parameters.capStyle, 'none');
     assert.equal(BOTTLE_PRESETS[0]?.parameters.hasLabel, false);
@@ -217,7 +217,8 @@ describe('Bottle Prop Family (containers.bottle — L3 Spec)', () => {
     assert.ok(potionPreset);
     const asset = generateBottleAsset({
       ...createDefaultBottleRecipe(0, potionPreset.seed),
-      style: potionPreset.style,
+      artisticStyle: potionPreset.artisticStyle,
+      designStyle: potionPreset.designStyle,
       parameters: mergeBottleParameters(potionPreset.parameters),
     });
 
@@ -266,7 +267,7 @@ describe('Bottle Prop Family (containers.bottle — L3 Spec)', () => {
       for (const lod of [0, 1, 2] as readonly AssetLod[]) {
         const res = generateBottleAsset({
           ...createDefaultBottleRecipe(lod, `lod-${style}`),
-          style,
+          artisticStyle: style,
           parameters: { ...BOTTLE_DEFAULT_PARAMETERS, capStyle: 'screw', fillRatio: 0.6, hasLabel: true },
         });
         counts.push(res.metrics.triangleCount);

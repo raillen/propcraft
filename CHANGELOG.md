@@ -2,6 +2,34 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.1.15-steampunk-style] — 2026-12-01
+
+### Added
+- **Novo estilo artístico universal — Steampunk (`steampunk` / Era Vitoriana, Latão, Cobre & Engrenagens) registrado para todas as 12 famílias P0 e contrato obrigatório para futuras famílias P1–P3**:
+  - **Contrato, validação, UI e texturas procedurais (`src/model/assets/contract.ts`, `src/model/assets/validation.ts`, `src/ui/studio/studio-shell.ts`, `src/rendering/materials/procedural-textures.ts`, `src/rendering/materials/material-library.ts`)**: registrado `'steampunk'` (`Steampunk`) como 6º estilo implementado (9 estilos totais no contrato), adicionados padrões procedurais `'steampunk-clockwork'` (planta verde de engrenagens CRT) e `'pressure-gauge'` (mostrador marfim vitoriano com ponteiro e faixa de sobrepressão rubi) e calibrada a resposta especular de metais patinados e couro conhaque.
+  - **Biblioteca geométrica Steampunk compartilhada (`src/generators/shared/steampunk.ts`)**: primitivos reutilizáveis para todas as famílias atuais e futuras — `buildBrassGearMesh`, `buildPressureGaugeMesh`, `buildValveWheelMesh`, `buildSteamPipeRunMesh`, `buildEdisonFilamentTubeMesh`, `buildRivetedCornerBracketsMesh`, `buildTurnedVictorianFootMesh`, `createSteampunkMaterial` e `harmonizeSteampunkMaterial`.
+  - **Integração completa nos 12 geradores P0 e 12 novos modelos prontos oficiais Steampunk (catálogo ampliado de 120 para 132 presets oficiais)**:
+    - **Mesas (`furniture.table`)**: `steampunk-chronometer` (*Mesa Oficina Steampunk*) — mogno escuro, cantoneiras rebitadas de latão, engrenagens no avental, tubo de cobre e manômetro lateral.
+    - **Cadeiras (`furniture.chair`)**: `steampunk-clockwork-armchair` (*Poltrona Engrenagem Steampunk*) — mogno escuro, estofado em couro conhaque, braços, borda de latão e engrenagens laterais.
+    - **Armários (`furniture.cabinet`)**: `steampunk-clockwork-cabinet` (*Armário Relojoeiro Steampunk*) — mogno com pés torneados de latão, cantoneiras rebitadas, engrenagens laterais, tubo de vapor e manômetro.
+    - **Estantes (`furniture.shelf`)**: `steampunk-apothecary` (*Estante Boticário Steampunk*) — mogno em 2 colunas com cantoneiras de latão, pés torneados, engrenagens e tubo de cobre lateral.
+    - **Geladeiras (`appliances.refrigerator`)**: `steampunk-icebox` (*Geladeira Caldeira Steampunk*) — duplex em cobre patinado com cantoneiras rebitadas de latão, manômetro na porta articulada, condensador lateral com válvula rubi e engrenagens.
+    - **Monitores (`electronics.monitor`)**: `steampunk-difference-engine` (*Terminal Diferencial Steampunk*) — terminal 15" 4:3 em mogno/latão com tela verde de engrenagens, válvulas Edison incandescentes no topo, arco de cobre, manômetro e engrenagens laterais.
+    - **Barris (`containers.barrel`)**: `steampunk-boiler` (*Barril Caldeira Steampunk*) — caldeira cilíndrica em cobre com 4 cintas rebitadas de latão, manômetro frontal, tubo de vapor lateral e válvula rubi.
+    - **Caixas (`containers.crate`)**: `steampunk-trunk` (*Baú Mecânico Steampunk*) — baú em mogno e cantoneiras de latão com tampa articulada, medalhão de engrenagens e manômetro (`LOD2 <= 300 tris`).
+    - **Garrafas (`containers.bottle`)**: `steampunk-alembic` (*Frasco Alquímico Steampunk*) — frasco em vidro translúcido (`BLEND` preservado em GLB), aros de latão, tubo condensador de cobre, rótulo pergaminho e elixir luminoso (`LOD0 <= 4000 tris`).
+    - **Bancos de Praça (`street.park-bench`)**: `steampunk-victorian-bench` (*Banco Vitoriano Steampunk*) — ferro fundido escuro, ripas de mogno, sapatas torneadas de latão e engrenagens laterais.
+    - **Lixeiras Urbanas (`street.street-bin`)**: `steampunk-pneumatic-bin` (*Lixeira Pneumática Steampunk*) — corpo em cobre com cintas e cúpula de latão, manômetro frontal, tubo lateral e válvula rubi.
+    - **Postes de Iluminação (`street.street-light`)**: `steampunk-edison-lamp` (*Poste Edison Steampunk*) — ferro fundido e latão com 2 braços de cobre, gaiolas de latão em globos Edison âmbar, conduto de vapor e manômetro.
+- **Nova suíte dedicada `tests/steampunk-style.test.ts`** e atualização de `tests/core-architecture.test.ts` + todas as 12 suítes de família (**102/102 testes aprovados em 21 suítes**).
+
+### Fixed
+- **Refinamento visual pós-inspeção WebGL (Round 2)**: substituído o preset de cobre escovado por acabamento metálico patinado (`fantasy-ornate`) sem reflexos prateados estourados, removido o excesso de `clearcoat` no couro conhaque e metais Steampunk (`src/rendering/materials/material-library.ts`, `src/generators/shared/steampunk.ts`), e reposicionadas as engrenagens laterais em cadeiras com braços (`src/generators/furniture/chair/generate.ts`) para folga limpa entre os montantes.
+
+### Evidências e Limitações
+- `npm test`: **102/102 aprovados (21 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) em 2 rodadas validando o seletor `Steampunk` e modelos prontos across categorias: **0 erros de console e 0 warnings**.
+
 ## [0.1.14-retro-futurist-presets] — 2026-12-01
 
 ### Added

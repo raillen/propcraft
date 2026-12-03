@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -433,7 +434,8 @@ export interface StreetLightPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<StreetLightParameters>;
 }
@@ -443,7 +445,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Poste neutro simples de 3.20 m com 1 braço LED desligado e acabamento fosco, pronto para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-base-neutral',
     parameters: {
       heightMeters: 3.2,
@@ -473,7 +476,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'urban-led',
     name: 'Poste Urbano LED',
     description: 'Poste contemporâneo de 4.0 m em aço galvanizado com flange parafusada, braço curvo e luminária LED branca.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-urban-led',
     parameters: {
       heightMeters: 4.0,
@@ -503,7 +507,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'classic-plaza-lantern',
     name: 'Poste de Praça Clássico (2 Lanternas)',
     description: 'Poste ornamental de ferro fundido 2.80 m com base escalonada, 2 lanternas coloniais envidraçadas e luz âmbar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-classic-plaza',
     parameters: {
       heightMeters: 2.8,
@@ -533,7 +538,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'boulevard-double-led',
     name: 'Poste Boulevard Duplo (6.5 m)',
     description: 'Poste alto de avenida de 6.50 m com braço duplo simétrico de 1.20 m e luminárias LED de alta potência.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-boulevard-double',
     parameters: {
       heightMeters: 6.5,
@@ -563,7 +569,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'park-globe-trio',
     name: 'Poste Globo Triplo de Parque',
     description: 'Luminária de alameda 3.60 m em verde-escuro com 3 braços a 120° e globos opalescentes quentes.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-park-globe-trio',
     parameters: {
       heightMeters: 3.6,
@@ -593,7 +600,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'heritage-single-lantern',
     name: 'Lampião Colonial Estilizado',
     description: 'Poste de calçada estilizado de 3.20 m em bronze oxidado com 1 braço curvo e lanterna quente.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'light-heritage-single',
     parameters: {
       heightMeters: 3.2,
@@ -623,7 +631,8 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     id: 'retrofuturist-orbital-globe',
     name: 'Poste Orbital Saturno Retrofuturista',
     description: 'Poste Space-Age de 3.80 m com base tulipa cromada, 2 globos luminosos com anéis orbitais de Saturno e indicador âmbar na haste.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'light-retrofuturist-orbital',
     parameters: {
       heightMeters: 3.8,
@@ -649,6 +658,37 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-edison-lamp',
+    name: 'Poste Edison Steampunk',
+    description: 'Poste vitoriano de 3.80 m em ferro fundido e latão com 2 braços de cobre, gaiolas de proteção em globos Edison âmbar, conduto de vapor e manômetro.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'light-steampunk-edison',
+    parameters: {
+      heightMeters: 3.8,
+      baseRadiusMeters: 0.22,
+      poleRadiusMeters: 0.07,
+      taperRatio: 0.62,
+      armCount: 2,
+      armReachMeters: 0.56,
+      headStyle: 'globe',
+      headWidthMeters: 0.3,
+      emissionStrength: 2.0,
+      mountStyle: 'flanged',
+      poleMaterial: 'metal-iron',
+      poleColor: '#2c2724',
+      headMaterial: 'metal-steel',
+      headColor: '#9c522d',
+      diffuserColor: '#ffb347',
+      poleRoughness: 0.42,
+      poleMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.05,
+    },
+  },
 ];
 
 export function createDefaultStreetLightRecipe(
@@ -660,15 +700,14 @@ export function createDefaultStreetLightRecipe(
     ? ({ ...STREET_LIGHT_DEFAULT_PARAMETERS, ...showcase.parameters } as StreetLightParameters)
     : { ...STREET_LIGHT_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: STREET_LIGHT_GENERATOR_ID,
     generatorVersion: STREET_LIGHT_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'urban-led',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -559,7 +560,8 @@ export interface BarrelPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<BarrelParameters>;
 }
@@ -569,7 +571,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Barril neutro mínimo fechado, sem aros metálicos, sem ranhuras, desgaste ou ferrugem, pronto para personalizar do zero.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-base-neutral',
     parameters: {
       variant: 'wood',
@@ -603,7 +606,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'medieval-oak',
     name: 'Medieval Oak Barrel',
     description: 'Classic coopered oak cask with 16 staves and 4 forged iron hoops.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-medieval-oak',
     parameters: {
       variant: 'wood',
@@ -636,7 +640,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'light-wood-cask',
     name: 'Light Timber Cask',
     description: 'Fresh light oak wine cask with brushed steel hoops and removable lid.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-light-oak',
     parameters: {
       variant: 'wood',
@@ -669,7 +674,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'aged-weathered',
     name: 'Weathered Cellar Barrel',
     description: 'Open-top weathered oak barrel exposing real interior cavity and rusted iron hoops.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-aged-open',
     parameters: {
       variant: 'wood',
@@ -702,7 +708,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'industrial-metal',
     name: 'Industrial Steel Drum',
     description: 'Heavy-duty brushed steel 200L-style industrial drum with rolling hoops.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-industrial-steel',
     parameters: {
       variant: 'metal',
@@ -733,7 +740,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'painted-oil-drum',
     name: 'Painted Workshop Drum',
     description: 'Enamel-coated cobalt industrial drum with removable lid and subtle wear.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-painted-drum',
     parameters: {
       variant: 'metal',
@@ -764,7 +772,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'fantasy-ornate',
     name: 'Ornate Fantasy Keg',
     description: 'Plump stylized tavern keg with bold staves, golden riveted hoops, and cozy proportions.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'barrel-fantasy-keg',
     parameters: {
       variant: 'fantasy',
@@ -797,7 +806,8 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
     id: 'retrofuturist-capsule',
     name: 'Barril Cápsula Retrofuturista',
     description: 'Cápsula espacial de armazenamento de 0.84 m em esmalte creme, cintas cromadas, tampa laranja removível e luzes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'barrel-retrofuturist-capsule',
     parameters: {
       variant: 'metal',
@@ -825,6 +835,39 @@ export const BARREL_PRESETS: readonly BarrelPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-boiler',
+    name: 'Barril Caldeira Steampunk',
+    description: 'Caldeira vertical vitoriana de 0.86 m em cobre polido com 4 cintas rebitadas de latão, manômetro frontal, tubo de vapor lateral e válvula rubi.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'barrel-steampunk-boiler',
+    parameters: {
+      variant: 'metal',
+      profileCurve: 'classic-sine',
+      heightMeters: 0.86,
+      endRadiusMeters: 0.26,
+      bulgeRatio: 1.14,
+      wallThicknessMeters: 0.018,
+      bandCount: 4,
+      bandWidthMeters: 0.036,
+      bandThicknessMeters: 0.01,
+      topStyle: 'closed',
+      bodyMaterial: 'metal-painted',
+      bodyColor: '#9c522d',
+      bandMaterial: 'metal-steel',
+      bandColor: '#b58d3d',
+      bodyRoughness: 0.34,
+      bodyMetalness: 0.86,
+      bandRoughness: 0.3,
+      bandMetalness: 0.9,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.18,
+      rustRatio: 0.04,
+      colorVariation: 0.05,
+    },
+  },
 ] as const;
 
 export function createDefaultBarrelRecipe(
@@ -835,15 +878,14 @@ export function createDefaultBarrelRecipe(
   const mergedParams: BarrelParameters = firstPreset
     ? ({ ...BARREL_DEFAULT_PARAMETERS, ...firstPreset.parameters } as BarrelParameters)
     : { ...BARREL_DEFAULT_PARAMETERS };
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: BARREL_GENERATOR_ID,
     generatorVersion: BARREL_GENERATOR_VERSION,
     seed,
-    style: firstPreset ? firstPreset.style : 'realistic-pbr',
+    designStyle: firstPreset ? firstPreset.designStyle : 'neutral',
+    artisticStyle: firstPreset ? firstPreset.artisticStyle : 'realistic-pbr',
     lod,
     ...(firstPreset ? { presetId: firstPreset.id } : {}),
-    lockedParameters: [],
     parameters: mergedParams,
-  };
+  });
 }

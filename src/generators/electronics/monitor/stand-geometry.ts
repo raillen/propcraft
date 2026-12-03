@@ -9,6 +9,7 @@ import type {
   MeshData,
   VectorTuple,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import {
   isCrtMonitorType,
   type MonitorParameters,
@@ -33,6 +34,7 @@ export interface StandBuildInput {
   readonly placements?: readonly MonitorUnitPlacement[];
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle?: DesignStyleId;
 }
 
 export interface StandGeometryResult {
@@ -1115,7 +1117,7 @@ export function buildMonitorStandGeometry(input: StandBuildInput): StandGeometry
   const baseZ = isCrt ? -params.bodyDepthMeters * 0.34 : Math.min(rearMountZ * 0.45, -0.02);
   const baseThick = isCrt ? 0.028 : 0.014;
 
-  if (style === 'retro-futurist') {
+  if (input.designStyle === 'atompunk') {
     const trumpetH = isCrt ? Math.max(0.042, headBottomY + 0.014) : Math.max(0.032, baseThick * 2.2);
     parts.push(
       translateMesh(

@@ -5,15 +5,25 @@ import {
   isParameterVisible,
   PARAMETER_GROUPS,
   type ParameterDefinition,
+  type ParameterEvaluationContext,
   type ParameterGroupId,
+  type SerializableEffectiveParameter,
 } from '../../model/assets/parameter-schema';
 import { PROP_CATALOG } from '../../model/catalog';
+import { ASSET_CONDITIONS } from '../../model/conditions/contract';
+import type {
+  ComponentInstanceDescriptor,
+  StructuralArchetypeDescriptor,
+} from '../../model/design-styles/contract';
+import { findSharedComponentDescriptor } from '../../model/design-styles/components-catalog';
+import { getDesignStyleDescriptor } from '../../model/design-styles/registry';
 import { listPresetsForFamily } from '../../model/presets';
 import type { SavedUserPreset } from '../../model/saved-presets';
 import type { StudioSessionSnapshot } from '../../model/studio';
 import {
   getFamilyDisplayLabel,
   renderModelsTabContent,
+  type PresetDesignFilter,
 } from '../catalog/catalog-panel';
 import { createEl, createSvgIcon, ICONS } from '../components/dom-helpers';
 import {
@@ -31,6 +41,9 @@ interface FamilyDescriptionPayload {
   readonly version: number;
   readonly name: string;
   readonly schema: readonly ParameterDefinition[];
+  readonly effectiveSchema?: readonly SerializableEffectiveParameter[];
+  readonly archetypes?: readonly StructuralArchetypeDescriptor[];
+  readonly activeComponents?: readonly ComponentInstanceDescriptor[];
   readonly defaultParameters: Readonly<Record<string, ParameterValue>>;
 }
 
@@ -79,6 +92,7 @@ export function createParameterInspector(
   let latestSnapshot: StudioSessionSnapshot | null = null;
   let isSeedOpen = false;
   let isTechnicalOpen = false;
+  let presetDesignFilter: PresetDesignFilter = 'all';
   let lastEditedParameterKey: string | null = null;
   let focusedErrorFieldKey: string | null = null;
   let shouldFlashErrors = false;
@@ -206,15 +220,35 @@ export function createParameterInspector(
     }
   };
 
+  const buildEvalContext = (snapshot: StudioSessionSnapshot): ParameterEvaluationContext => {
+    const r = snapshot.recipe;
+    return {
+      generation: {
+        familyId: r.generatorId,
+        generatorVersion: r.generatorVersion,
+        designStyle: r.designStyle,
+        designStyleVersion: r.designStyleVersion,
+        artisticStyle: r.artisticStyle,
+        structuralArchetype: r.structuralArchetype,
+        condition: r.condition,
+        lod: r.lod,
+        seed: r.seed,
+      },
+      parameters: r.parameters,
+      activeComponentIds: (r.componentInstances ?? []).filter((c) => c.enabled).map((c) => c.id),
+    };
+  };
+
   const renderParameterControl = (
     def: ParameterDefinition,
     snapshot: StudioSessionSnapshot,
     errorFields: ErrorFieldMap,
+    evalContext: ParameterEvaluationContext,
   ): HTMLElement => {
     const params = snapshot.recipe.parameters;
     const value = params[def.key] ?? def.defaultValue;
     const isLocked = snapshot.recipe.lockedParameters.includes(def.key);
-    const editable = isParameterEditable(def, params);
+    const editable = isParameterEditable(def, params, evalContext);
     const paramPath = `parameters.${def.key}`;
     const fieldDiagnostics = snapshot.diagnostics.filter(
       (d) => d.path === paramPath || (d.relatedPaths?.includes(paramPath) ?? false),
@@ -500,12 +534,13 @@ export function createParameterInspector(
     schema: readonly ParameterDefinition[],
     snapshot: StudioSessionSnapshot,
     errorFields: ErrorFieldMap,
+    evalContext: ParameterEvaluationContext,
   ): number => {
     let renderedCount = 0;
 
     for (const groupId of groupIds) {
       const visibleDefs = schema.filter(
-        (def) => def.group === groupId && isParameterVisible(def, snapshot.recipe.parameters),
+        (def) => def.group === groupId && isParameterVisible(def, snapshot.recipe.parameters, evalContext),
       );
       if (visibleDefs.length === 0) continue;
       renderedCount += visibleDefs.length;
@@ -590,7 +625,7 @@ export function createParameterInspector(
       if (!isCollapsed) {
         const body = createEl('div', 'px-3.5 py-1');
         for (const def of visibleDefs) {
-          body.appendChild(renderParameterControl(def, snapshot, errorFields));
+          body.appendChild(renderParameterControl(def, snapshot, errorFields, evalContext));
         }
         section.appendChild(body);
       }
@@ -599,6 +634,441 @@ export function createParameterInspector(
     }
 
     return renderedCount;
+  };
+
+  const renderArchetypeAndDesignCard = (
+    familyDesc: FamilyDescriptionPayload,
+    snapshot: StudioSessionSnapshot,
+  ): void => {
+    const archetypes = familyDesc.archetypes ?? [];
+    const designEntries = (familyDesc.effectiveSchema ?? []).filter(
+      (entry) => entry.scope === 'design' && entry.visible,
+    );
+    if (archetypes.length === 0 && designEntries.length === 0) return;
+
+    const card = createEl(
+      'section',
+      'rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#191f2b] overflow-hidden',
+    );
+    card.setAttribute('data-testid', 'archetype-design-card');
+
+    const head = createEl(
+      'div',
+      'flex items-center justify-between gap-2 px-3.5 py-2.5 border-b bg-slate-50/80 dark:bg-[#1d2432] border-slate-200/70 dark:border-slate-700/70',
+    );
+    head.appendChild(
+      createEl(
+        'h3',
+        'text-xs font-semibold text-slate-800 dark:text-slate-100',
+        'Arquétipo e composição',
+      ),
+    );
+
+    if (snapshot.recipe.designStyle !== 'neutral') {
+      const resetDesignBtn = createEl(
+        'button',
+        'px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0f6858] dark:hover:text-teal-300 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer',
+        'Restaurar design',
+      );
+      resetDesignBtn.type = 'button';
+      resetDesignBtn.setAttribute('data-testid', 'reset-design-btn');
+      resetDesignBtn.addEventListener('click', () => {
+        registry.dispatch('session.resetParameters', { scope: 'design' });
+        onFeedback('Parâmetros do design restaurados');
+      });
+      head.appendChild(resetDesignBtn);
+    }
+    card.appendChild(head);
+
+    const body = createEl('div', 'px-3.5 py-2.5 space-y-3');
+
+    if (archetypes.length > 0) {
+      const row = createEl('div', 'space-y-1.5');
+      const label = createEl(
+        'label',
+        'block text-xs font-medium text-slate-700 dark:text-slate-200',
+        'Arquétipo estrutural',
+      );
+      label.htmlFor = 'propcraft-archetype-select';
+
+      const wrap = createEl('div', 'relative');
+      const select = createEl(
+        'select',
+        'w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 focus:border-[#0f6858] dark:focus:border-teal-400 rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer transition-colors',
+      );
+      select.id = 'propcraft-archetype-select';
+      select.setAttribute('data-testid', 'archetype-select');
+
+      for (const arch of archetypes) {
+        const opt = createEl('option', '', arch.label);
+        opt.value = arch.id;
+        opt.selected = snapshot.recipe.structuralArchetype === arch.id;
+        select.appendChild(opt);
+      }
+      select.addEventListener('change', () => {
+        registry.dispatch('recipe.patch', { structuralArchetype: select.value });
+      });
+
+      const chev = createEl(
+        'span',
+        'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500',
+      );
+      chev.appendChild(createSvgIcon(ICONS.chevronDown, 13));
+      wrap.append(select, chev);
+      row.append(label, wrap);
+      body.appendChild(row);
+    }
+
+    for (const entry of designEntries) {
+      if (entry.type !== 'enum' || !entry.choices) continue;
+      const rawKey = entry.canonicalPath.replace(/^designParameters\./, '');
+      const row = createEl('div', 'space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800');
+      const label = createEl(
+        'label',
+        'block text-xs font-medium text-slate-700 dark:text-slate-200',
+        entry.label,
+      );
+      label.htmlFor = `design-param-${rawKey}`;
+      label.title = entry.description;
+
+      const wrap = createEl('div', 'relative');
+      const select = createEl(
+        'select',
+        'w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 focus:border-[#0f6858] dark:focus:border-teal-400 rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer transition-colors',
+      );
+      select.id = `design-param-${rawKey}`;
+      select.setAttribute('data-design-param', rawKey);
+      for (const choice of entry.choices) {
+        const opt = createEl('option', '', choice.label);
+        opt.value = choice.value;
+        opt.selected = entry.value === choice.value;
+        select.appendChild(opt);
+      }
+      select.addEventListener('change', () => {
+        registry.dispatch('recipe.patch', {
+          designParameters: { [rawKey]: select.value },
+        });
+      });
+
+      const chev = createEl(
+        'span',
+        'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500',
+      );
+      chev.appendChild(createSvgIcon(ICONS.chevronDown, 13));
+      wrap.append(select, chev);
+      row.append(label, wrap);
+      body.appendChild(row);
+    }
+
+    card.appendChild(body);
+    content.appendChild(card);
+  };
+
+  const renderDynamicComponentEntry = (
+    instanceId: string,
+    entry: SerializableEffectiveParameter,
+  ): HTMLElement => {
+    const rawKey = entry.canonicalPath.replace(`componentParameters.${instanceId}.`, '');
+    const shortLabel = entry.label.includes(' — ')
+      ? (entry.label.split(' — ')[1] ?? entry.label)
+      : entry.label;
+
+    const row = createEl('div', 'space-y-1 py-1.5');
+    const label = createEl(
+      'label',
+      'block text-[11.5px] font-medium text-slate-600 dark:text-slate-300',
+      entry.unit ? `${shortLabel} (${entry.unit})` : shortLabel,
+    );
+    const inputId = `comp-${instanceId}-${rawKey}`;
+    label.htmlFor = inputId;
+    row.appendChild(label);
+
+    const dispatchCompVal = (val: ParameterValue): void => {
+      registry.dispatch('recipe.patch', {
+        componentParameters: { [instanceId]: { [rawKey]: val } },
+      });
+    };
+
+    if (entry.type === 'float' || entry.type === 'int') {
+      const numericVal = typeof entry.value === 'number' ? entry.value : Number(entry.defaultValue);
+      const wrap = createEl('div', 'flex items-center gap-2');
+      const range = createEl('input', 'flex-1 cursor-pointer');
+      range.type = 'range';
+      range.min = String(entry.min ?? 0);
+      range.max = String(entry.max ?? 1);
+      range.step = String(entry.step ?? 0.01);
+      range.value = String(numericVal);
+      range.setAttribute('data-comp-param-range', `${instanceId}.${rawKey}`);
+
+      const num = createEl(
+        'input',
+        'w-18 px-2 py-1 text-[11px] font-mono tabular-nums text-right bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100',
+      );
+      num.id = inputId;
+      num.type = 'number';
+      num.min = range.min;
+      num.max = range.max;
+      num.step = range.step;
+      num.value = String(numericVal);
+      num.setAttribute('data-comp-param-input', `${instanceId}.${rawKey}`);
+
+      const commit = (txt: string): void => {
+        const parsed = Number(txt);
+        if (!Number.isFinite(parsed)) return;
+        dispatchCompVal(entry.type === 'int' ? Math.round(parsed) : parsed);
+      };
+      range.addEventListener('input', () => {
+        num.value = range.value;
+      });
+      range.addEventListener('change', () => commit(range.value));
+      num.addEventListener('change', () => commit(num.value));
+      wrap.append(range, num);
+      row.appendChild(wrap);
+    } else if ((entry.type === 'enum' || entry.type === 'material') && entry.choices) {
+      const wrap = createEl('div', 'relative');
+      const select = createEl(
+        'select',
+        'w-full appearance-none pl-2.5 pr-7 py-1 text-[11.5px] font-medium bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer',
+      );
+      select.id = inputId;
+      select.setAttribute('data-comp-param-select', `${instanceId}.${rawKey}`);
+      for (const ch of entry.choices) {
+        const opt = createEl('option', '', ch.label);
+        opt.value = ch.value;
+        opt.selected = entry.value === ch.value;
+        select.appendChild(opt);
+      }
+      select.addEventListener('change', () => dispatchCompVal(select.value));
+      const chev = createEl(
+        'span',
+        'pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400',
+      );
+      chev.appendChild(createSvgIcon(ICONS.chevronDown, 12));
+      wrap.append(select, chev);
+      row.appendChild(wrap);
+    } else if (entry.type === 'bool') {
+      const checked = entry.value === true;
+      const toggle = createEl(
+        'button',
+        `relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+          checked ? 'bg-[#0f6858] dark:bg-teal-500' : 'bg-slate-200 dark:bg-slate-700'
+        }`,
+      );
+      toggle.id = inputId;
+      toggle.type = 'button';
+      toggle.setAttribute('role', 'switch');
+      toggle.setAttribute('aria-checked', String(checked));
+      const thumb = createEl(
+        'span',
+        `inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+          checked ? 'translate-x-4.5' : 'translate-x-1'
+        }`,
+      );
+      toggle.appendChild(thumb);
+      toggle.addEventListener('click', () => dispatchCompVal(!checked));
+      row.appendChild(toggle);
+    }
+
+    return row;
+  };
+
+  const renderDesignComponentsCard = (
+    familyDesc: FamilyDescriptionPayload,
+    snapshot: StudioSessionSnapshot,
+  ): number => {
+    const instances = snapshot.recipe.componentInstances ?? [];
+    if (instances.length === 0) return 0;
+
+    const card = createEl(
+      'section',
+      'rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#191f2b] overflow-hidden',
+    );
+    card.setAttribute('data-testid', 'design-components-card');
+
+    const head = createEl(
+      'div',
+      'flex items-center justify-between gap-2 px-3.5 py-2.5 border-b bg-slate-50/80 dark:bg-[#1d2432] border-slate-200/70 dark:border-slate-700/70',
+    );
+    head.append(
+      createEl(
+        'h3',
+        'text-xs font-semibold text-slate-800 dark:text-slate-100',
+        `Módulos do design (${instances.filter((i) => i.enabled).length}/${instances.length})`,
+      ),
+    );
+    card.appendChild(head);
+
+    const body = createEl('div', 'divide-y divide-slate-100 dark:divide-slate-800');
+    const effectiveEntries = familyDesc.effectiveSchema ?? [];
+
+    for (const inst of instances) {
+      const compDesc = findSharedComponentDescriptor(inst.type);
+      const item = createEl('div', 'px-3.5 py-2.5 space-y-2');
+      item.setAttribute('data-component-instance', inst.id);
+
+      const headerRow = createEl('div', 'flex items-center justify-between gap-2');
+      const info = createEl('div', 'min-w-0');
+      info.append(
+        createEl(
+          'div',
+          'text-xs font-semibold text-slate-800 dark:text-slate-100 truncate',
+          compDesc ? compDesc.label : inst.id,
+        ),
+        createEl(
+          'div',
+          'text-[10.5px] font-mono text-slate-400 dark:text-slate-500 truncate',
+          `${inst.id} · ${inst.attachmentId}`,
+        ),
+      );
+
+      const toggleBtn = createEl(
+        'button',
+        `relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+          inst.isRequired
+            ? 'opacity-60 cursor-not-allowed'
+            : 'cursor-pointer'
+        } ${
+          inst.enabled
+            ? 'bg-[#0f6858] dark:bg-teal-500'
+            : 'bg-slate-200 dark:bg-slate-700'
+        }`,
+      );
+      toggleBtn.type = 'button';
+      toggleBtn.disabled = inst.isRequired === true;
+      toggleBtn.setAttribute('role', 'switch');
+      toggleBtn.setAttribute('aria-checked', String(inst.enabled));
+      toggleBtn.setAttribute('aria-label', `Ativar ou desativar módulo ${inst.id}`);
+      toggleBtn.setAttribute('data-component-toggle', inst.id);
+      const thumb = createEl(
+        'span',
+        `inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+          inst.enabled ? 'translate-x-4.5' : 'translate-x-1'
+        }`,
+      );
+      toggleBtn.appendChild(thumb);
+      if (!inst.isRequired) {
+        toggleBtn.addEventListener('click', () => {
+          registry.dispatch('component.toggle', { instanceId: inst.id });
+        });
+      }
+
+      headerRow.append(info, toggleBtn);
+      item.appendChild(headerRow);
+
+      if (inst.enabled) {
+        const compEntries = effectiveEntries.filter(
+          (entry) =>
+            entry.scope === 'component' &&
+            entry.componentInstanceId === inst.id &&
+            entry.visible,
+        );
+        if (compEntries.length > 0) {
+          const paramsBox = createEl(
+            'div',
+            'pl-2.5 border-l-2 border-[#0f6858]/25 dark:border-teal-500/30 space-y-1',
+          );
+          for (const entry of compEntries) {
+            paramsBox.appendChild(renderDynamicComponentEntry(inst.id, entry));
+          }
+          item.appendChild(paramsBox);
+        }
+      }
+
+      body.appendChild(item);
+    }
+
+    card.appendChild(body);
+    content.appendChild(card);
+    return instances.length;
+  };
+
+  const renderConditionCard = (snapshot: StudioSessionSnapshot): void => {
+    const card = createEl(
+      'section',
+      'rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#191f2b] overflow-hidden',
+    );
+    card.setAttribute('data-testid', 'condition-card');
+
+    const head = createEl(
+      'div',
+      'flex items-center justify-between gap-2 px-3.5 py-2.5 border-b bg-slate-50/80 dark:bg-[#1d2432] border-slate-200/70 dark:border-slate-700/70',
+    );
+    head.appendChild(
+      createEl(
+        'h3',
+        'text-xs font-semibold text-slate-800 dark:text-slate-100',
+        'Estado de conservação',
+      ),
+    );
+    const resetMatBtn = createEl(
+      'button',
+      'px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0f6858] dark:hover:text-teal-300 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer',
+      'Restaurar materiais',
+    );
+    resetMatBtn.type = 'button';
+    resetMatBtn.setAttribute('data-testid', 'reset-materials-btn');
+    resetMatBtn.addEventListener('click', () => {
+      registry.dispatch('session.resetParameters', { scope: 'materials' });
+      onFeedback('Materiais e desgaste restaurados');
+    });
+    head.appendChild(resetMatBtn);
+    card.appendChild(head);
+
+    const body = createEl('div', 'px-3.5 py-2.5 space-y-1.5');
+    const wrap = createEl('div', 'relative');
+    const select = createEl(
+      'select',
+      'w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#11151d] border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 focus:border-[#0f6858] dark:focus:border-teal-400 rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer transition-colors',
+    );
+    select.id = 'propcraft-condition-select';
+    select.setAttribute('aria-label', 'Estado de conservação');
+    select.setAttribute('data-testid', 'condition-select');
+
+    const activeConds = ASSET_CONDITIONS.filter((c) => c.isImplemented);
+    const plannedConds = ASSET_CONDITIONS.filter((c) => !c.isImplemented);
+
+    for (const cond of activeConds) {
+      const opt = createEl('option', '', cond.label);
+      opt.value = cond.id;
+      opt.selected = snapshot.recipe.condition === cond.id;
+      select.appendChild(opt);
+    }
+    if (plannedConds.length > 0) {
+      const group = document.createElement('optgroup');
+      group.label = 'Em breve';
+      for (const cond of plannedConds) {
+        const opt = createEl('option', '', `${cond.label} (planejado)`);
+        opt.value = cond.id;
+        opt.disabled = true;
+        group.appendChild(opt);
+      }
+      select.appendChild(group);
+    }
+    select.addEventListener('change', () => {
+      registry.dispatch('recipe.patch', { condition: select.value });
+    });
+
+    const chev = createEl(
+      'span',
+      'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500',
+    );
+    chev.appendChild(createSvgIcon(ICONS.chevronDown, 13));
+    wrap.append(select, chev);
+    body.appendChild(wrap);
+
+    const activeDesc = ASSET_CONDITIONS.find((c) => c.id === snapshot.recipe.condition);
+    if (activeDesc) {
+      body.appendChild(
+        createEl(
+          'p',
+          'text-[11px] text-slate-500 dark:text-slate-400 leading-snug',
+          activeDesc.description,
+        ),
+      );
+    }
+
+    card.appendChild(body);
+    content.appendChild(card);
   };
 
   const renderTechnicalAccordion = (snapshot: StudioSessionSnapshot): void => {
@@ -754,7 +1224,13 @@ export function createParameterInspector(
       snapshot.activeFamilyId,
       familyEntry ? familyEntry.name : snapshot.activeFamilyId,
     );
-    headerSubtitle.textContent = activePreset ? activePreset.name : `${familyLabel} personalizado`;
+    const designSuffix =
+      snapshot.recipe.designStyle !== 'neutral'
+        ? ` · ${getDesignStyleDescriptor(snapshot.recipe.designStyle).label}`
+        : '';
+    headerSubtitle.textContent = `${
+      activePreset ? activePreset.name : `${familyLabel} personalizado`
+    }${designSuffix}`;
   };
 
   const jumpToAffectedField = (field: AffectedFieldDescriptor): void => {
@@ -920,6 +1396,11 @@ export function createParameterInspector(
         snapshot: latestSnapshot,
         presetThumbnails,
         isSeedOpen,
+        designFilter: presetDesignFilter,
+        onChangeDesignFilter: (nextFilter) => {
+          presetDesignFilter = nextFilter;
+          render();
+        },
         onToggleSeed: () => {
           isSeedOpen = !isSeedOpen;
           render();
@@ -930,10 +1411,26 @@ export function createParameterInspector(
         ...(onOpenImportSavedPreset ? { onOpenImportSavedPreset } : {}),
       });
     } else if (activeTab === 'geometry' && familyDesc) {
-      renderGroupAccordions(GEOMETRY_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
+      const evalContext = buildEvalContext(latestSnapshot);
+      renderArchetypeAndDesignCard(familyDesc, latestSnapshot);
+      renderGroupAccordions(
+        GEOMETRY_GROUPS,
+        familyDesc.schema,
+        latestSnapshot,
+        errorFields,
+        evalContext,
+      );
     } else if (activeTab === 'structure' && familyDesc) {
-      const count = renderGroupAccordions(STRUCTURE_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
-      if (count === 0) {
+      const evalContext = buildEvalContext(latestSnapshot);
+      const compCount = renderDesignComponentsCard(familyDesc, latestSnapshot);
+      const count = renderGroupAccordions(
+        STRUCTURE_GROUPS,
+        familyDesc.schema,
+        latestSnapshot,
+        errorFields,
+        evalContext,
+      );
+      if (count === 0 && compCount === 0) {
         content.appendChild(
           createEl(
             'p',
@@ -943,7 +1440,15 @@ export function createParameterInspector(
         );
       }
     } else if (activeTab === 'appearance' && familyDesc) {
-      renderGroupAccordions(APPEARANCE_GROUPS, familyDesc.schema, latestSnapshot, errorFields);
+      const evalContext = buildEvalContext(latestSnapshot);
+      renderConditionCard(latestSnapshot);
+      renderGroupAccordions(
+        APPEARANCE_GROUPS,
+        familyDesc.schema,
+        latestSnapshot,
+        errorFields,
+        evalContext,
+      );
       renderTechnicalAccordion(latestSnapshot);
     }
 

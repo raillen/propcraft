@@ -10,6 +10,7 @@ import type {
   PartMaterialSpec,
   VectorTuple,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import type { ChairParameters } from '../../../model/families/furniture/chair';
 import type { AssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
@@ -36,6 +37,9 @@ export interface ChairBaseContext {
   readonly seatCornerRadius: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly useAtompunkPedestal?: boolean;
+  readonly pedestalFlareRatio?: number;
   readonly frameMaterial: PartMaterialSpec;
   readonly seatMaterial: PartMaterialSpec;
   readonly hardwareMaterial: PartMaterialSpec;
@@ -82,7 +86,7 @@ function buildFourLegsBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
   const topX = params.seatWidthMeters * 0.5 - insetX;
   const topZ = params.seatDepthMeters * 0.5 - insetZ;
 
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const effectiveGlideH = isRetroFuturist ? 0 : glideH;
   const tiltRad = degreesToRadians(isRetroFuturist ? Math.max(5.5, params.legTiltDegrees) : params.legTiltDegrees);
   const splayDist = Math.min(0.085, Math.tan(tiltRad) * (seatBottomY - effectiveGlideH));
@@ -457,7 +461,7 @@ function buildPedestalBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
       const a = (i / 4) * Math.PI * 2;
       builder.addGroundContact([Math.cos(a) * baseRadius, 0, Math.sin(a) * baseRadius]);
     }
-  } else if (style === 'retro-futurist') {
+  } else if (ctx.designStyle === 'atompunk' && ctx.useAtompunkPedestal !== false) {
     // Mid-century Space-Age spun chrome flared tulip pedestal grounded strictly at Y=0
     const baseRadius = Math.min(
       0.24,
@@ -471,6 +475,7 @@ function buildPedestalBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
         waistRadiusMeters: 0.032,
         topRadiusMeters: Math.min(0.11, params.seatWidthMeters * 0.25),
         heightMeters: trumpetTopY,
+        ...(ctx.pedestalFlareRatio !== undefined ? { flareRatio: ctx.pedestalFlareRatio } : {}),
         yBottomMeters: 0,
         lod,
         style,
@@ -693,10 +698,10 @@ function buildPedestalBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
     builder.addPart({
       partId: 'base-gaming-stripes',
       parentId: 'base',
-      label: style === 'retro-futurist' ? 'Space-Age Accent Collar' : 'Gaming Base Accent Stripes',
+      label: ctx.designStyle === 'atompunk' ? 'Space-Age Accent Collar' : 'Gaming Base Accent Stripes',
       materialSlot: 'seat',
       material:
-        style === 'retro-futurist'
+        ctx.designStyle === 'atompunk'
           ? createRetroFuturistMaterial('orange-accent')
           : ctx.seatMaterial,
       mesh: mergeMeshes(accentStripeMeshes),
@@ -736,7 +741,7 @@ function buildMonoblockPlasticBase(builder: AssemblyBuilder, ctx: ChairBaseConte
   const topX = params.seatWidthMeters * 0.5 - insetX;
   const topZ = params.seatDepthMeters * 0.5 - insetZ;
 
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const effectiveFootPlugH = isRetroFuturist ? 0 : footPlugH;
   const tiltRad = degreesToRadians(isRetroFuturist ? Math.max(5.5, params.legTiltDegrees) : Math.max(4, params.legTiltDegrees));
   const splay = Math.min(0.08, Math.tan(tiltRad) * (seatBottomY - effectiveFootPlugH));

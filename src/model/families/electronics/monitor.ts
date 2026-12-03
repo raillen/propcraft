@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -96,7 +97,8 @@ export interface MonitorPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<MonitorParameters>;
 }
@@ -1262,7 +1264,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Modelo Base (Neutro)',
     description:
       'Monitor plano neutro 24" 16:9 em acabamento fosco cinza sobre pedestal reto, tela desligada, sem inclinação, quebra-sol ou desgaste — ideal para personalizar do zero.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-base-neutral',
     parameters: {
       displayType: 'lcd',
@@ -1296,7 +1299,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Modern Studio LCD 24"',
     description:
       'Clean 24" 16:9 flat desktop LCD monitor with matte obsidian bezel, brushed aluminum pedestal, and active dark-mode studio workspace display.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-modern-lcd-24',
     parameters: {
       displayType: 'lcd',
@@ -1330,7 +1334,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Ultra-Thin Frameless OLED 27"',
     description:
       'Razor-thin 27" 16:9 frameless aluminum OLED display with micro-bezel, ultra-slim upper blade profile, and minimalist machined stand.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-ultrathin-oled-27',
     parameters: {
       displayType: 'ultra-thin',
@@ -1364,7 +1369,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Curved Ultrawide 34" (21:9)',
     description:
       'Immersive 34" 21:9 panoramic curved monitor (1.5 m radius) supported on V-splayed matte aluminum gaming feet.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-curved-ultrawide-34',
     parameters: {
       displayType: 'curved',
@@ -1398,7 +1404,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Super Ultrawide 49" (32:9)',
     description:
       'Command-center 49" 32:9 deeply curved panoramic display (1.8 m radius) anchored on wide V-splayed titanium-tone legs.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-super-ultrawide-49',
     parameters: {
       displayType: 'curved',
@@ -1432,7 +1439,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Vertical Coding Monitor 27" (Portrait)',
     description:
       '27" 16:9 flat monitor rotated 90° into vertical portrait orientation on an articulated studio C-clamp desk arm.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-vertical-dev-27',
     parameters: {
       displayType: 'lcd',
@@ -1466,7 +1474,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Classic 90s Beige CRT 17"',
     description:
       'Iconic 1990s 17" 4:3 warm-beige office CRT with convex glass tube, deep tapered louvered rear shell, chin controls, and swivel pedestal.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-classic-crt-90s',
     parameters: {
       displayType: 'crt',
@@ -1500,7 +1509,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Vintage Green Phosphor Terminal (P1)',
     description:
       'Authentic 1970s/80s monochrome P1 green phosphor 14" 4:3 CRT computer terminal with deep sloped console deck, rotary knobs, and glowing green scanlines.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-green-phosphor-p1',
     parameters: {
       displayType: 'retro-terminal',
@@ -1534,7 +1544,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Retro Amber Phosphor Terminal (P3)',
     description:
       'Classic 1980s warm charcoal monochrome P3 amber phosphor CRT terminal (14", 4:3) with tactile rotary dials and luminous amber scanline CLI.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-amber-phosphor-p3',
     parameters: {
       displayType: 'retro-terminal',
@@ -1568,7 +1579,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Atompunk Vault Terminal (Fallout-Style)',
     description:
       'Heavy olive-drab weathered steel retrofuturist 15" 4:3 CRT terminal with armored visor hood, bubble glass, industrial side cooling fins, dials, and glowing radar scope.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-fallout-atompunk',
     parameters: {
       displayType: 'retro-futurist',
@@ -1602,7 +1614,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Space-Age Swivel Pod (Jetsons / Predicta)',
     description:
       'Mid-century 1960s retrofuturist pastel-turquoise bubble CRT pod (17", 4:3) floating on a flared chrome swivel tulip pedestal with atomic roof fin.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'monitor-jetsons-spaceage',
     parameters: {
       displayType: 'retro-futurist',
@@ -1636,7 +1649,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Broadcast Studio PVM Monitor',
     description:
       'Rugged dark-gunmetal studio Sony PVM/BVM reference CRT (15", 4:3) with tubular chrome grab handles, calibration dial deck, sun hood, and SMPTE color bars.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-broadcast-pvm',
     parameters: {
       displayType: 'broadcast-pvm',
@@ -1670,7 +1684,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Dual Dev Setup (Horizontal + Vertical)',
     description:
       'Dual 27" flat developer workstation on a pneumatic gas-spring articulated arm: primary horizontal display paired with an inward-angled vertical coding display.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-dual-dev-hv',
     parameters: {
       displayType: 'lcd',
@@ -1711,7 +1726,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Triple Cockpit Rig (3× Pole Arm)',
     description:
       'Wrap-around triple 24" 16:9 workstation mounted on a tall central steel mast with height-matched sliding knuckle arms and ±22° inward wing angles.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-triple-cockpit',
     parameters: {
       displayType: 'ultra-thin',
@@ -1756,7 +1772,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Dual Studio Editing Rig (Heavy Boom)',
     description:
       'Dual 27" color-grading monitors with glare-shield hoods suspended on heavy-duty twin-strut parallelogram articulated booms in a symmetric V-angle.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-dual-studio-boom',
     parameters: {
       displayType: 'lcd',
@@ -1797,7 +1814,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     name: 'Triple Dev TIE-Fighter (V + H + V Rail)',
     description:
       'Iconic developer "TIE-Fighter" triple array on a horizontal crossbar rail: central horizontal 27" screen flanked by two angled vertical portrait displays.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-triple-tie-fighter',
     parameters: {
       displayType: 'lcd',
@@ -1841,7 +1859,8 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
     id: 'retrofuturist-cosmos-pod',
     name: 'Monitor Orbital Retrofuturista',
     description: 'Terminal Space-Age CRT 17" 4:3 em cápsula creme com viseira, pedestal tulipa cromado, tela orbital de Saturno e luzes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'monitor-retrofuturist-cosmos-pod',
     parameters: {
       displayType: 'retro-futurist',
@@ -1869,6 +1888,39 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
       wearRatio: 0.04,
     },
   },
+  {
+    id: 'steampunk-difference-engine',
+    name: 'Terminal Diferencial Steampunk',
+    description: 'Terminal mecânico vitoriano 15" 4:3 em mogno, latão e cobre com tela verde de engrenagens, válvulas Edison incandescentes no topo, manômetro e engrenagens laterais.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'monitor-steampunk-difference-engine',
+    parameters: {
+      displayType: 'retro-terminal',
+      orientation: 'landscape',
+      diagonalInches: 15,
+      aspectRatio: '4:3',
+      bezelMeters: 0.034,
+      bodyDepthMeters: 0.34,
+      standStyle: 'desk-console',
+      standHeightMeters: 0.12,
+      tiltDegrees: 4,
+      hasHood: false,
+      screenState: 'phosphor-green',
+      bodyMaterial: 'metal-painted',
+      bodyColor: '#5c3520',
+      bezelMaterial: 'metal-steel',
+      bezelColor: '#b58d3d',
+      standMaterial: 'metal-iron',
+      standColor: '#2c2724',
+      screenColor: '#0e281c',
+      bodyRoughness: 0.42,
+      standMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.14,
+    },
+  },
 ];
 
 export function createDefaultMonitorRecipe(
@@ -1881,15 +1933,14 @@ export function createDefaultMonitorRecipe(
     ? ({ ...MONITOR_DEFAULT_PARAMETERS, ...showcase.parameters } as MonitorParameters)
     : { ...MONITOR_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: MONITOR_GENERATOR_ID,
     generatorVersion: MONITOR_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'modern-lcd-24',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

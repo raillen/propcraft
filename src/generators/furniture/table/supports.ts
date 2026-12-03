@@ -11,6 +11,7 @@ import type {
   PartMaterialSpec,
   VectorTuple,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import {
   computeTableLegCenters,
   TABLE_GENERATOR_ID,
@@ -39,6 +40,7 @@ export interface TableBaseBuildContext {
   readonly params: TableParameters;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
   readonly seed: string;
   readonly legHeightMeters: number;
   readonly structureMaterial: PartMaterialSpec;
@@ -151,7 +153,7 @@ function buildFourLegsBase(ctx: TableBaseBuildContext): void {
   const topWidth = params.legWidthMeters * styleThicknessBoost;
   const bottomWidth = isTapered ? topWidth * params.legTaperRatio : topWidth;
   const glideHeight = params.hasHardware && lod < 2 ? Math.min(0.012, legHeightMeters * 0.03) : 0;
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const effectiveTilt = isRetroFuturist ? Math.max(params.legTiltDegrees, 5.5) : params.legTiltDegrees;
   const tiltRadians = degreesToRadians(effectiveTilt);
   const splayDistance = Math.tan(tiltRadians) * (legHeightMeters - glideHeight);
@@ -465,7 +467,7 @@ function buildPedestalBase(ctx: TableBaseBuildContext): void {
   const columnTopY = legHeightMeters - mountPlateHeight;
   const segs = resolveCurveSegments(32, lod, style, 12);
 
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const cozyFlare = style === 'cartoon-cozy' ? 1.15 : 1.0;
   const baseFootH = Math.min(0.045, columnTopY * 0.14);
   const pedestalMesh = isRetroFuturist
@@ -753,7 +755,7 @@ function buildMonoblockPlasticBase(ctx: TableBaseBuildContext): void {
   const topWidth = Math.max(0.036, params.legWidthMeters);
   const bottomWidth = Math.max(0.022, topWidth * params.legTaperRatio);
   const footPlugH = params.hasHardware && lod < 2 ? Math.min(0.01, legHeightMeters * 0.022) : 0;
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const effectiveTilt = isRetroFuturist ? Math.max(params.legTiltDegrees, 5.5) : Math.max(params.legTiltDegrees, 3.0);
   const tiltRad = degreesToRadians(effectiveTilt);
   const splayDistance = Math.tan(tiltRad) * (legHeightMeters - footPlugH);
@@ -1139,7 +1141,7 @@ function buildBistroClawBase(ctx: TableBaseBuildContext): void {
   const hubBaseY = Math.min(0.085, legHeightMeters * 0.14);
   const segs = resolveCurveSegments(28, lod, style, 10);
 
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = ctx.designStyle === 'atompunk';
   const columnMesh = isRetroFuturist
     ? buildSpunTrumpetBaseMesh({
         bottomRadiusMeters: shaftRadius * 1.9,

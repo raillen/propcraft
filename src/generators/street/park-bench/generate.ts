@@ -17,20 +17,34 @@ import {
   type PartMaterialSpec,
   type VectorTuple,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import {
   computeParkBenchSlatWidths,
+  PARK_BENCH_DEFAULT_PARAMETERS,
   PARK_BENCH_GENERATOR_ID,
   PARK_BENCH_GENERATOR_VERSION,
   type ParkBenchParameters,
 } from '../../../model/families/street/park-bench';
+import {
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPedestalSupportComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
-  buildSpunTrumpetBaseMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildTurnedVictorianFootMesh,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 function clamp(v: number, min: number, max: number): number {
@@ -98,6 +112,7 @@ function buildSideFrameMesh(
   isOuter: boolean,
   lod: AssetLod,
   style: ArtisticStyleId,
+  designStyle: DesignStyleId,
 ): { readonly frame: MeshData; readonly arm: MeshData | null } {
   const seatUnderY = p.seatHeightMeters - slatThick;
   const backTopY = seatUnderY + Math.cos(tiltRad) * (p.backHeightMeters + 0.06);
@@ -170,12 +185,12 @@ function buildSideFrameMesh(
     );
 
     // Cast-iron ground anchor footpads (or flared Space-Age chrome foot discs) flush on Y=0
-    if (style === 'retro-futurist' && lod < 2) {
+    if (designStyle === 'atompunk' && lod < 2) {
       const discH = padH * 1.4;
       const discLod: AssetLod = lod === 0 ? 1 : lod;
       parts.push(
         translateMesh(
-          buildSpunTrumpetBaseMesh({
+          buildPedestalSupportComponent({
             bottomRadiusMeters: 0.042,
             waistRadiusMeters: 0.02,
             topRadiusMeters: 0.024,
@@ -188,7 +203,7 @@ function buildSideFrameMesh(
           legFrontZ + footFlare,
         ),
         translateMesh(
-          buildSpunTrumpetBaseMesh({
+          buildPedestalSupportComponent({
             bottomRadiusMeters: 0.042,
             waistRadiusMeters: 0.02,
             topRadiusMeters: 0.024,
@@ -200,6 +215,20 @@ function buildSideFrameMesh(
           0,
           legRearZ - footFlare * 1.4,
         ),
+      );
+    } else if (designStyle === 'steampunk' && lod < 2) {
+      const footLod: AssetLod = lod === 0 ? 1 : lod;
+      const footMesh = buildTurnedVictorianFootMesh({
+        topRadiusMeters: 0.026,
+        bottomRadiusMeters: 0.036,
+        heightMeters: padH * 1.6,
+        yBottomMeters: 0,
+        lod: footLod,
+        style,
+      });
+      parts.push(
+        translateMesh(footMesh, xPos, 0, legFrontZ + footFlare),
+        translateMesh(footMesh, xPos, 0, legRearZ - footFlare * 1.4),
       );
     } else {
       parts.push(
@@ -361,7 +390,9 @@ export function generateParkBenchAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
 
   const slatMetrics = computeParkBenchSlatWidths(p);
@@ -383,7 +414,12 @@ export function generateParkBenchAsset(
     PARK_BENCH_GENERATOR_VERSION,
     'bench.frame',
   );
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const frameOverride = resolveDesignSlotOverride(recipe, 'frame');
+  const hwOverride = resolveDesignSlotOverride(recipe, 'hardware');
+  const slatsOverride = resolveDesignSlotOverride(recipe, 'slats');
+
   const baseFrameMat = buildMaterialSpec(
     p.frameMaterial,
     p.frameColor,
@@ -393,7 +429,22 @@ export function generateParkBenchAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
-  const frameMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseFrameMat);
+  const frameMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', baseFrameMat, {
+      defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.frameColor,
+      defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && frameOverride ? { slotOverride: frameOverride } : {}),
+    }),
+    {
+      defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.frameColor,
+      defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && frameOverride ? { slotOverride: frameOverride } : {}),
+    },
+  );
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
   const baseHardwareMat = buildMaterialSpec(
@@ -405,11 +456,26 @@ export function generateParkBenchAsset(
     'horizontal',
     frameRng.nextInt(1, 9999),
   );
-  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseHardwareMat);
+  const hardwareMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', baseHardwareMat, {
+      defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && hwOverride ? { slotOverride: hwOverride } : {}),
+    }),
+    {
+      defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && hwOverride ? { slotOverride: hwOverride } : {}),
+    },
+  );
 
   // Side frames + optional arms + center support for wide benches (>1.80 m)
-  const leftRes = buildSideFrameMesh(leftX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style);
-  const rightRes = buildSideFrameMesh(rightX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style);
+  const leftRes = buildSideFrameMesh(leftX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style, designStyle);
+  const rightRes = buildSideFrameMesh(rightX, p, slatThick, tiltRad, seatFrontZ, seatRearZ, true, lod, style, designStyle);
 
   builder.addPart({
     partId: 'frame-left',
@@ -451,7 +517,7 @@ export function generateParkBenchAsset(
 
   const supportXs: number[] = [leftX, rightX];
   if (slatMetrics.hasCenterSupport) {
-    const centerRes = buildSideFrameMesh(0, p, slatThick, tiltRad, seatFrontZ, seatRearZ, false, lod, style);
+    const centerRes = buildSideFrameMesh(0, p, slatThick, tiltRad, seatFrontZ, seatRearZ, false, lod, style, designStyle);
     builder.addPart({
       partId: 'frame-center',
       parentId: null,
@@ -526,10 +592,28 @@ export function generateParkBenchAsset(
       slatRng.nextInt(1, 9999),
     );
     const isFrontSeatBorder = i === p.seatSlatCount - 1;
-    const slatMat = harmonizeRetroFuturistMaterial(
-      style,
-      isFrontSeatBorder ? 'cream-shell' : 'orange-accent',
-      baseSlatMat,
+    const slatMat = harmonizeSteampunkMaterial(
+      designStyle,
+      'mahogany-wood',
+      harmonizeRetroFuturistMaterial(
+        designStyle,
+        isFrontSeatBorder ? 'cream-shell' : 'orange-accent',
+        baseSlatMat,
+        {
+          defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.slatColor,
+          defaultRoughness: PARK_BENCH_DEFAULT_PARAMETERS.slatRoughness,
+          defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+          ...(!isSteampunk ? { condition } : {}),
+          ...(!isSteampunk && slatsOverride ? { slotOverride: slatsOverride } : {}),
+        },
+      ),
+      {
+        defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.slatColor,
+        defaultRoughness: PARK_BENCH_DEFAULT_PARAMETERS.slatRoughness,
+        defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+        ...(isSteampunk ? { condition } : {}),
+        ...(isSteampunk && slatsOverride ? { slotOverride: slatsOverride } : {}),
+      },
     );
     const zCenter =
       seatRearZ +
@@ -584,10 +668,28 @@ export function generateParkBenchAsset(
       slatRng.nextInt(1, 9999),
     );
     const isTopBackBorder = i === p.backSlatCount - 1;
-    const slatMat = harmonizeRetroFuturistMaterial(
-      style,
-      isTopBackBorder ? 'cream-shell' : 'orange-accent',
-      baseBackSlatMat,
+    const slatMat = harmonizeSteampunkMaterial(
+      designStyle,
+      'mahogany-wood',
+      harmonizeRetroFuturistMaterial(
+        designStyle,
+        isTopBackBorder ? 'cream-shell' : 'orange-accent',
+        baseBackSlatMat,
+        {
+          defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.slatColor,
+          defaultRoughness: PARK_BENCH_DEFAULT_PARAMETERS.slatRoughness,
+          defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+          ...(!isSteampunk ? { condition } : {}),
+          ...(!isSteampunk && slatsOverride ? { slotOverride: slatsOverride } : {}),
+        },
+      ),
+      {
+        defaultBaseColor: PARK_BENCH_DEFAULT_PARAMETERS.slatColor,
+        defaultRoughness: PARK_BENCH_DEFAULT_PARAMETERS.slatRoughness,
+        defaultWear: PARK_BENCH_DEFAULT_PARAMETERS.wearRatio,
+        ...(isSteampunk ? { condition } : {}),
+        ...(isSteampunk && slatsOverride ? { slotOverride: slatsOverride } : {}),
+      },
     );
     const localY =
       backStartOffset +
@@ -633,15 +735,25 @@ export function generateParkBenchAsset(
     });
   }
 
-  if (isRetro && lod < 2) {
+  if (isRetro && lod < 2 && isComponentInstanceEnabled(recipe, 'perimeter-trim', true)) {
     const outerHalfX =
       p.frameStyle === 'concrete' ? 0.045 : p.frameStyle === 'wood' ? 0.024 : 0.016;
-    const cluster = buildAmberLightClusterMesh({
+    const trimWidth = clamp(
+      readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', 0.012),
+      0.006,
+      0.022,
+    );
+    const trimDepth = clamp(
+      readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.008),
+      0.004,
+      0.018,
+    );
+    const cluster = buildLightStripComponent({
       orientation: 'horizontal',
       slotCount: 3,
       slotLengthMeters: 0.068,
-      slotWidthMeters: 0.0085,
-      slotDepthMeters: 0.008,
+      slotWidthMeters: clamp(trimWidth * 0.72, 0.006, 0.014),
+      slotDepthMeters: trimDepth,
       withChromeSurround: false,
       lod,
       style,
@@ -668,6 +780,59 @@ export function generateParkBenchAsset(
       mesh: mergeMeshes([
         translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), leftX - outerHalfX, podY, podZ),
         translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), rightX + outerHalfX, podY, podZ),
+      ]),
+    });
+  }
+
+  // Victorian Steampunk outer side-frame interlocking brass clockwork gears (LOD0/1, budget-friendly)
+  if (isSteampunk && lod < 2 && isComponentInstanceEnabled(recipe, 'side-gears', true)) {
+    const detailLod: AssetLod = lod === 0 ? 1 : lod;
+    const outerHalfX =
+      p.frameStyle === 'concrete' ? 0.052 : p.frameStyle === 'wood' ? 0.032 : 0.022;
+    const gearR = clamp(
+      readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', 0.072),
+      0.035,
+      0.11,
+    );
+    const gearT = clamp(
+      readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.012),
+      0.006,
+      0.024,
+    );
+    const teethCount = Math.round(
+      clamp(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10), 6, 36),
+    );
+    const smallR = gearR * 0.62;
+    const gearY = seatBottomY - 0.065;
+    const podZ = (seatFrontZ + seatRearZ) * 0.5;
+    const pairDist = (gearR + smallR) * 0.88;
+    const bigGear = buildGearComponent({
+      outerRadiusMeters: gearR,
+      thicknessMeters: gearT,
+      teethCount,
+      orientation: 'yz',
+      lod: detailLod,
+      style,
+    });
+    const smallGear = buildGearComponent({
+      outerRadiusMeters: smallR,
+      thicknessMeters: Math.max(0.006, gearT * 0.85),
+      teethCount: Math.max(6, Math.round(teethCount * 0.8)),
+      orientation: 'yz',
+      lod: detailLod,
+      style,
+    });
+    builder.addPart({
+      partId: 'frame-steampunk-gears',
+      parentId: 'frame-left',
+      label: 'Victorian Brass Side Frame Gears',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes([
+        translateMesh(bigGear, leftX - outerHalfX, gearY, podZ + pairDist * 0.36),
+        translateMesh(smallGear, leftX - outerHalfX - 0.002, gearY + gearR * 0.42, podZ - pairDist * 0.48),
+        translateMesh(bigGear, rightX + outerHalfX, gearY, podZ + pairDist * 0.36),
+        translateMesh(smallGear, rightX + outerHalfX + 0.002, gearY + gearR * 0.42, podZ - pairDist * 0.48),
       ]),
     });
   }

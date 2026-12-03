@@ -1,0 +1,420 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createStudioAgent } from '../src/agent/commands';
+import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
+import { exportAssetToObj } from '../src/export/asset-obj';
+import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
+import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
+import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
+import { generateCrateAsset } from '../src/generators/containers/crate/generate';
+import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
+import { generateChairAsset } from '../src/generators/furniture/chair/generate';
+import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
+import { generateTableAsset } from '../src/generators/furniture/table/generate';
+import {
+  BARREL_FAMILY_DESCRIPTOR,
+  BOTTLE_FAMILY_DESCRIPTOR,
+  CABINET_FAMILY_DESCRIPTOR,
+  CHAIR_FAMILY_DESCRIPTOR,
+  CRATE_FAMILY_DESCRIPTOR,
+  MONITOR_FAMILY_DESCRIPTOR,
+  PARK_BENCH_FAMILY_DESCRIPTOR,
+  REFRIGERATOR_FAMILY_DESCRIPTOR,
+  SHELF_FAMILY_DESCRIPTOR,
+  STREET_BIN_FAMILY_DESCRIPTOR,
+  STREET_LIGHT_FAMILY_DESCRIPTOR,
+  TABLE_FAMILY_DESCRIPTOR,
+} from '../src/generators/registry';
+import { generateParkBenchAsset } from '../src/generators/street/park-bench/generate';
+import { generateStreetBinAsset } from '../src/generators/street/street-bin/generate';
+import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
+import type { AssetLod, AssetResult, ParameterRecord } from '../src/model/assets/contract';
+import { PROP_CATALOG } from '../src/model/catalog';
+import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
+import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
+import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
+import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
+import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
+import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
+import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
+import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
+import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
+import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
+import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
+import { ALL_PRESETS, listPresetsForFamily } from '../src/model/presets';
+
+interface SteampunkFamilyCase {
+  readonly id: string;
+  readonly generate: (lod: AssetLod, seed?: string) => AssetResult<ParameterRecord>;
+  readonly maxLod0Triangles?: number;
+  readonly maxLod2Triangles?: number;
+  readonly expectPressureGauge?: boolean;
+  readonly expectEdisonGlow?: boolean;
+}
+
+const STEAMPUNK_PALETTE_HEX = new Set([
+  '#c49844',
+  '#9e4d27',
+  '#522c19',
+  '#322d2a',
+  '#5c2c17',
+  '#ffa23c',
+  '#ede1c4',
+  '#236e42',
+  '#cde0d4',
+]);
+
+const STEAMPUNK_FAMILY_CASES: readonly SteampunkFamilyCase[] = [
+  {
+    id: 'furniture.table',
+    generate: (lod, seed = 'steampunk-table') => {
+      const base = createDefaultTableRecipe(lod, seed);
+      return generateTableAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'furniture.chair',
+    generate: (lod, seed = 'steampunk-chair') => {
+      const base = createDefaultChairRecipe(lod, seed);
+      return generateChairAsset({
+        ...base,
+        designStyle: 'steampunk',
+        parameters: {
+          ...base.parameters,
+          baseStyle: 'four-legs',
+          backStyle: 'solid',
+          upholstery: 'leather',
+          hasArms: true,
+        },
+      });
+    },
+    maxLod0Triangles: 12000,
+  },
+  {
+    id: 'furniture.cabinet',
+    generate: (lod, seed = 'steampunk-cabinet') => {
+      const base = createDefaultCabinetRecipe(lod, seed);
+      return generateCabinetAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'furniture.shelf',
+    generate: (lod, seed = 'steampunk-shelf') => {
+      const base = createDefaultShelfRecipe(lod, seed);
+      return generateShelfAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+  },
+  {
+    id: 'appliances.refrigerator',
+    generate: (lod, seed = 'steampunk-fridge') => {
+      const base = createDefaultRefrigeratorRecipe(lod, seed);
+      return generateRefrigeratorAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'electronics.monitor',
+    generate: (lod, seed = 'steampunk-monitor') => {
+      const base = createDefaultMonitorRecipe(lod, seed);
+      return generateMonitorAsset({
+        ...base,
+        designStyle: 'steampunk',
+        parameters: {
+          ...base.parameters,
+          displayType: 'retro-terminal',
+          aspectRatio: '4:3',
+          diagonalInches: 15,
+          bodyDepthMeters: 0.34,
+          bezelMeters: 0.034,
+          standStyle: 'desk-console',
+          screenState: 'phosphor-green',
+        },
+      });
+    },
+    maxLod0Triangles: 14000,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
+  {
+    id: 'street.street-light',
+    generate: (lod, seed = 'steampunk-light') => {
+      const base = createDefaultStreetLightRecipe(lod, seed);
+      return generateStreetLightAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1600,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
+  {
+    id: 'street.street-bin',
+    generate: (lod, seed = 'steampunk-bin') => {
+      const base = createDefaultStreetBinRecipe(lod, seed);
+      return generateStreetBinAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1500,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'street.park-bench',
+    generate: (lod, seed = 'steampunk-bench') => {
+      const base = createDefaultParkBenchRecipe(lod, seed);
+      return generateParkBenchAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1800,
+  },
+  {
+    id: 'containers.barrel',
+    generate: (lod, seed = 'steampunk-barrel') => {
+      const base = createDefaultBarrelRecipe(lod, seed);
+      return generateBarrelAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'containers.crate',
+    generate: (lod, seed = 'steampunk-crate') => {
+      const base = createDefaultCrateRecipe(lod, seed);
+      return generateCrateAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 300,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'containers.bottle',
+    generate: (lod, seed = 'steampunk-bottle') => {
+      const base = createDefaultBottleRecipe(lod, seed);
+      return generateBottleAsset({
+        ...base,
+        designStyle: 'steampunk',
+        parameters: {
+          ...base.parameters,
+          material: 'glass',
+          capStyle: 'stopper',
+          fillRatio: 0.65,
+          hasLabel: true,
+        },
+      });
+    },
+    maxLod0Triangles: 4000,
+  },
+];
+
+describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipeline', () => {
+  it('generates all 12 P0 families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
+    assert.equal(STEAMPUNK_FAMILY_CASES.length, 12);
+
+    for (const entry of STEAMPUNK_FAMILY_CASES) {
+      const lod0 = entry.generate(0);
+      const lod0Repeat = entry.generate(0);
+      const lod1 = entry.generate(1);
+      const lod2 = entry.generate(2);
+
+      // 1. Determinism & zero errors
+      assert.equal(lod0.metrics.triangleCount, lod0Repeat.metrics.triangleCount, `${entry.id}: deterministic tris`);
+      assert.deepEqual(lod0.metadata.bounds, lod0Repeat.metadata.bounds, `${entry.id}: deterministic bounds`);
+      for (const [idx, asset] of ([lod0, lod1, lod2] as const).entries()) {
+        const errors = asset.diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(
+          errors,
+          [],
+          `${entry.id} LOD${idx} emitted errors: ${errors.map((e) => e.message).join('; ')}`,
+        );
+        assert.ok(
+          Math.abs(asset.metadata.bounds.min[1]) <= 0.003,
+          `${entry.id} LOD${idx} Ymin expected ~0, got ${asset.metadata.bounds.min[1]}`,
+        );
+        assert.ok(asset.metrics.triangleCount > 0, `${entry.id} LOD${idx} must emit triangles`);
+      }
+
+      // 2. Monotonic LOD reduction & explicit budgets
+      assert.ok(
+        lod0.metrics.triangleCount >= lod1.metrics.triangleCount,
+        `${entry.id}: expected LOD0 (${lod0.metrics.triangleCount}) >= LOD1 (${lod1.metrics.triangleCount})`,
+      );
+      assert.ok(
+        lod1.metrics.triangleCount > lod2.metrics.triangleCount,
+        `${entry.id}: expected LOD1 (${lod1.metrics.triangleCount}) > LOD2 (${lod2.metrics.triangleCount})`,
+      );
+      if (entry.maxLod0Triangles !== undefined) {
+        assert.ok(
+          lod0.metrics.triangleCount <= entry.maxLod0Triangles,
+          `${entry.id}: LOD0 (${lod0.metrics.triangleCount}) exceeded budget ${entry.maxLod0Triangles}`,
+        );
+      }
+      if (entry.maxLod2Triangles !== undefined) {
+        assert.ok(
+          lod2.metrics.triangleCount <= entry.maxLod2Triangles,
+          `${entry.id}: LOD2 (${lod2.metrics.triangleCount}) exceeded budget ${entry.maxLod2Triangles}`,
+        );
+      }
+
+      // 3. Steampunk palette & signature motifs verification
+      assert.ok(
+        lod0.parts.some((part) => STEAMPUNK_PALETTE_HEX.has(part.material.baseColor.toLowerCase())),
+        `${entry.id}: expected Victorian Steampunk palette color (aged-brass, burnished-copper, mahogany, cast-iron)`,
+      );
+      if (entry.expectPressureGauge) {
+        assert.ok(
+          lod0.parts.some((part) => part.material.screenPattern === 'pressure-gauge'),
+          `${entry.id}: expected pressure-gauge dial part at LOD0`,
+        );
+      }
+      if (entry.expectEdisonGlow) {
+        assert.ok(
+          lod0.parts.some((part) => (part.material.emissiveIntensity ?? 0) > 0),
+          `${entry.id}: expected emissive Edison glow or clockwork screen at LOD0`,
+        );
+      }
+    }
+  });
+
+  it('passes family validation, preserves bottle BLEND glass GLB export, and exports clockwork/Edison emissive MTL', () => {
+    const allDescriptors = [
+      TABLE_FAMILY_DESCRIPTOR,
+      BARREL_FAMILY_DESCRIPTOR,
+      CHAIR_FAMILY_DESCRIPTOR,
+      CRATE_FAMILY_DESCRIPTOR,
+      BOTTLE_FAMILY_DESCRIPTOR,
+      SHELF_FAMILY_DESCRIPTOR,
+      CABINET_FAMILY_DESCRIPTOR,
+      PARK_BENCH_FAMILY_DESCRIPTOR,
+      STREET_BIN_FAMILY_DESCRIPTOR,
+      STREET_LIGHT_FAMILY_DESCRIPTOR,
+      REFRIGERATOR_FAMILY_DESCRIPTOR,
+      MONITOR_FAMILY_DESCRIPTOR,
+    ];
+    for (const desc of allDescriptors) {
+      const recipe = { ...desc.createDefaultRecipe(0, `steampunk-val-${desc.id}`), designStyle: 'steampunk' as const };
+      const validation = desc.validateRecipe(recipe);
+      assert.equal(validation.isValid, true, `${desc.id} recipe failed validation under steampunk`);
+    }
+
+    // Alchemical glass bottle GLB BLEND check
+    const bottleBase = createDefaultBottleRecipe(0, 'steampunk-alembic-glb');
+    const bottleAsset = generateBottleAsset({
+      ...bottleBase,
+      designStyle: 'steampunk',
+      parameters: { ...bottleBase.parameters, material: 'glass', capStyle: 'stopper', fillRatio: 0.65 },
+    });
+    const bottleGlb = exportAssetToGlb(bottleAsset);
+    const glbSummary = parseAndValidateGlb(bottleGlb);
+    assert.equal(glbSummary.isValid, true, glbSummary.error);
+    const view = new DataView(bottleGlb.buffer, bottleGlb.byteOffset, bottleGlb.byteLength);
+    const jsonLen = view.getUint32(12, true);
+    const gltfJson = JSON.parse(new TextDecoder().decode(bottleGlb.subarray(20, 20 + jsonLen))) as {
+      materials?: { alphaMode?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
+    };
+    const hasGlassBlend = (gltfJson.materials ?? []).some(
+      (m) => m.alphaMode === 'BLEND' && (m.pbrMetallicRoughness?.baseColorFactor?.[3] ?? 1) < 0.9,
+    );
+    assert.equal(hasGlassBlend, true, 'Steampunk glass bottle GLB must preserve BLEND opacity');
+
+    // Difference Engine monitor clockwork screen + Edison glow OBJ/MTL emissive export check
+    const monitorBase = createDefaultMonitorRecipe(0, 'steampunk-monitor-mtl');
+    const monitorAsset = generateMonitorAsset({
+      ...monitorBase,
+      designStyle: 'steampunk',
+      parameters: {
+        ...monitorBase.parameters,
+        displayType: 'retro-terminal',
+        aspectRatio: '4:3',
+        diagonalInches: 15,
+        bodyDepthMeters: 0.34,
+        bezelMeters: 0.034,
+        standStyle: 'desk-console',
+        screenState: 'phosphor-green',
+      },
+    });
+    assert.ok(
+      monitorAsset.parts.some((p) => p.material.screenPattern === 'steampunk-clockwork'),
+      'Steampunk monitor should include emerald clockwork blueprint screen',
+    );
+    const monitorObj = exportAssetToObj(monitorAsset, 'steampunk-monitor');
+    assert.ok(monitorObj.mtl.includes('Ke '), 'MTL must export Ke emissive channel for Steampunk Edison/screen glow');
+  });
+
+  it('switches to steampunk via agent command and exports GLB, OBJ, JSON, and HTML cleanly', () => {
+    const agent = createStudioAgent();
+    const switched = agent.registry.dispatch('recipe.switchDesign', { designStyle: 'steampunk' });
+    assert.equal(switched.ok, true);
+
+    const snap = agent.getSnapshot();
+    assert.equal(snap.recipe.designStyle, 'steampunk');
+    assert.equal(snap.recipe.artisticStyle, 'realistic-pbr');
+    assert.equal(snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error').length, 0);
+
+    for (const format of ['glb', 'obj', 'json', 'html'] as const) {
+      const exported = agent.registry.dispatch<{
+        readonly filename: string;
+        readonly content: string | Uint8Array;
+      }>('asset.export', { format });
+      assert.equal(exported.ok, true, `Expected steampunk ${format} export to succeed`);
+      const payloadLen =
+        exported.data?.content instanceof Uint8Array
+          ? exported.data.content.byteLength
+          : (exported.data?.content.length ?? 0);
+      assert.ok(payloadLen > 100, `Expected non-empty payload for ${format}, got ${payloadLen}`);
+    }
+  });
+
+  it('ships at least one official steampunk preset for every implemented family and applies each cleanly via agent API', () => {
+    const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
+    assert.equal(implementedFamilies.length, 12);
+    assert.equal(ALL_PRESETS.length, 132);
+
+    const agent = createStudioAgent();
+    for (const family of implementedFamilies) {
+      const familyPresets = listPresetsForFamily(family.id);
+      const steampunkPresets = familyPresets.filter((preset) => preset.designStyle === 'steampunk');
+      assert.ok(
+        steampunkPresets.length >= 1,
+        `Expected at least one official steampunk preset for ${family.id}`,
+      );
+
+      for (const preset of steampunkPresets) {
+        const applied = agent.registry.dispatch('preset.apply', {
+          familyId: family.id,
+          presetId: preset.id,
+        });
+        assert.equal(
+          applied.ok,
+          true,
+          `Failed applying steampunk preset ${family.id}/${preset.id}: ${JSON.stringify(applied.diagnostics)}`,
+        );
+
+        const snap = agent.getSnapshot();
+        assert.equal(snap.recipe.generatorId, family.id);
+        assert.equal(snap.recipe.presetId, preset.id);
+        assert.equal(snap.recipe.designStyle, 'steampunk');
+
+        const errors = snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(
+          errors,
+          [],
+          `Steampunk preset ${family.id}/${preset.id} emitted errors: ${errors.map((e) => e.message).join('; ')}`,
+        );
+        assert.ok(
+          Math.abs(snap.lastValidResult.metadata.bounds.min[1]) <= 0.003,
+          `Steampunk preset ${family.id}/${preset.id} Ymin expected ~0, got ${snap.lastValidResult.metadata.bounds.min[1]}`,
+        );
+        assert.ok(
+          snap.lastValidResult.metrics.triangleCount > 0,
+          `Steampunk preset ${family.id}/${preset.id} must emit triangles`,
+        );
+      }
+    }
+  });
+});

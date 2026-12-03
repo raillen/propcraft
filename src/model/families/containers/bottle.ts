@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -583,7 +584,8 @@ export interface BottlePresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<BottleParameters>;
 }
@@ -594,7 +596,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Modelo Base (Neutro)',
     description:
       'Garrafa cilíndrica neutra de vidro transparente sem tampa, líquido ou rótulo — ponto de partida limpo para personalização.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-base-neutral',
     parameters: {
       heightMeters: 0.28,
@@ -619,7 +622,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Vidro Clássico',
     description:
       'Garrafa padrão de 28 cm em vidro verde-esmeralda translúcido, tampa rosqueada metálica e rótulo vintage.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-glass-01',
     parameters: {
       heightMeters: 0.28,
@@ -649,7 +653,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Plástico PET',
     description:
       'Garrafa de água mineral de 22 cm em plástico moldado de perfil arredondado com tampa rosqueada azul.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-pet-02',
     parameters: {
       heightMeters: 0.22,
@@ -676,7 +681,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Poção de Vida',
     description:
       'Frasco alquímico bojudinho de 16 cm em vidro cristalino, rolha de cortiça, rótulo apotecário e elixir rubi luminoso.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'bottle-potion-03',
     parameters: {
       heightMeters: 0.16,
@@ -706,7 +712,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Elixir de Mana',
     description:
       'Frasco de alquimia arcano com líquido safira fosforescente, rolha selada e selo alquímico estilizado.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'bottle-mana-04',
     parameters: {
       heightMeters: 0.18,
@@ -736,7 +743,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Vinho Bordeaux',
     description:
       'Garrafa de vinho tinto de 32 cm em vidro verde-oliva escuro, ombros altos, rolha de cortiça e rótulo de vinícola.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-wine-05',
     parameters: {
       heightMeters: 0.32,
@@ -766,7 +774,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Cerveja Artesanal',
     description:
       'Garrafa long-neck de 24 cm em vidro âmbar, tampinha metálica coroa dourada, cerveja dourada e faixa artesanal.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-beer-06',
     parameters: {
       heightMeters: 0.24,
@@ -796,7 +805,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Decanter de Cristal',
     description:
       'Decanter de cristal transparente de 21 cm com tampa esférica lapidada, conteúdo âmbar conhaque e rótulo minimalista.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-decanter-07',
     parameters: {
       heightMeters: 0.21,
@@ -826,7 +836,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Garrafa Cerâmica',
     description:
       'Garrafa artesanal de grés/cerâmica esmaltada de 29 cm com alça lateral modelada e rolha de cortiça natural.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-jug-08',
     parameters: {
       heightMeters: 0.29,
@@ -852,7 +863,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     name: 'Porcelana Minimal',
     description:
       'Garrafa de porcelana fosca escandinava de 26 cm, tampa rosqueada grafite e rótulo tipográfico minimalista.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-porcelain-09',
     parameters: {
       heightMeters: 0.26,
@@ -879,7 +891,8 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
     id: 'retrofuturist-elixir',
     name: 'Frasco Orbital Retrofuturista',
     description: 'Frasco Space-Age em vidro água translúcido de 23 cm com tampa esférica, rótulo geométrico minimalista e líquido âmbar luminoso.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'bottle-retrofuturist-elixir',
     parameters: {
       heightMeters: 0.23,
@@ -905,6 +918,37 @@ export const BOTTLE_PRESETS: readonly BottlePresetDefinition[] = [
       wearRatio: 0,
     },
   },
+  {
+    id: 'steampunk-alembic',
+    name: 'Frasco Alquímico Steampunk',
+    description: 'Frasco alquímico de 24 cm em vidro âmbar translúcido com elixir luminoso, colares de latão, tubo condensador lateral de cobre e rótulo boticário.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'bottle-steampunk-alembic',
+    parameters: {
+      heightMeters: 0.24,
+      bodyRadiusMeters: 0.052,
+      neckRadiusMeters: 0.014,
+      neckHeightRatio: 0.22,
+      wallThicknessMeters: 0.003,
+      profile: 'flask',
+      material: 'glass',
+      capStyle: 'stopper',
+      fillRatio: 0.65,
+      hasLabel: true,
+      labelStyle: 'apothecary-potion',
+      bodyColor: '#9c7848',
+      glassOpacity: 0.42,
+      liquidColor: '#d96b1f',
+      liquidGlow: 0.32,
+      capColor: '#b58d3d',
+      labelColor: '#d9ccb2',
+      bodyRoughness: 0.1,
+      textureScale: 1.0,
+      finish: 'gloss',
+      wearRatio: 0.08,
+    },
+  },
 ];
 
 export function createDefaultBottleRecipe(
@@ -912,15 +956,14 @@ export function createDefaultBottleRecipe(
   seed: string = DEFAULT_BOTTLE_SEED,
 ): AssetRecipe<BottleParameters> {
   const firstPreset = BOTTLE_PRESETS[0];
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: BOTTLE_GENERATOR_ID,
     generatorVersion: BOTTLE_GENERATOR_VERSION,
     seed,
-    style: firstPreset?.style ?? 'realistic-pbr',
+    designStyle: firstPreset?.designStyle ?? 'neutral',
+    artisticStyle: firstPreset?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: firstPreset?.id ?? 'base-neutral',
     parameters: mergeBottleParameters(firstPreset?.parameters ?? {}),
-    lockedParameters: [],
-  };
+  });
 }

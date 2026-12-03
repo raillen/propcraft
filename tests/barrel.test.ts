@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
 import { BARREL_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   BARREL_DEFAULT_PARAMETERS,
   BARREL_PRESETS,
@@ -16,12 +16,18 @@ import {
 
 function assertHealthyBarrel(
   params: Partial<BarrelParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateBarrelAsset> {
   const base = createDefaultBarrelRecipe(options.lod ?? 0, options.seed ?? 'barrel-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...BARREL_DEFAULT_PARAMETERS,
       ...params,
@@ -130,11 +136,12 @@ describe('Prop Family 2: containers.barrel', () => {
   });
 
   it('validates and generates all 8 official barrel presets without errors', () => {
-    assert.equal(BARREL_PRESETS.length, 8);
+    assert.equal(BARREL_PRESETS.length, 9);
     assert.equal(BARREL_PRESETS[0]?.id, 'base-neutral');
     for (const preset of BARREL_PRESETS) {
       const asset = assertHealthyBarrel(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(asset.parts.length >= 2, `Preset ${preset.id} should have multiple parts`);

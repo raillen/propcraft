@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -847,7 +848,8 @@ export interface TablePresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<TableParameters>;
 }
@@ -857,7 +859,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Mesa neutra mínima (tampo reto + 4 pernas retas, sem saia, travessa, ferragens ou desgaste) para personalizar do zero.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-base-neutral',
     parameters: {
       widthMeters: 1.4,
@@ -895,7 +898,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'modern-dining',
     name: 'Modern Dining Table',
     description: 'Clean rounded-rectangle oak top over tapered dark walnut legs.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-modern-dining',
     parameters: {
       widthMeters: 1.65,
@@ -932,7 +936,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'rustic-dining',
     name: 'Rustic Farmhouse Table',
     description: 'Thick weathered timber slab with heavy square legs, apron, and lower stretcher.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-rustic-farmhouse',
     parameters: {
       widthMeters: 2.0,
@@ -968,7 +973,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'office-desk',
     name: 'Studio Office Desk',
     description: 'Minimalist laminated desktop resting on an architectural steel trestle frame.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-studio-desk',
     parameters: {
       widthMeters: 1.6,
@@ -1002,7 +1008,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'coffee-table',
     name: 'Mid-Century Coffee Table',
     description: 'Low oval walnut lounge table with splayed tapered legs.',
-    style: 'cartoon-cozy',
+    designStyle: 'neutral',
+    artisticStyle: 'cartoon-cozy',
     seed: 'table-cozy-coffee',
     parameters: {
       widthMeters: 1.15,
@@ -1038,7 +1045,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'cafe-round',
     name: 'Bistro Café Table',
     description: 'Circular warm oak tabletop balanced on a cast-iron central pedestal.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'table-bistro-cafe',
     parameters: {
       widthMeters: 0.82,
@@ -1070,7 +1078,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'industrial-metal',
     name: 'Industrial Metal Workbench',
     description: 'Heavy dark timber worktop bolted to a forged-iron trestle structure.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-industrial-metal',
     parameters: {
       widthMeters: 1.8,
@@ -1105,7 +1114,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'plastic-bar-square',
     name: 'Plastic Bar Table (Square)',
     description: 'Classic white monoblock polypropylene bar table with molded perimeter skirt, splayed legs, and umbrella cap.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-plastic-bar-square',
     parameters: {
       widthMeters: 0.72,
@@ -1143,7 +1153,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'plastic-bar-round',
     name: 'Plastic Patio Bar Table (Round)',
     description: 'Crimson molded plastic outdoor bar and terrace table with rounded skirt, splayed legs, and central umbrella grommet.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-plastic-bar-round',
     parameters: {
       widthMeters: 0.9,
@@ -1180,7 +1191,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'iron-bar-folding',
     name: 'Folding Iron Bar Table',
     description: 'Classic sidewalk boteco folding steel table with stamped metal lip, crossing tubular X-legs, pivot bolts, and rubber foot caps.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-iron-bar-folding',
     parameters: {
       widthMeters: 0.7,
@@ -1216,7 +1228,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'iron-bistro-high',
     name: 'High-Top Iron Pub Table',
     description: 'Tall stand-up iron bar table with forged steel top, 4-prong cast-iron claw base, and circular brass footrest ring.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-iron-bistro-high',
     parameters: {
       widthMeters: 0.68,
@@ -1249,7 +1262,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'iron-patio-wrought',
     name: 'Wrought-Iron Patio Table',
     description: 'Sculpted dark-green painted wrought-iron café and garden bar table with 4-claw cast-iron base.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'table-iron-patio-wrought',
     parameters: {
       widthMeters: 0.8,
@@ -1282,7 +1296,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'wood-bar-folding',
     name: 'Folding Wooden Boteco Table',
     description: 'Traditional varnished hardwood folding bar table with flat-bar crossed scissor legs and steel pivot pins.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-wood-bar-folding',
     parameters: {
       widthMeters: 0.72,
@@ -1317,7 +1332,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'marble-bistro-paris',
     name: 'Parisian Marble Bistro Table',
     description: 'Veined Carrara marble circular café tabletop paired with an ornate black cast-iron claw pedestal and brass trim.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-marble-bistro-paris',
     parameters: {
       widthMeters: 0.76,
@@ -1350,7 +1366,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'loft-hairpin-bar',
     name: 'Loft Hairpin Counter Table',
     description: 'Warm dark walnut plank tabletop lifted on slender matte-black bent steel hairpin legs.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-loft-hairpin-bar',
     parameters: {
       widthMeters: 1.35,
@@ -1386,7 +1403,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'retro-chrome-diner',
     name: 'Retro Chrome Diner Table',
     description: 'Mid-century glossy cream Formica-style diner booth table on a polished chrome pedestal with footrest ring.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'table-retro-chrome-diner',
     parameters: {
       widthMeters: 1.18,
@@ -1420,7 +1438,8 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
     id: 'retrofuturist-orbital',
     name: 'Mesa Orbital Retrofuturista',
     description: 'Mesa oval Space-Age de 1.35 m com tampo em vidro água translúcido, base tulipa cromada e anel de apoio inferior.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'table-retrofuturist-orbital',
     parameters: {
       widthMeters: 1.35,
@@ -1449,6 +1468,41 @@ export const TABLE_PRESETS: readonly TablePresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-chronometer',
+    name: 'Mesa Oficina Steampunk',
+    description: 'Mesa vitoriana de oficina de 1.40 m em mogno escuro com cantoneiras rebitadas de latão, engrenagens no avental, tubo de cobre e manômetro lateral.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'table-steampunk-chronometer',
+    parameters: {
+      widthMeters: 1.4,
+      depthMeters: 0.78,
+      heightMeters: 0.76,
+      topThicknessMeters: 0.036,
+      topShape: 'rectangle',
+      bevelMeters: 0.006,
+      baseStyle: 'four-legs',
+      legWidthMeters: 0.056,
+      legTaperRatio: 0.78,
+      hasApron: true,
+      hasCrossbar: true,
+      hasHardware: true,
+      topMaterial: 'wood-dark',
+      topColor: '#4e2e1b',
+      structureMaterial: 'wood-dark',
+      structureColor: '#462817',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      topRoughness: 0.44,
+      structureRoughness: 0.46,
+      structureMetalness: 0.0,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.14,
+      colorVariation: 0.06,
+    },
+  },
 ] as const;
 
 export function createDefaultTableRecipe(
@@ -1459,15 +1513,14 @@ export function createDefaultTableRecipe(
   const mergedParams: TableParameters = firstPreset
     ? ({ ...TABLE_DEFAULT_PARAMETERS, ...firstPreset.parameters } as TableParameters)
     : { ...TABLE_DEFAULT_PARAMETERS };
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: TABLE_GENERATOR_ID,
     generatorVersion: TABLE_GENERATOR_VERSION,
     seed,
-    style: firstPreset ? firstPreset.style : 'realistic-pbr',
+    designStyle: firstPreset ? firstPreset.designStyle : 'neutral',
+    artisticStyle: firstPreset ? firstPreset.artisticStyle : 'realistic-pbr',
     lod,
     ...(firstPreset ? { presetId: firstPreset.id } : {}),
-    lockedParameters: [],
     parameters: mergedParams,
-  };
+  });
 }

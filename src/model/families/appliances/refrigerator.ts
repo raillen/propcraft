@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -526,7 +527,8 @@ export interface RefrigeratorPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<RefrigeratorParameters>;
 }
@@ -536,7 +538,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Geladeira duplex neutra fechada em acabamento fosco sem desgaste ou dispenser, pronta para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-base-neutral',
     parameters: {
       widthMeters: 0.68,
@@ -567,7 +570,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'duplex-stainless',
     name: 'Geladeira Duplex Inox',
     description: 'Geladeira duplex contemporânea 0.70 × 0.68 × 1.75 m em aço escovado com freezer superior e puxadores tubulares.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-duplex-stainless',
     parameters: {
       widthMeters: 0.7,
@@ -598,7 +602,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'compact-retro-single',
     name: 'Geladeira Compacta (1 Porta)',
     description: 'Frigobar / compacta 0.55 × 0.60 × 1.05 m esmaltada creme-branco com 1 porta e puxador cromado.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-compact-single',
     parameters: {
       widthMeters: 0.55,
@@ -629,7 +634,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'side-by-side-dispenser',
     name: 'Side-by-Side com Dispenser',
     description: 'Geladeira larga 0.90 × 0.75 × 1.85 m com portas duplas side-by-side, dispenser frontal de água/gelo e 4 prateleiras.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-side-by-side',
     parameters: {
       widthMeters: 0.9,
@@ -660,7 +666,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'matte-black-open',
     name: 'Duplex Preto Fosco (Aberta)',
     description: 'Geladeira duplex preto fosco com puxadores integrados e portas abertas a 68° revelando prateleiras de vidro e gavetão.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-matte-black-open',
     parameters: {
       widthMeters: 0.74,
@@ -691,7 +698,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'vintage-mint-classic',
     name: 'Geladeira Retrô Menta',
     description: 'Geladeira esmaltada verde-menta estilo anos 50 com bordas suaves estilizadas e barra cromada.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'fridge-vintage-mint',
     parameters: {
       widthMeters: 0.68,
@@ -722,7 +730,8 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
     id: 'retrofuturist-cosmos',
     name: 'Geladeira Cosmos Retrofuturista',
     description: 'Geladeira duplex Space-Age de 1.76 m em esmalte creme arredondado, pés tulipa cromados, visor orbital de Saturno e aletas âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'fridge-retrofuturist-cosmos',
     parameters: {
       widthMeters: 0.72,
@@ -749,6 +758,38 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-icebox',
+    name: 'Geladeira Caldeira Steampunk',
+    description: 'Geladeira vitoriana duplex de 1.74 m em cobre polido com cantoneiras rebitadas de latão, manômetro na porta, condensador lateral com válvula rubi e engrenagens.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'fridge-steampunk-icebox',
+    parameters: {
+      widthMeters: 0.72,
+      heightMeters: 1.74,
+      depthMeters: 0.68,
+      layout: 'duplex',
+      wallThicknessMeters: 0.04,
+      freezerRatio: 0.28,
+      shelfCount: 3,
+      doorAngleDegrees: 0,
+      handleStyle: 'bar',
+      hasDispenser: false,
+      enamelMaterial: 'metal-painted',
+      enamelColor: '#9c522d',
+      interiorColor: '#d9ccb2',
+      sealColor: '#2c2724',
+      metalMaterial: 'metal-steel',
+      metalColor: '#b58d3d',
+      enamelRoughness: 0.34,
+      enamelMetalness: 0.85,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.05,
+    },
+  },
 ];
 
 export function createDefaultRefrigeratorRecipe(
@@ -761,15 +802,14 @@ export function createDefaultRefrigeratorRecipe(
     ? ({ ...REFRIGERATOR_DEFAULT_PARAMETERS, ...showcase.parameters } as RefrigeratorParameters)
     : { ...REFRIGERATOR_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: REFRIGERATOR_GENERATOR_ID,
     generatorVersion: REFRIGERATOR_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'duplex-stainless',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

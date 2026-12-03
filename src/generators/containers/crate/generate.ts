@@ -19,18 +19,34 @@ import {
 } from '../../../model/assets/contract';
 import {
   computeCrateUsableWallHeight,
+  CRATE_DEFAULT_PARAMETERS,
   CRATE_GENERATOR_ID,
   CRATE_GENERATOR_VERSION,
   type CrateParameters,
 } from '../../../model/families/containers/crate';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
-  buildChromePerimeterBezelMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -228,7 +244,10 @@ export function generateCrateAsset(
 ): AssetResult<CrateParameters> {
   const startTime = typeof performance !== 'undefined' ? performance.now() : 0;
   const p = recipe.parameters;
-  const { lod, style } = recipe;
+  const lod = recipe.lod;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const assembly = createAssemblyBuilder();
 
   const bodyRng = createComponentRng(
@@ -262,35 +281,78 @@ export function generateCrateAsset(
   const wallYTop = wallYBottom + usableWallH;
 
   const isPs1 = style === 'retro-ps1';
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
   const baseBevel = isPs1 || lod >= 1 ? 0 : Math.min(0.002, wallT * 0.12);
 
   const bodyMaterialSlot = p.variant === 'cardboard' ? 'cardboard' : p.variant === 'plastic' ? 'plastic' : 'wood';
-  const bodyMatHorizontal = harmonizeRetroFuturistMaterial(
-    style,
-    'cream-shell',
-    buildMaterialSpec(
-      p.bodyMaterial,
-      p.bodyColor,
-      p.bodyRoughness,
-      0.0,
-      p,
-      'horizontal',
-      bodyRng.nextInt(1, 999_999),
+  const steampunkBodyRole = p.variant === 'wood' ? 'mahogany-wood' : 'aged-leather';
+  const bodyOverride =
+    resolveDesignSlotOverride(recipe, bodyMaterialSlot) ?? resolveDesignSlotOverride(recipe, 'body');
+  const trimOverride = resolveDesignSlotOverride(recipe, 'trim');
+  const hwOverride = resolveDesignSlotOverride(recipe, 'hardware');
+
+  const bodyMatHorizontal = harmonizeSteampunkMaterial(
+    designStyle,
+    steampunkBodyRole,
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'cream-shell',
+      buildMaterialSpec(
+        p.bodyMaterial,
+        p.bodyColor,
+        p.bodyRoughness,
+        0.0,
+        p,
+        'horizontal',
+        bodyRng.nextInt(1, 999_999),
+      ),
+      {
+        defaultBaseColor: CRATE_DEFAULT_PARAMETERS.bodyColor,
+        defaultRoughness: CRATE_DEFAULT_PARAMETERS.bodyRoughness,
+        defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+        ...(!isSteampunk ? { condition } : {}),
+        ...(!isSteampunk && bodyOverride ? { slotOverride: bodyOverride } : {}),
+      },
     ),
+    {
+      defaultBaseColor: CRATE_DEFAULT_PARAMETERS.bodyColor,
+      defaultRoughness: CRATE_DEFAULT_PARAMETERS.bodyRoughness,
+      defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && bodyOverride ? { slotOverride: bodyOverride } : {}),
+    },
   );
-  const bodyMatVertical = harmonizeRetroFuturistMaterial(
-    style,
-    'cream-shell',
-    buildMaterialSpec(
-      p.bodyMaterial,
-      p.bodyColor,
-      p.bodyRoughness,
-      0.0,
-      p,
-      'vertical',
-      bodyRng.nextInt(1, 999_999),
+  const bodyMatVertical = harmonizeSteampunkMaterial(
+    designStyle,
+    steampunkBodyRole,
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'cream-shell',
+      buildMaterialSpec(
+        p.bodyMaterial,
+        p.bodyColor,
+        p.bodyRoughness,
+        0.0,
+        p,
+        'vertical',
+        bodyRng.nextInt(1, 999_999),
+      ),
+      {
+        defaultBaseColor: CRATE_DEFAULT_PARAMETERS.bodyColor,
+        defaultRoughness: CRATE_DEFAULT_PARAMETERS.bodyRoughness,
+        defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+        ...(!isSteampunk ? { condition } : {}),
+        ...(!isSteampunk && bodyOverride ? { slotOverride: bodyOverride } : {}),
+      },
     ),
+    {
+      defaultBaseColor: CRATE_DEFAULT_PARAMETERS.bodyColor,
+      defaultRoughness: CRATE_DEFAULT_PARAMETERS.bodyRoughness,
+      defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && bodyOverride ? { slotOverride: bodyOverride } : {}),
+    },
   );
   const trimDesc = getMaterialPresetDescriptor(p.trimMaterial);
   const trimRoughness =
@@ -299,36 +361,68 @@ export function generateCrateAsset(
       : p.variant === 'plastic'
         ? clamp(p.bodyRoughness - 0.04, 0.2, 0.8)
         : clamp(p.bodyRoughness + 0.02, 0.2, 0.92);
-  const trimMat = harmonizeRetroFuturistMaterial(
-    style,
-    'orange-accent',
-    buildMaterialSpec(
-      p.trimMaterial,
-      p.trimColor,
-      trimRoughness,
-      trimDesc.category === 'metal' ? p.hardwareMetalness : trimDesc.defaultMetalness,
-      p,
-      'vertical',
-      trimRng.nextInt(1, 999_999),
+  const trimMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'orange-accent',
+      buildMaterialSpec(
+        p.trimMaterial,
+        p.trimColor,
+        trimRoughness,
+        trimDesc.category === 'metal' ? p.hardwareMetalness : trimDesc.defaultMetalness,
+        p,
+        'vertical',
+        trimRng.nextInt(1, 999_999),
+      ),
+      {
+        defaultBaseColor: CRATE_DEFAULT_PARAMETERS.trimColor,
+        defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+        ...(!isSteampunk ? { condition } : {}),
+        ...(!isSteampunk && trimOverride ? { slotOverride: trimOverride } : {}),
+      },
     ),
+    {
+      defaultBaseColor: CRATE_DEFAULT_PARAMETERS.trimColor,
+      defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && trimOverride ? { slotOverride: trimOverride } : {}),
+    },
   );
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
   const hwRoughness =
     hwDesc.category === 'metal' ? clamp(hwDesc.defaultRoughness + p.wearRatio * 0.16, 0.14, 0.85) : clamp(hwDesc.defaultRoughness, 0.2, 0.85);
   const hwMetalness = hwDesc.category === 'metal' ? p.hardwareMetalness : 0.0;
-  const hardwareMat = harmonizeRetroFuturistMaterial(
-    style,
-    'chrome-trim',
-    buildMaterialSpec(
-      p.hardwareMaterial,
-      p.hardwareColor,
-      hwRoughness,
-      hwMetalness,
-      p,
-      'horizontal',
-      hardwareRng.nextInt(1, 999_999),
+  const hardwareMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'chrome-trim',
+      buildMaterialSpec(
+        p.hardwareMaterial,
+        p.hardwareColor,
+        hwRoughness,
+        hwMetalness,
+        p,
+        'horizontal',
+        hardwareRng.nextInt(1, 999_999),
+      ),
+      {
+        defaultBaseColor: CRATE_DEFAULT_PARAMETERS.hardwareColor,
+        defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+        ...(!isSteampunk ? { condition } : {}),
+        ...(!isSteampunk && hwOverride ? { slotOverride: hwOverride } : {}),
+      },
     ),
+    {
+      defaultBaseColor: CRATE_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: CRATE_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && hwOverride ? { slotOverride: hwOverride } : {}),
+    },
   );
 
   // 1. Bottom floor panel (flush at Y = 0)
@@ -479,8 +573,8 @@ export function generateCrateAsset(
           buildRectBoxMesh(spanX, cleatW, cleatOut, 0, wallYTop - cleatW, faceZ, cleatBevel, lod, style),
         );
 
-        // Diagonal timber cross-brace flush inside front & back frame rectangle at LOD0 and LOD1 (omitted on Space-Age retro-futurist)
-        if (lod < 2 && !isRetro && spanX > 0.08 && usableWallH - cleatW * 2 > 0.06) {
+        // Diagonal timber cross-brace flush inside front & back frame rectangle at LOD0 and LOD1 (omitted on Space-Age & Steampunk)
+        if (lod < 2 && !isRetro && !isSteampunk && spanX > 0.08 && usableWallH - cleatW * 2 > 0.06) {
           const braceW = clamp(cleatW * 0.82, 0.018, 0.036);
           const diagHalfX = Math.max(0.02, spanX * 0.5 - braceW * 0.25);
           const diagY0 = cleatW + braceW * 0.25;
@@ -516,8 +610,8 @@ export function generateCrateAsset(
           buildRectBoxMesh(cleatOut, cleatW, spanZ, faceX, wallYTop - cleatW, 0, cleatBevel, lod, style),
         );
 
-        // Side diagonal braces flush inside left & right frame at LOD0 (dropped on retro-ps1, retro-futurist & LOD1+)
-        if (lod === 0 && !isPs1 && !isRetro && spanZ > 0.1 && usableWallH - cleatW * 2 > 0.08) {
+        // Side diagonal braces flush inside left & right frame at LOD0 (dropped on retro-ps1, retro-futurist, steampunk & LOD1+)
+        if (lod === 0 && !isPs1 && !isRetro && !isSteampunk && spanZ > 0.1 && usableWallH - cleatW * 2 > 0.08) {
           const braceW = clamp(cleatW * 0.78, 0.016, 0.034);
           const diagHalfZ = Math.max(0.02, spanZ * 0.5 - braceW * 0.25);
           const diagY0 = cleatW + braceW * 0.25;
@@ -1064,7 +1158,7 @@ export function generateCrateAsset(
     });
   }
 
-  // 3b. Retro-Futurist front chrome perimeter bezel & warm-amber status indicator cluster (LOD0/1 only -> preserves LOD2 <= 300 tris)
+  // 3b. Atompunk front chrome perimeter bezel & warm-amber status indicator cluster (LOD0/1 only -> preserves LOD2 <= 300 tris)
   if (isRetro && lod < 2 && p.widthMeters >= 0.22 && usableWallH >= 0.12) {
     const frontCleatClearX =
       p.variant === 'wood' && p.hasReinforcements
@@ -1079,7 +1173,7 @@ export function generateCrateAsset(
     const bezelCenterY = wallYBottom + (usableWallH - topClearY) * 0.5;
     const trimDepth = 0.007;
     const frontBezel = translateMesh(
-      buildChromePerimeterBezelMesh({
+      buildPerimeterTrimComponent({
         widthMeters: bezelW,
         spanMeters: bezelH,
         trimThicknessMeters: clamp(Math.min(bezelW, bezelH) * 0.08, 0.005, 0.011),
@@ -1103,13 +1197,26 @@ export function generateCrateAsset(
       pivot: [0, bezelCenterY, halfD],
     });
 
-    if (bezelW >= 0.12 && bezelH >= 0.055) {
+    if (
+      isComponentInstanceEnabled(recipe, 'status-lights', true) &&
+      bezelW >= 0.12 &&
+      bezelH >= 0.055
+    ) {
+      const slotCount = Math.round(
+        clamp(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3), 1, 6),
+      );
+      const glowStrength = clamp(
+        readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45),
+        0.2,
+        2.5,
+      );
+      const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
       const slotLen = clamp(bezelW * 0.34, 0.036, 0.078);
       const slotWidth = clamp(bezelH * 0.14, 0.007, 0.012);
       const slotDepth = clamp(wallT * 0.45, 0.005, 0.008);
-      const amber = buildAmberLightClusterMesh({
+      const amber = buildLightStripComponent({
         orientation: 'horizontal',
-        slotCount: 3,
+        slotCount,
         slotLengthMeters: slotLen,
         slotWidthMeters: slotWidth,
         slotDepthMeters: slotDepth,
@@ -1134,11 +1241,143 @@ export function generateCrateAsset(
         parentId: 'crate-amber-recess',
         label: 'Warm Amber Cargo Lights',
         materialSlot: 'amber-glow',
-        material: createRetroFuturistMaterial('amber-glow', {
-          tintSeed: bodyRng.seedInt ^ 0x5d82,
-        }),
+        material: {
+          ...createRetroFuturistMaterial('amber-glow', {
+            tintSeed: bodyRng.seedInt ^ 0x5d82,
+          }),
+          baseColor: glowColor,
+          emissiveIntensity: glowStrength,
+        },
         mesh: translateMesh(amber.glowLensMesh, 0, bezelCenterY, zFace),
         pivot: [0, bezelCenterY, halfD],
+      });
+    }
+  }
+
+  // 3c. Victorian Steampunk brass corner brackets, front interlocking clockwork gear medallion & side gauge (LOD0/1 only -> preserves LOD2 <= 300 tris)
+  if (isSteampunk && lod < 2 && p.widthMeters >= 0.2 && usableWallH >= 0.1) {
+    const frontOffset =
+      p.variant === 'wood' && p.hasReinforcements
+        ? clamp(wallT * 0.65, 0.007, 0.015)
+        : p.variant === 'plastic'
+          ? clamp(wallT * 0.6, 0.006, 0.014)
+          : 0;
+    const brassParts: MeshData[] = [
+      buildRivetedCornerBracketsMesh({
+        widthMeters: p.widthMeters + frontOffset * 2,
+        heightMeters: wallYTop,
+        depthMeters: p.depthMeters + frontOffset * 2,
+        yBottomMeters: 0,
+        bracketLengthMeters: clamp(Math.min(p.widthMeters, p.depthMeters, wallYTop) * 0.22, 0.028, 0.085),
+        thicknessMeters: 0.0045,
+      }),
+    ];
+
+    const gearY = wallYBottom + usableWallH * 0.46;
+    const gearZ = halfD + frontOffset + 0.006;
+    if (isComponentInstanceEnabled(recipe, 'side-gears', true)) {
+      const defaultGearR = clamp(Math.min(p.widthMeters * 0.15, usableWallH * 0.26), 0.024, 0.072);
+      const gearR = clamp(
+        readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', defaultGearR),
+        0.018,
+        Math.min(p.widthMeters * 0.24, usableWallH * 0.34),
+      );
+      const gearT = clamp(
+        readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.009),
+        0.005,
+        0.024,
+      );
+      const teethCount = Math.round(
+        clamp(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10), 6, 36),
+      );
+      const smallR = gearR * 0.62;
+      const pairDist = (gearR + smallR) * 0.88;
+      brassParts.push(
+        translateMesh(
+          buildGearComponent({
+            outerRadiusMeters: gearR,
+            thicknessMeters: gearT,
+            teethCount,
+            orientation: 'xy',
+            lod,
+            style,
+          }),
+          -pairDist * 0.32,
+          gearY,
+          gearZ,
+        ),
+        translateMesh(
+          buildGearComponent({
+            outerRadiusMeters: smallR,
+            thicknessMeters: Math.max(0.005, gearT * 0.88),
+            teethCount: Math.max(6, Math.round(teethCount * 0.8)),
+            orientation: 'xy',
+            lod,
+            style,
+          }),
+          pairDist * 0.56,
+          gearY + gearR * 0.28,
+          gearZ + 0.001,
+        ),
+      );
+    }
+
+    assembly.addPart({
+      partId: 'crate-steampunk-brass',
+      parentId: 'wall-front',
+      label: 'Victorian Brass Corner Brackets & Clockwork Medallion',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes(brassParts),
+      pivot: [0, gearY, gearZ],
+    });
+
+    if (
+      isComponentInstanceEnabled(recipe, 'pressure-gauge', true) &&
+      p.depthMeters >= 0.24 &&
+      usableWallH >= 0.14
+    ) {
+      const defaultGaugeR = clamp(Math.min(p.depthMeters * 0.12, usableWallH * 0.18), 0.018, 0.044);
+      const gaugeR = clamp(
+        readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', defaultGaugeR),
+        0.015,
+        Math.min(p.depthMeters * 0.22, usableWallH * 0.26),
+      );
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        includeStem: false,
+        lod,
+        style,
+      });
+      const gaugeX = halfW + frontOffset - 0.001;
+      const gaugeY = wallYBottom + usableWallH * 0.5;
+      assembly.addPart({
+        partId: 'crate-steampunk-gauge-housing',
+        parentId: 'wall-right',
+        label: 'Brass Side Pressure Gauge Housing',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(gauge.housingMesh, 0, Math.PI * 0.5, 0),
+          gaugeX,
+          gaugeY,
+          0,
+        ),
+        pivot: [gaugeX, gaugeY, 0],
+      });
+      assembly.addPart({
+        partId: 'crate-steampunk-gauge-dial',
+        parentId: 'crate-steampunk-gauge-housing',
+        label: 'Brass Side Pressure Gauge Dial',
+        materialSlot: 'gauge',
+        material: createSteampunkMaterial('gauge-dial', { tintSeed: bodyRng.seedInt ^ 0x71e }),
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(gauge.dialMesh, 0, Math.PI * 0.5, 0),
+          gaugeX,
+          gaugeY,
+          0,
+        ),
+        pivot: [gaugeX, gaugeY, 0],
       });
     }
   }

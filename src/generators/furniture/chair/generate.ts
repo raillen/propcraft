@@ -14,20 +14,30 @@ import type {
   VectorTuple,
 } from '../../../model/assets/contract';
 import {
+  CHAIR_DEFAULT_PARAMETERS,
   CHAIR_GENERATOR_ID,
   CHAIR_GENERATOR_VERSION,
   type ChairParameters,
 } from '../../../model/families/furniture/chair';
+import {
+  buildGearComponent,
+  buildPerimeterTrimComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { buildCushionLoftMesh } from '../../shared/loft';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  readDesignParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import {
   buildExtrudedPanelMesh,
   buildHollowContourSkirtMesh,
 } from '../../shared/panel';
-import {
-  buildChromePerimeterBezelMesh,
-  harmonizeRetroFuturistMaterial,
-} from '../../shared/retro-futurist';
+import { harmonizeRetroFuturistMaterial } from '../../shared/retro-futurist';
+import { harmonizeSteampunkMaterial } from '../../shared/steampunk';
 import {
   buildChairArmrestsAssembly,
   buildChairBackrestAssembly,
@@ -44,7 +54,10 @@ export function generateChairAsset(
 ): AssetResult<ChairParameters> {
   const startTime = nowMs();
   const params = recipe.parameters;
-  const { lod, style } = recipe;
+  const lod = recipe.lod;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
 
   // Deterministic isolated sub-seeds: upholstery & material tweaks never perturb structural topology.
   const seatSeed = deriveSubSeedInt(recipe.seed, CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION, 'seat-material');
@@ -135,14 +148,76 @@ export function generateChairAsset(
     tintSeed: hardwareSeed,
   };
 
-  const seatMaterial = harmonizeRetroFuturistMaterial(style, 'cream-shell', rawSeatMaterial);
-  const frameMaterial = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawFrameMaterial);
-  const upholsteryMaterial = harmonizeRetroFuturistMaterial(
-    style,
-    'orange-fabric',
-    rawUpholsteryMaterial,
+  const seatMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', rawSeatMaterial, {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.seatColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: CHAIR_DEFAULT_PARAMETERS.roughness,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'seat'),
+    }),
+    {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.seatColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: CHAIR_DEFAULT_PARAMETERS.roughness,
+      condition: designStyle === 'steampunk' ? condition : undefined,
+      slotOverride: designStyle === 'steampunk' ? resolveDesignSlotOverride(recipe, 'seat') : undefined,
+    },
   );
-  const hardwareMaterial = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMaterial);
+  const frameMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    isMetalFrame ? 'cast-iron' : 'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', rawFrameMaterial, {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.frameColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: CHAIR_DEFAULT_PARAMETERS.roughness,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'frame'),
+    }),
+    {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.frameColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: CHAIR_DEFAULT_PARAMETERS.roughness,
+      condition: designStyle === 'steampunk' ? condition : undefined,
+      slotOverride: designStyle === 'steampunk' ? resolveDesignSlotOverride(recipe, 'frame') : undefined,
+    },
+  );
+  const upholsteryMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-leather',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-fabric', rawUpholsteryMaterial, {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.upholsteryColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio * 0.65,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'upholstery'),
+    }),
+    {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.upholsteryColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio * 0.65,
+      condition: designStyle === 'steampunk' ? condition : undefined,
+      slotOverride:
+        designStyle === 'steampunk' ? resolveDesignSlotOverride(recipe, 'upholstery') : undefined,
+    },
+  );
+  const hardwareMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', rawHardwareMaterial, {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio * 0.5,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'hardware'),
+    }),
+    {
+      defaultBaseColor: CHAIR_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: CHAIR_DEFAULT_PARAMETERS.wearRatio * 0.5,
+      condition: designStyle === 'steampunk' ? condition : undefined,
+      slotOverride:
+        designStyle === 'steampunk' ? resolveDesignSlotOverride(recipe, 'hardware') : undefined,
+    },
+  );
 
   const builder = createAssemblyBuilder();
 
@@ -162,10 +237,19 @@ export function generateChairAsset(
   const seatBottomY = params.seatHeightMeters - params.seatThicknessMeters;
   const seatPanTopY = seatBottomY + seatPanThick;
   const seatTopY = params.seatHeightMeters + cushionCrown;
+  const streamlineProfile = readDesignParamString(recipe, 'streamlineProfile', 'soft-capsule');
+  const streamlineRadiusBoost =
+    designStyle === 'atompunk'
+      ? streamlineProfile === 'teardrop'
+        ? 1.45
+        : streamlineProfile === 'flattened-oval'
+          ? 1.85
+          : 1.15
+      : 1.0;
   const seatCornerRadius = Math.min(
-    params.seatWidthMeters * 0.18,
-    params.seatDepthMeters * 0.18,
-    params.baseStyle === 'monoblock-plastic' ? 0.055 : 0.042,
+    params.seatWidthMeters * 0.28,
+    params.seatDepthMeters * 0.28,
+    (params.baseStyle === 'monoblock-plastic' ? 0.055 : 0.042) * streamlineRadiusBoost,
   );
   const seatBevel = Math.min(0.008, seatPanThick * 0.32);
 
@@ -239,16 +323,27 @@ export function generateChairAsset(
     });
   }
 
-  // Space-Age brushed-chrome continuous rim bezel hugging the seat shell (LOD0/1)
-  if (style === 'retro-futurist' && !isBeachSlingSeat && lod < 2) {
-    const rimDepth = Math.max(0.008, seatPanThick * 0.65);
-    const rimBezel = buildChromePerimeterBezelMesh({
+  // Space-Age brushed-chrome continuous rim bezel hugging the seat shell (active component: seat-perimeter-trim)
+  const trimEnabled = isComponentInstanceEnabled(
+    recipe,
+    'seat-perimeter-trim',
+    designStyle === 'atompunk',
+  );
+  if (designStyle === 'atompunk' && trimEnabled && !isBeachSlingSeat && lod < 2) {
+    const trimWidth = readComponentParamNumber(recipe, 'seat-perimeter-trim', 'widthMeters', 0.012);
+    const trimDepthParam = readComponentParamNumber(recipe, 'seat-perimeter-trim', 'depthMeters', 0.008);
+    const trimProfileRaw = readComponentParamString(recipe, 'seat-perimeter-trim', 'profile', 'rounded');
+    const trimProfile =
+      trimProfileRaw === 'flat' || trimProfileRaw === 'beveled' ? trimProfileRaw : 'rounded';
+    const rimDepth = Math.max(trimDepthParam, seatPanThick * 0.65);
+    const rimBezel = buildPerimeterTrimComponent({
       widthMeters: params.seatWidthMeters + 0.002,
       spanMeters: params.seatDepthMeters + 0.002,
-      trimThicknessMeters: 0.005,
+      trimThicknessMeters: Math.max(0.004, trimWidth * 0.55),
       trimDepthMeters: rimDepth,
       cornerRadiusMeters: seatCornerRadius,
       orientation: 'xz',
+      profile: trimProfile,
       lod,
       style,
     });
@@ -259,6 +354,81 @@ export function generateChairAsset(
       materialSlot: 'hardware',
       material: hardwareMaterial,
       mesh: translateMesh(rimBezel, 0, seatBottomY + (seatPanThick - rimDepth) * 0.5, 0),
+    });
+  }
+
+  // Victorian Steampunk brass seat rim + paired interlocking side clockwork gears (active component: side-gears)
+  const sideGearsEnabled = isComponentInstanceEnabled(
+    recipe,
+    'side-gears',
+    designStyle === 'steampunk',
+  );
+  const mechanismTheme = readDesignParamString(recipe, 'mechanismTheme', 'steam');
+  if (designStyle === 'steampunk' && !isBeachSlingSeat && lod < 2) {
+    const brassParts: MeshData[] = [];
+    const bandH = Math.max(0.01, seatPanThick * (mechanismTheme === 'workshop' ? 0.85 : 0.7));
+    brassParts.push(
+      buildHollowContourSkirtMesh({
+        widthMeters: params.seatWidthMeters + 0.004,
+        depthMeters: params.seatDepthMeters + 0.004,
+        heightMeters: bandH,
+        wallThicknessMeters: 0.004,
+        shape: 'rounded-rectangle',
+        cornerRadiusMeters: seatCornerRadius,
+        lod,
+        style,
+        yBottomMeters: seatBottomY + (seatPanThick - bandH) * 0.5,
+      }),
+    );
+
+    if (sideGearsEnabled) {
+      const requestedR = readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', 0.065);
+      const requestedTeeth = Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 14));
+      const requestedThick = readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.016);
+      const themeScale = mechanismTheme === 'salon' ? 0.8 : mechanismTheme === 'workshop' ? 1.12 : 1.0;
+      const largeR = Math.min(
+        params.hasArms ? 0.08 : 0.095,
+        Math.max(0.025, requestedR * themeScale),
+      );
+      const smallR = largeR * 0.62;
+      const gearThick = Math.max(0.006, Math.min(0.036, requestedThick));
+      const flankX = params.seatWidthMeters * 0.5 + gearThick * 0.48;
+      const mainGear = buildGearComponent({
+        outerRadiusMeters: largeR,
+        thicknessMeters: gearThick,
+        teethCount: requestedTeeth,
+        orientation: 'yz',
+        lod,
+        style,
+      });
+      const mateGear = buildGearComponent({
+        outerRadiusMeters: smallR,
+        thicknessMeters: gearThick * 0.9,
+        teethCount: Math.max(8, Math.round(requestedTeeth * 0.72)),
+        orientation: 'yz',
+        lod,
+        style,
+      });
+      const centerY = Math.max(largeR + 0.03, seatBottomY + seatPanThick * 0.35);
+      const pairDist = (largeR + smallR) * 0.88;
+      const zShift = params.hasArms ? -params.seatDepthMeters * 0.11 : 0;
+      for (const sx of [-1, 1] as const) {
+        brassParts.push(
+          translateMesh(mainGear, sx * flankX, centerY, zShift + pairDist * 0.24),
+          translateMesh(mateGear, sx * (flankX + 0.002), centerY + largeR * 0.32, zShift - pairDist * 0.68),
+        );
+      }
+    }
+
+    builder.addPart({
+      partId: 'seat-steampunk-clockwork',
+      parentId: 'seat',
+      label: sideGearsEnabled
+        ? 'Victorian Brass Seat Rim & Interlocking Side Gears'
+        : 'Victorian Brass Seat Rim',
+      materialSlot: 'hardware',
+      material: hardwareMaterial,
+      mesh: mergeMeshes(brassParts),
     });
   }
 
@@ -372,12 +542,21 @@ export function generateChairAsset(
   }
 
   // 3. Structural Base (four-legs, sled, pedestal, monoblock-plastic, folding-x, rocking, beach-folding)
+  const useAtompunkPedestal = isComponentInstanceEnabled(
+    recipe,
+    'pedestal',
+    designStyle === 'atompunk',
+  );
+  const pedestalFlareRatio = readComponentParamNumber(recipe, 'pedestal', 'flareRatio', 0.85);
   buildChairBaseAssembly(builder, {
     params,
     seatBottomY,
     seatCornerRadius,
     lod,
     style,
+    designStyle,
+    useAtompunkPedestal,
+    pedestalFlareRatio,
     frameMaterial,
     seatMaterial,
     hardwareMaterial,
@@ -396,6 +575,7 @@ export function generateChairAsset(
     backPivotZ,
     lod,
     style,
+    designStyle,
     frameMaterial,
     seatMaterial,
     upholsteryMaterial,
@@ -404,6 +584,36 @@ export function generateChairAsset(
 
   buildChairBackrestAssembly(builder, upperCtx);
   buildChairArmrestsAssembly(builder, upperCtx);
+
+  // Internal sockets for modular components
+  builder.addInternalSocket({
+    id: 'seat-perimeter',
+    ownerPartId: 'seat',
+    socketType: 'edge',
+    position: [0, seatBottomY + seatPanThick * 0.5, 0],
+    normal: [0, 1, 0],
+    compatibleTags: ['perimeter-trim'],
+    isRequired: false,
+  });
+  builder.addInternalSocket({
+    id: 'seat-bottom',
+    ownerPartId: 'seat',
+    socketType: 'socket',
+    position: [0, seatBottomY, 0],
+    normal: [0, -1, 0],
+    usableRadiusMeters: Math.min(params.seatWidthMeters, params.seatDepthMeters) * 0.35,
+    compatibleTags: ['pedestal-support'],
+    isRequired: true,
+  });
+  builder.addInternalSocket({
+    id: 'seat-flanks',
+    ownerPartId: 'seat',
+    socketType: 'surface',
+    position: [params.seatWidthMeters * 0.5, seatBottomY + seatPanThick * 0.35, 0],
+    normal: [1, 0, 0],
+    compatibleTags: ['gear'],
+    isRequired: false,
+  });
 
   // 5. Support surface ('seat') & canonical connectors ('floor-base', 'seat-under', 'back-mount', 'arm-left/right')
   const halfSeatW = params.seatWidthMeters * 0.46;

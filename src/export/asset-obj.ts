@@ -30,7 +30,7 @@ export function exportAssetToObj(
   const objLines: string[] = [
     '# PropCraft Studio Wavefront OBJ Export',
     `# Generator: ${asset.recipe.generatorId} v${asset.recipe.generatorVersion}`,
-    `# Seed: ${asset.recipe.seed} | Style: ${asset.recipe.style} | LOD: ${asset.recipe.lod}`,
+    `# Seed: ${asset.recipe.seed} | Design: ${asset.recipe.designStyle} | Style: ${asset.recipe.artisticStyle} | Condition: ${asset.recipe.condition} | LOD: ${asset.recipe.lod}`,
     '# Units: meters, right-handed Y-up',
     `mtllib ${mtlFilename}`,
     '',

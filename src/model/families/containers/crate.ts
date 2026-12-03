@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -501,7 +502,8 @@ export interface CratePresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<CrateParameters>;
 }
@@ -511,7 +513,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Caixa neutra mínima aberta (paredes lisas sem frestas, sem reforços, ferragens ou desgaste) pronta para personalizar do zero.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-base-neutral',
     parameters: {
       variant: 'wood',
@@ -542,7 +545,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'wooden-cargo',
     name: 'Wooden Shipping Crate',
     description: 'Classic 0.55 × 0.40 × 0.35 m open slatted timber cargo crate with exterior framing cleats, diagonal braces, and iron corner brackets.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-wooden-cargo',
     parameters: {
       variant: 'wood',
@@ -573,7 +577,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'cardboard-parcel',
     name: 'Corrugated Shipping Box',
     description: 'Sealed 0.40 × 0.30 × 0.30 m kraft corrugated parcel box with folded top flaps, glossy packing tape strip, and shipping label.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-cardboard-parcel',
     parameters: {
       variant: 'cardboard',
@@ -604,7 +609,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'plastic-euro',
     name: 'Plastic Euro Logistics Crate',
     description: 'Stackable 0.60 × 0.40 × 0.32 m molded royal-blue industrial crate with reinforced exterior ribs, top collar rim, and side handholds.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-plastic-euro',
     parameters: {
       variant: 'plastic',
@@ -635,7 +641,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'hinged-supply',
     name: 'Hinged Military Supply Crate',
     description: 'Wide olive-drab slatted wood field chest with rear iron strap hinges, front hasp latch, and lid propped open at 54°.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-hinged-supply',
     parameters: {
       variant: 'wood',
@@ -666,7 +673,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'fruit-market',
     name: 'Orchard Produce Crate',
     description: 'Airy light-oak farmers market produce crate with 3 spaced ventilation slats and solid inner corner posts.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-fruit-market',
     parameters: {
       variant: 'wood',
@@ -697,7 +705,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'cardboard-open',
     name: 'Open Moving Box',
     description: 'Spacious 0.50 × 0.38 × 0.38 m open corrugated cardboard moving box with 4 outward-flared folding flaps revealing its interior.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-cardboard-open',
     parameters: {
       variant: 'cardboard',
@@ -728,7 +737,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'plastic-tool-tote',
     name: 'Heavy-Duty Hinged Tool Tote',
     description: 'Industrial charcoal-gray ribbed polymer storage bin with high-visibility safety-amber hinged snap lid open at 38°.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-plastic-tool-tote',
     parameters: {
       variant: 'plastic',
@@ -759,7 +769,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'fantasy-cargo',
     name: 'Stylized Guild Supply Crate',
     description: 'Bold stylized dark-walnut adventurer supply crate reinforced with ornate gilded brass corner brackets and closed hinged lid.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'crate-fantasy-cargo',
     parameters: {
       variant: 'wood',
@@ -790,7 +801,8 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
     id: 'retrofuturist-cargo',
     name: 'Caixa Cápsula Retrofuturista',
     description: 'Maleta de carga orbital em polímero creme com tampa articulada laranja (32°), frisos reforçados, ferragens cromadas e painel âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'crate-retrofuturist-cargo',
     parameters: {
       variant: 'plastic',
@@ -817,6 +829,38 @@ export const CRATE_PRESETS: readonly CratePresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-trunk',
+    name: 'Baú Mecânico Steampunk',
+    description: 'Baú vitoriano em mogno escuro e cintas de latão rebitado com tampa articulada, cantoneiras mecânicas, medalhão de engrenagens e manômetro.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'crate-steampunk-trunk',
+    parameters: {
+      variant: 'wood',
+      widthMeters: 0.64,
+      depthMeters: 0.42,
+      heightMeters: 0.38,
+      wallThicknessMeters: 0.018,
+      slatCount: 4,
+      slatGapMeters: 0.002,
+      lidStyle: 'hinged',
+      lidAngleDegrees: 0,
+      hasReinforcements: true,
+      bodyMaterial: 'wood-dark',
+      bodyColor: '#4e2e1b',
+      trimMaterial: 'metal-steel',
+      trimColor: '#b58d3d',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      bodyRoughness: 0.48,
+      hardwareMetalness: 0.9,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.18,
+      colorVariation: 0.06,
+    },
+  },
 ];
 
 export function createDefaultCrateRecipe(
@@ -828,15 +872,14 @@ export function createDefaultCrateRecipe(
     ? ({ ...CRATE_DEFAULT_PARAMETERS, ...showcase.parameters } as CrateParameters)
     : { ...CRATE_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: CRATE_GENERATOR_ID,
     generatorVersion: CRATE_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'wooden-cargo',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

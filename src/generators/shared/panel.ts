@@ -10,6 +10,7 @@ import type {
   AssetLod,
   MeshData,
 } from '../../model/assets/contract';
+import type { DesignStyleId } from '../../model/design-styles/contract';
 import { resolveBevelProfile, resolveCurveSegments } from './bevel';
 
 export type PanelContourKind =
@@ -36,6 +37,7 @@ export interface ExtrudedPanelOptions {
   readonly bevelMeters: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle?: DesignStyleId;
   readonly yBottomMeters?: number;
 }
 
@@ -46,6 +48,7 @@ function buildContourLoop(
   cornerRadiusMeters: number,
   lod: AssetLod,
   style: ArtisticStyleId,
+  designStyle?: DesignStyleId,
 ): readonly PanelContourPoint[] {
   const halfW = widthMeters / 2;
   const halfD = depthMeters / 2;
@@ -96,10 +99,10 @@ function buildContourLoop(
       }
     }
   } else {
-    // Crisp rectangle / square with subtle corner chamfer in cartoon-cozy, stylized-hq, or retro-futurist
+    // Crisp rectangle / square with subtle corner chamfer in cartoon-cozy, stylized-hq, or atompunk
     const minHalf = Math.min(halfW, halfD);
     const cozyCorner =
-      style === 'retro-futurist'
+      designStyle === 'atompunk' && style !== 'retro-ps1'
         ? minHalf >= 0.04
           ? minHalf * 0.16
           : minHalf >= 0.024
@@ -118,6 +121,7 @@ function buildContourLoop(
         cozyCorner,
         lod,
         style,
+        designStyle,
       );
     }
     const diag = Math.SQRT1_2;
@@ -173,13 +177,15 @@ export function buildExtrudedPanelMesh(options: ExtrudedPanelOptions): MeshData 
     bevelMeters,
     lod,
     style,
+    designStyle,
   } = options;
   const cornerRadiusMeters = options.cornerRadiusMeters ?? 0;
   const yBottom = options.yBottomMeters ?? 0;
 
   const isSharpRect =
     (shape === 'rectangle' || shape === 'square') &&
-    style === 'realistic-pbr';
+    style === 'realistic-pbr' &&
+    designStyle !== 'atompunk';
 
   const contour = buildContourLoop(
     widthMeters,
@@ -188,13 +194,14 @@ export function buildExtrudedPanelMesh(options: ExtrudedPanelOptions): MeshData 
     cornerRadiusMeters,
     lod,
     style,
+    designStyle,
   );
   const count = contour.length;
 
   const minHalfSpan = Math.min(widthMeters, depthMeters) * 0.5;
   const cozyCorner =
     shape === 'rectangle' || shape === 'square'
-      ? style === 'retro-futurist'
+      ? designStyle === 'atompunk' && style !== 'retro-ps1'
         ? minHalfSpan >= 0.04
           ? minHalfSpan * 0.16
           : minHalfSpan >= 0.024
@@ -225,6 +232,7 @@ export function buildExtrudedPanelMesh(options: ExtrudedPanelOptions): MeshData 
     minHalfSpanMeters: safeBevelHalfSpan,
     lod,
     style,
+    ...(designStyle !== undefined ? { designStyle } : {}),
   });
 
   const builder = createMeshBuilder();
@@ -572,6 +580,7 @@ export interface HollowContourSkirtOptions {
   readonly cornerRadiusMeters?: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle?: DesignStyleId;
   readonly yBottomMeters: number;
 }
 
@@ -584,11 +593,15 @@ export function buildHollowContourSkirtMesh(options: HollowContourSkirtOptions):
     shape,
     lod,
     style,
+    designStyle,
     yBottomMeters,
   } = options;
   const cornerRadiusMeters = options.cornerRadiusMeters ?? 0;
   const yTop = yBottomMeters + heightMeters;
-  const isSharpRect = (shape === 'rectangle' || shape === 'square') && style === 'realistic-pbr';
+  const isSharpRect =
+    (shape === 'rectangle' || shape === 'square') &&
+    style === 'realistic-pbr' &&
+    designStyle !== 'atompunk';
 
   const contour = buildContourLoop(
     widthMeters,
@@ -597,6 +610,7 @@ export function buildHollowContourSkirtMesh(options: HollowContourSkirtOptions):
     cornerRadiusMeters,
     lod,
     style,
+    designStyle,
   );
   const count = contour.length;
   const builder = createMeshBuilder();

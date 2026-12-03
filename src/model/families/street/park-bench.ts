@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -456,7 +457,8 @@ export interface ParkBenchPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<ParkBenchParameters>;
 }
@@ -466,7 +468,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Banco urbano neutro de 1.50 m em acabamento fosco sem braços ou desgaste, pronto para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-base-neutral',
     parameters: {
       widthMeters: 1.5,
@@ -497,7 +500,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'classic-park',
     name: 'Banco de Praça Clássico',
     description: 'Clássico banco de 1.60 m com laterais em ferro fundido preto, braços curvos e ripas de madeira envernizada.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-classic-park',
     parameters: {
       widthMeters: 1.6,
@@ -528,7 +532,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'garden-timber',
     name: 'Banco de Jardim em Madeira',
     description: 'Banco acolhedor de 1.20 m em madeira maciça sem braços com estrutura robusta de jardim.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-garden-timber',
     parameters: {
       widthMeters: 1.2,
@@ -559,7 +564,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'modern-concrete',
     name: 'Banco Urbano de Concreto',
     description: 'Banco arquitetônico de 1.80 m sobre blocos trapezoidais de concreto aparente com 6 ripas de madeira.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-modern-concrete',
     parameters: {
       widthMeters: 1.8,
@@ -590,7 +596,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'boulevard-long',
     name: 'Banco Longo de Alameda (2.25 m)',
     description: 'Banco extenso de 2.25 m com suporte central reforçado, pintura verde-parque e 6 ripas por plano.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-boulevard-long',
     parameters: {
       widthMeters: 2.25,
@@ -621,7 +628,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'cozy-plaza',
     name: 'Banco Estilizado de Vila',
     description: 'Banco acolhedor estilizado com ripas quentes de carvalho, bordas suaves e estrutura em ferro grafite.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'bench-cozy-plaza',
     parameters: {
       widthMeters: 1.55,
@@ -652,7 +660,8 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
     id: 'retrofuturist-plaza',
     name: 'Banco Orbital Retrofuturista',
     description: 'Banco de praça Space-Age de 1.65 m com laterais cápsula em creme e cromo, pés disco alargados, ripas laranja e luzes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'bench-retrofuturist-plaza',
     parameters: {
       widthMeters: 1.65,
@@ -679,6 +688,38 @@ export const PARK_BENCH_PRESETS: readonly ParkBenchPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-victorian-bench',
+    name: 'Banco Vitoriano Steampunk',
+    description: 'Banco de praça vitoriano de 1.68 m com laterais em ferro fundido, ripas em mogno escuro, pés torneados e engrenagens laterais de latão.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'bench-steampunk-victorian',
+    parameters: {
+      widthMeters: 1.68,
+      seatDepthMeters: 0.46,
+      seatHeightMeters: 0.45,
+      backHeightMeters: 0.43,
+      backTiltDegrees: 13,
+      seatSlatCount: 4,
+      backSlatCount: 3,
+      slatGapMeters: 0.014,
+      frameStyle: 'metal',
+      hasArms: true,
+      slatMaterial: 'wood-dark',
+      slatColor: '#4e2e1b',
+      frameMaterial: 'metal-iron',
+      frameColor: '#2c2724',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      slatRoughness: 0.46,
+      frameMetalness: 0.86,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.06,
+    },
+  },
 ];
 
 export function createDefaultParkBenchRecipe(
@@ -690,15 +731,14 @@ export function createDefaultParkBenchRecipe(
     ? ({ ...PARK_BENCH_DEFAULT_PARAMETERS, ...showcase.parameters } as ParkBenchParameters)
     : { ...PARK_BENCH_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: PARK_BENCH_GENERATOR_ID,
     generatorVersion: PARK_BENCH_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'classic-park',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

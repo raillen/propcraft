@@ -18,21 +18,39 @@ import {
   type VectorTuple,
 } from '../../../model/assets/contract';
 import {
+  CABINET_DEFAULT_PARAMETERS,
   CABINET_GENERATOR_ID,
   CABINET_GENERATOR_VERSION,
   computeCabinetLayoutMetrics,
   type CabinetParameters,
 } from '../../../model/families/furniture/cabinet';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
   buildChromeBallPullMesh,
-  buildChromePerimeterBezelMesh,
   buildTaperedChromeConeFootMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  buildTurnedVictorianFootMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -111,7 +129,9 @@ export function generateCabinetAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
   const layout = computeCabinetLayoutMetrics(p);
 
@@ -133,7 +153,12 @@ export function generateCabinetAsset(
     CABINET_GENERATOR_VERSION,
     'cabinet.carcass',
   );
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const carcassOverride = resolveDesignSlotOverride(recipe, 'carcass');
+  const frontsOverride = resolveDesignSlotOverride(recipe, 'fronts');
+  const hardwareOverride = resolveDesignSlotOverride(recipe, 'hardware');
+
   const rawCarcassMat = buildMaterialSpec(
     p.carcassMaterial,
     p.carcassColor,
@@ -143,7 +168,25 @@ export function generateCabinetAsset(
     'vertical',
     mainRng.nextInt(1, 9999),
   );
-  const carcassMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', rawCarcassMat);
+  const carcassMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', rawCarcassMat, {
+      defaultBaseColor: CABINET_DEFAULT_PARAMETERS.carcassColor,
+      defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: CABINET_DEFAULT_PARAMETERS.carcassRoughness,
+      ...(isSteampunk ? {} : { condition, ...(carcassOverride ? { slotOverride: carcassOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: CABINET_DEFAULT_PARAMETERS.carcassColor,
+          defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: CABINET_DEFAULT_PARAMETERS.carcassRoughness,
+          condition,
+          ...(carcassOverride ? { slotOverride: carcassOverride } : {}),
+        }
+      : undefined,
+  );
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
   const rawHardwareMat = buildMaterialSpec(
     p.hardwareMaterial,
@@ -154,11 +197,29 @@ export function generateCabinetAsset(
     'vertical',
     mainRng.nextInt(1, 9999),
   );
-  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMat);
+  const hardwareMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', rawHardwareMat, {
+      defaultBaseColor: CABINET_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? {} : { condition, ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: CABINET_DEFAULT_PARAMETERS.hardwareColor,
+          defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+          condition,
+          ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}),
+        }
+      : undefined,
+  );
 
-  // 1. Hollow carcass (side panels, top, bottom, recessed toe-kick plinth or Space-Age splayed chrome cone feet, rear back panel)
+  // 1. Hollow carcass (side panels, top, bottom, recessed toe-kick plinth or decorative feet, rear back panel)
   const useRetroConeFeet = isRetroFuturist && plinthH >= 0.04;
-  const sideBottomY = useRetroConeFeet ? plinthH : 0;
+  const useSteampunkFeet = isSteampunk && plinthH >= 0.04;
+  const useRaisedFeet = useRetroConeFeet || useSteampunkFeet;
+  const sideBottomY = useRaisedFeet ? plinthH : 0;
   const sideHeight = p.heightMeters - sideBottomY;
   const kickInset = Math.min(0.045, carcassDepth * 0.14);
   const carcassParts: MeshData[] = [
@@ -183,7 +244,7 @@ export function generateCabinetAsset(
     ),
   ];
 
-  if (!useRetroConeFeet) {
+  if (!useRaisedFeet) {
     carcassParts.push(
       // Recessed front & rear plinth toe-kick touching Y=0
       buildBox(
@@ -295,34 +356,40 @@ export function generateCabinetAsset(
   if (isRetroFuturist && lod < 2) {
     const bodyH = p.heightMeters - sideBottomY;
     const bezelCenterY = sideBottomY + bodyH * 0.5;
-    const frontBezel = translateMesh(
-      buildChromePerimeterBezelMesh({
-        widthMeters: p.widthMeters,
-        spanMeters: bodyH,
-        trimThicknessMeters: Math.max(0.008, t * 0.36),
-        trimDepthMeters: 0.01,
-        cornerRadiusMeters: Math.max(0.004, Math.min(0.012, bevel * 2)),
-        orientation: 'xy',
-        lod,
-        style,
-      }),
-      0,
-      bezelCenterY,
-      carcassFrontZ - 0.003,
-    );
-    builder.addPart({
-      partId: 'carcass-chrome-bezel',
-      parentId: 'carcass',
-      label: 'Space-Age Chrome Front Bezel',
-      materialSlot: 'hardware',
-      material: hardwareMat,
-      mesh: frontBezel,
-    });
+    if (isComponentInstanceEnabled(recipe, 'perimeter-trim', true)) {
+      const trimW = readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.008, t * 0.36));
+      const trimD = readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.01);
+      const trimProfile = readComponentParamString(recipe, 'perimeter-trim', 'profile', 'rounded') as 'flat' | 'rounded' | 'beveled';
+      const frontBezel = translateMesh(
+        buildPerimeterTrimComponent({
+          widthMeters: p.widthMeters,
+          spanMeters: bodyH,
+          trimThicknessMeters: Math.max(0.005, Math.min(0.025, trimW)),
+          trimDepthMeters: Math.max(0.005, Math.min(0.025, trimD)),
+          cornerRadiusMeters: Math.max(0.004, Math.min(0.012, bevel * 2)),
+          profile: trimProfile,
+          orientation: 'xy',
+          lod,
+          style,
+        }),
+        0,
+        bezelCenterY,
+        carcassFrontZ - 0.003,
+      );
+      builder.addPart({
+        partId: 'carcass-chrome-bezel',
+        parentId: 'carcass',
+        label: 'Space-Age Chrome Front Bezel',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: frontBezel,
+      });
+    }
 
     if (carcassDepth >= 0.22 && bodyH >= 0.45) {
       const slotLen = Math.min(0.085, bodyH * 0.14);
       const podY = sideBottomY + bodyH * 0.72;
-      const cluster = buildAmberLightClusterMesh({
+      const cluster = buildLightStripComponent({
         orientation: 'vertical',
         slotCount: 3,
         slotLengthMeters: slotLen,
@@ -372,6 +439,157 @@ export function generateCabinetAsset(
         material: createRetroFuturistMaterial('amber-glow'),
         mesh: mergeMeshes([leftGlow, rightGlow]),
       });
+    }
+  }
+
+  if (useSteampunkFeet) {
+    const footX = Math.max(0.06, halfW - t * 1.45);
+    const footFrontZ = carcassFrontZ - Math.max(0.032, t * 1.5);
+    const footRearZ = carcassRearZ + Math.max(0.032, t * 1.5);
+    const footR = Math.min(0.028, Math.max(0.016, t * 0.95));
+    const singleFoot = buildTurnedVictorianFootMesh({
+      topRadiusMeters: footR,
+      bottomRadiusMeters: footR * 0.72,
+      heightMeters: plinthH + 0.004,
+      yBottomMeters: 0,
+      lod,
+      style,
+    });
+    builder.addPart({
+      partId: 'cabinet-feet',
+      parentId: 'carcass',
+      label: 'Turned Victorian Brass Bun Feet',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes([
+        translateMesh(singleFoot, -footX, 0, footFrontZ),
+        translateMesh(singleFoot, footX, 0, footFrontZ),
+        translateMesh(singleFoot, -footX, 0, footRearZ),
+        translateMesh(singleFoot, footX, 0, footRearZ),
+      ]),
+    });
+  }
+
+  if (isSteampunk && lod < 2) {
+    const bodyH = p.heightMeters - sideBottomY;
+    const brassAccents: MeshData[] = [
+      translateMesh(
+        buildRivetedCornerBracketsMesh({
+          widthMeters: p.widthMeters,
+          heightMeters: bodyH,
+          depthMeters: carcassDepth,
+          yBottomMeters: sideBottomY,
+          bracketLengthMeters: Math.min(0.11, Math.min(p.widthMeters, bodyH) * 0.14),
+          thicknessMeters: 0.005,
+        }),
+        0,
+        0,
+        carcassCenterZ,
+      ),
+    ];
+
+    // Interlocking brass clockwork gears on the left side panel
+    if (isComponentInstanceEnabled(recipe, 'side-gears', true)) {
+      const gearTeeth = Math.max(6, Math.min(48, Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10))));
+      const gearR = Math.min(0.095, Math.max(0.036, readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', Math.min(0.082, Math.max(0.044, Math.min(carcassDepth, bodyH) * 0.16)))));
+      const gearThick = Math.max(0.006, Math.min(0.025, readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.011)));
+      const smallGearR = gearR * 0.62;
+      const gearY = sideBottomY + bodyH * 0.62;
+      const pairDist = (gearR + smallGearR) * 0.88;
+      const bigGear = buildGearComponent({
+        outerRadiusMeters: gearR,
+        thicknessMeters: gearThick,
+        teethCount: gearTeeth,
+        orientation: 'yz',
+        lod,
+        style,
+      });
+      const smallGear = buildGearComponent({
+        outerRadiusMeters: smallGearR,
+        thicknessMeters: gearThick * 0.9,
+        teethCount: Math.max(6, Math.round(gearTeeth * 0.7)),
+        orientation: 'yz',
+        lod,
+        style,
+      });
+      brassAccents.push(
+        translateMesh(bigGear, -halfW - 0.006, gearY, carcassCenterZ + pairDist * 0.35),
+        translateMesh(smallGear, -halfW - 0.007, gearY + gearR * 0.5, carcassCenterZ - pairDist * 0.45),
+      );
+    }
+
+    builder.addPart({
+      partId: 'carcass-steampunk-brass',
+      parentId: 'carcass',
+      label: 'Victorian Brass Corner Brackets & Side Gears',
+      materialSlot: 'hardware',
+      material: hardwareMat,
+      mesh: mergeMeshes(brassAccents),
+    });
+
+    // Burnished-copper steam pipe & brass pressure gauge on the right side panel
+    if (carcassDepth >= 0.24 && bodyH >= 0.45) {
+      const pipeX = halfW + 0.016;
+      const pipeBotY = sideBottomY + bodyH * 0.18;
+      const pipeTopY = sideBottomY + bodyH * 0.82;
+      const pipeMesh = buildTubeComponent({
+        points: [
+          [halfW - 0.002, pipeBotY, carcassCenterZ - carcassDepth * 0.16],
+          [pipeX, pipeBotY, carcassCenterZ - carcassDepth * 0.16],
+          [pipeX, pipeTopY, carcassCenterZ - carcassDepth * 0.16],
+          [halfW - 0.002, pipeTopY, carcassCenterZ - carcassDepth * 0.16],
+        ],
+        pipeRadiusMeters: 0.009,
+        addEndCollars: true,
+        lod,
+        style,
+      });
+      builder.addPart({
+        partId: 'carcass-steampunk-pipe',
+        parentId: 'carcass',
+        label: 'Burnished Copper Side Steam Pipe',
+        materialSlot: 'copper',
+        material: createSteampunkMaterial('burnished-copper'),
+        mesh: pipeMesh,
+      });
+
+      if (isComponentInstanceEnabled(recipe, 'pressure-gauge', true)) {
+        const gaugeR = Math.max(0.02, Math.min(0.065, readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', Math.min(0.048, carcassDepth * 0.12))));
+        const gauge = buildAnalogDialComponent({
+          radiusMeters: gaugeR,
+          includeStem: true,
+          lod,
+          style,
+        });
+        const gaugeY = sideBottomY + bodyH * 0.68;
+        const gaugeZ = carcassCenterZ + carcassDepth * 0.18;
+        builder.addPart({
+          partId: 'carcass-steampunk-gauge-housing',
+          parentId: 'carcass',
+          label: 'Brass Side Pressure Gauge Housing',
+          materialSlot: 'hardware',
+          material: hardwareMat,
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(gauge.housingMesh, 0, Math.PI * 0.5, 0),
+            halfW - 0.001,
+            gaugeY,
+            gaugeZ,
+          ),
+        });
+        builder.addPart({
+          partId: 'carcass-steampunk-gauge-dial',
+          parentId: 'carcass',
+          label: 'Brass Side Pressure Gauge Dial',
+          materialSlot: 'gauge',
+          material: createSteampunkMaterial('gauge-dial'),
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(gauge.dialMesh, 0, Math.PI * 0.5, 0),
+            halfW - 0.001,
+            gaugeY,
+            gaugeZ,
+          ),
+        });
+      }
     }
   }
 
@@ -438,7 +656,23 @@ export function generateCabinetAsset(
         'horizontal',
         drRng.nextInt(1, 9999),
       );
-      const frontMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawFrontMat);
+      const frontMat = harmonizeSteampunkMaterial(
+        designStyle,
+        p.frontMaterial.startsWith('metal-') ? 'burnished-copper' : 'mahogany-wood',
+        harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', rawFrontMat, {
+          defaultBaseColor: CABINET_DEFAULT_PARAMETERS.frontColor,
+          defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+          ...(isSteampunk ? {} : { condition, ...(frontsOverride ? { slotOverride: frontsOverride } : {}) }),
+        }),
+        isSteampunk
+          ? {
+              defaultBaseColor: CABINET_DEFAULT_PARAMETERS.frontColor,
+              defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+              condition,
+              ...(frontsOverride ? { slotOverride: frontsOverride } : {}),
+            }
+          : undefined,
+      );
 
       const drawerBottomY =
         innerBottomY + p.gapMeters + d * (layout.singleDrawerHeightMeters + p.gapMeters);
@@ -547,7 +781,23 @@ export function generateCabinetAsset(
       'vertical',
       doorRng.nextInt(1, 9999),
     );
-    const doorMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawDoorMat);
+    const doorMat = harmonizeSteampunkMaterial(
+      designStyle,
+      p.frontMaterial.startsWith('metal-') ? 'burnished-copper' : 'mahogany-wood',
+      harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', rawDoorMat, {
+        defaultBaseColor: CABINET_DEFAULT_PARAMETERS.frontColor,
+        defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+        ...(isSteampunk ? {} : { condition, ...(frontsOverride ? { slotOverride: frontsOverride } : {}) }),
+      }),
+      isSteampunk
+        ? {
+            defaultBaseColor: CABINET_DEFAULT_PARAMETERS.frontColor,
+            defaultWear: CABINET_DEFAULT_PARAMETERS.wearRatio,
+            condition,
+            ...(frontsOverride ? { slotOverride: frontsOverride } : {}),
+          }
+        : undefined,
+    );
 
     const leafLeftX = -halfW + p.gapMeters + i * (leafW + p.gapMeters);
     const leafRightX = leafLeftX + leafW;

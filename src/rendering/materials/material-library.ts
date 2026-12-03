@@ -84,7 +84,17 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       wireframe: boolean,
       isHighlighted: boolean,
     ): THREE.Material {
-      const matKey = `${buildTextureKey(spec, style)}|m:${Math.round(spec.metalness * 50)}|f:${spec.finish}|w:${wireframe ? 1 : 0}|h:${isHighlighted ? 1 : 0}`;
+      const matKey = [
+        buildTextureKey(spec, style),
+        `m:${Math.round(spec.metalness * 50)}`,
+        `f:${spec.finish}`,
+        `cc:${spec.clearcoat !== undefined ? Math.round(spec.clearcoat * 50) : -1}`,
+        `ccr:${spec.clearcoatRoughness !== undefined ? Math.round(spec.clearcoatRoughness * 50) : -1}`,
+        `bf:${spec.bumpScaleFactor !== undefined ? Math.round(spec.bumpScaleFactor * 50) : -1}`,
+        `env:${spec.envMapIntensity !== undefined ? Math.round(spec.envMapIntensity * 50) : -1}`,
+        `w:${wireframe ? 1 : 0}`,
+        `h:${isHighlighted ? 1 : 0}`,
+      ].join('|');
       const cached = materialCache.get(matKey);
       if (cached) {
         return cached;
@@ -136,8 +146,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       const opacity = spec.opacity !== undefined ? Math.max(0.08, Math.min(1, spec.opacity)) : 1;
       const isTranslucent = opacity < 0.99;
 
-      const isRetroFuturistStyle = style === 'retro-futurist';
-      const clearcoat = isClearGlass
+      const defaultClearcoat = isClearGlass
         ? 1.0
         : isDisplayGlass
           ? 0.85
@@ -148,9 +157,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             : isFabric || isCork
               ? 0.0
               : spec.finish === 'gloss'
-                ? isRetroFuturistStyle
-                  ? 0.78
-                  : 0.72
+                ? 0.72
                 : spec.finish === 'satin'
                   ? isPolymerOrStone
                     ? 0.34
@@ -160,23 +167,57 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
                   : isPolymerOrStone
                     ? 0.1
                     : 0.0;
+      const clearcoat =
+        spec.clearcoat !== undefined
+          ? Math.max(0, Math.min(1, spec.clearcoat))
+          : defaultClearcoat;
+
       const baseBump = style === 'cartoon-cozy' ? 0.005 : style === 'stylized-hq' ? 0.008 : 0.011;
-      const bumpScale =
+      const defaultBumpFactor =
         isDisplayGlass || isClearGlass || spec.labelStyle
           ? 0.0
           : isCork
-            ? baseBump * 1.4
+            ? 1.4
             : isCeramic
-              ? baseBump * 0.45
+              ? 0.45
               : spec.preset === 'plastic-molded'
-                ? baseBump * (isRetroFuturistStyle ? 0.2 : 0.45)
+                ? 0.45
                 : spec.preset === 'stone-marble'
-                  ? baseBump * 0.35
+                  ? 0.35
                   : isFabric
-                    ? baseBump * 1.15
+                    ? 1.15
                     : isLeather
-                      ? baseBump * 0.8
-                      : baseBump;
+                      ? 0.8
+                      : 1.0;
+      const bumpScale =
+        isDisplayGlass || isClearGlass || spec.labelStyle
+          ? 0.0
+          : baseBump * (spec.bumpScaleFactor ?? defaultBumpFactor);
+
+      const defaultClearcoatRoughness = isClearGlass
+        ? 0.04
+        : isDisplayGlass
+          ? 0.08
+          : isCeramic
+            ? 0.12
+            : spec.preset === 'stone-marble'
+              ? 0.14
+              : isLeather
+                ? 0.52
+                : 0.24;
+      const clearcoatRoughness =
+        spec.clearcoatRoughness !== undefined
+          ? Math.max(0.02, Math.min(1, spec.clearcoatRoughness))
+          : defaultClearcoatRoughness;
+
+      const defaultEnvIntensity = isClearGlass
+        ? 1.45
+        : isFabric
+          ? 0.75
+          : 1.0;
+      const styleEnvScale = style === 'cartoon-cozy' ? 0.72 : 1.0;
+      const envMapIntensity =
+        (spec.envMapIntensity ?? defaultEnvIntensity) * (isClearGlass ? 1.0 : styleEnvScale);
 
       const selfGlow = (spec.emissiveIntensity ?? 0) > 0;
 
@@ -203,19 +244,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
             ? 0
             : Math.max(0, Math.min(1, spec.metalness)),
         clearcoat,
-        clearcoatRoughness: isClearGlass
-          ? 0.04
-          : isDisplayGlass
-            ? 0.08
-            : isCeramic
-              ? 0.12
-              : isRetroFuturistStyle && spec.finish === 'gloss'
-                ? 0.1
-                : spec.preset === 'stone-marble'
-                  ? 0.14
-                  : isLeather
-                    ? 0.52
-                    : 0.24,
+        clearcoatRoughness,
         ior: isClearGlass ? 1.52 : 1.48,
         reflectivity: isClearGlass ? 0.96 : 0.5,
         transparent: isTranslucent,
@@ -223,15 +252,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
         depthWrite: !isTranslucent,
         sheen: isFabric ? 0.42 : 0,
         sheenRoughness: isFabric ? 0.78 : 1,
-        envMapIntensity: isClearGlass
-          ? 1.45
-          : style === 'cartoon-cozy'
-            ? 0.72
-            : isFabric
-              ? 0.75
-              : isRetroFuturistStyle
-                ? 1.15
-                : 1.0,
+        envMapIntensity,
         wireframe,
         emissive: isHighlighted
           ? new THREE.Color(0xd97706)

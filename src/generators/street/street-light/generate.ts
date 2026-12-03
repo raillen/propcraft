@@ -14,14 +14,29 @@ import {
   type MaterialPresetId,
   type MeshData,
   type PartMaterialSpec,
+  type VectorTuple,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import {
+  STREET_LIGHT_DEFAULT_PARAMETERS,
   STREET_LIGHT_GENERATOR_ID,
   STREET_LIGHT_GENERATOR_VERSION,
   type StreetLightParameters,
 } from '../../../model/families/street/street-light';
+import {
+  buildAnalogDialComponent,
+  buildLightStripComponent,
+  buildPedestalSupportComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
   buildRevolutionSurfaceMesh,
@@ -29,13 +44,14 @@ import {
   type RadialProfilePoint,
 } from '../../shared/revolution';
 import {
-  buildAmberLightClusterMesh,
-  buildSpunTrumpetBaseMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 import { buildSweepTubeMesh } from '../../shared/sweep';
-import type { VectorTuple } from '../../../model/assets/contract';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -98,7 +114,10 @@ function buildHeadGeometry(
   p: StreetLightParameters,
   lod: AssetLod,
   style: ArtisticStyleId,
+  designStyle: DesignStyleId,
   radialSegs: number,
+  headTrimEnabled: boolean,
+  headTrimWidth: number,
 ): {
   readonly headMesh: MeshData;
   readonly diffuserMesh: MeshData;
@@ -107,7 +126,7 @@ function buildHeadGeometry(
 } {
   const hw = p.headWidthMeters;
   const bevel = lod === 0 ? 0.006 : lod === 1 ? 0.003 : 0;
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
 
   if (p.headStyle === 'led') {
     if (isRetro) {
@@ -137,13 +156,13 @@ function buildHeadGeometry(
           0,
           0,
         ),
-        ...(lod < 2
+        ...(lod < 2 && headTrimEnabled
           ? [
               translateMesh(
                 buildTubularRingMesh({
                   yCenterMeters: saucerH * 0.14,
                   majorRadiusMeters: saucerR * 1.04,
-                  tubeRadiusMeters: Math.max(0.008, hw * 0.036),
+                  tubeRadiusMeters: Math.max(0.006, headTrimWidth * 0.85),
                   radialSegments: radialSegs,
                   tubeSegments: lod === 0 ? 8 : 6,
                 }),
@@ -263,13 +282,13 @@ function buildHeadGeometry(
       capTop: true,
     });
     const headParts: MeshData[] = [collarMesh];
-    if (isRetro && lod < 2) {
+    if (isRetro && headTrimEnabled && lod < 2) {
       // Tilted Saturn planetary orbital ring around the Space-Age globe
       const saturnRing = rotateMeshEulerXYZ(
         buildTubularRingMesh({
           yCenterMeters: 0,
           majorRadiusMeters: r * 1.38,
-          tubeRadiusMeters: Math.max(0.008, r * 0.09),
+          tubeRadiusMeters: Math.max(0.006, headTrimWidth * 0.9),
           radialSegments: radialSegs,
           tubeSegments: lod === 0 ? 8 : 6,
         }),
@@ -278,6 +297,54 @@ function buildHeadGeometry(
         0.22,
       );
       headParts.push(translateMesh(saturnRing, 0, sphereCenterY, 0));
+    } else if (designStyle === 'steampunk' && lod < 2) {
+      // Protective Victorian brass cage meridian hoops + equatorial ring around the Edison globe
+      const cageR = r * 1.07;
+      const cageTube = Math.max(0.006, r * 0.055);
+      const cageSegs = Math.max(10, Math.round(radialSegs * 0.75));
+      headParts.push(
+        buildTubularRingMesh({
+          yCenterMeters: sphereCenterY,
+          majorRadiusMeters: cageR,
+          tubeRadiusMeters: cageTube,
+          radialSegments: cageSegs,
+          tubeSegments: 6,
+        }),
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildTubularRingMesh({
+              yCenterMeters: 0,
+              majorRadiusMeters: cageR,
+              tubeRadiusMeters: cageTube,
+              radialSegments: cageSegs,
+              tubeSegments: 6,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          ),
+          0,
+          sphereCenterY,
+          0,
+        ),
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildTubularRingMesh({
+              yCenterMeters: 0,
+              majorRadiusMeters: cageR,
+              tubeRadiusMeters: cageTube,
+              radialSegments: cageSegs,
+              tubeSegments: 6,
+            }),
+            Math.PI * 0.5,
+            Math.PI * 0.5,
+            0,
+          ),
+          0,
+          sphereCenterY,
+          0,
+        ),
+      );
     }
     const headMesh = mergeMeshes(headParts);
 
@@ -421,7 +488,9 @@ export function generateStreetLightAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
 
   const rng = createComponentRng(
@@ -430,7 +499,8 @@ export function generateStreetLightAsset(
     STREET_LIGHT_GENERATOR_VERSION,
     'light.main',
   );
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
   const basePoleMat = buildMaterialSpec(
     p.poleMaterial,
     p.poleColor,
@@ -440,10 +510,39 @@ export function generateStreetLightAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const poleMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', basePoleMat);
+  const poleMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', basePoleMat, {
+      defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.poleColor,
+      defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: STREET_LIGHT_DEFAULT_PARAMETERS.poleRoughness,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'pole'),
+    }),
+    {
+      defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.poleColor,
+      defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: STREET_LIGHT_DEFAULT_PARAMETERS.poleRoughness,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'pole') : undefined,
+    },
+  );
   const baseMat = isRetro
-    ? createRetroFuturistMaterial('chrome-trim', basePoleMat)
-    : poleMat;
+    ? harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', basePoleMat, {
+        defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.poleColor,
+        defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+        condition,
+        slotOverride: resolveDesignSlotOverride(recipe, 'base'),
+      })
+    : isSteampunk
+      ? harmonizeSteampunkMaterial(designStyle, 'aged-brass', basePoleMat, {
+          defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.poleColor,
+          defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+          condition,
+          slotOverride: resolveDesignSlotOverride(recipe, 'base'),
+        })
+      : poleMat;
   const baseHeadMat = buildMaterialSpec(
     p.headMaterial,
     p.headColor,
@@ -453,7 +552,23 @@ export function generateStreetLightAsset(
     'horizontal',
     rng.nextInt(1, 9999),
   );
-  const headMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', baseHeadMat);
+  const headMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'burnished-copper',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', baseHeadMat, {
+      defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.headColor,
+      defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'head'),
+    }),
+    {
+      defaultBaseColor: STREET_LIGHT_DEFAULT_PARAMETERS.headColor,
+      defaultWear: STREET_LIGHT_DEFAULT_PARAMETERS.wearRatio,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'head') : undefined,
+    },
+  );
+  const armMat = isSteampunk ? headMat : poleMat;
   const glowNorm = clamp(p.emissionStrength / 2.2, 0, 1.8);
   const baseDiffuserMat = buildMaterialSpec(
     p.headStyle === 'lantern' ? 'glass-clear' : 'plastic-molded',
@@ -472,14 +587,31 @@ export function generateStreetLightAsset(
     ? {
         ...baseDiffuserMat,
         preset: p.headStyle === 'lantern' ? ('glass-clear' as const) : ('plastic-molded' as const),
-        baseColor: '#ffd48a',
+        baseColor:
+          p.diffuserColor.toLowerCase() !== STREET_LIGHT_DEFAULT_PARAMETERS.diffuserColor.toLowerCase()
+            ? p.diffuserColor
+            : '#ffd48a',
         roughness: 0.16,
         wear: 0,
         finish: 'gloss' as const,
         opacity: p.headStyle === 'lantern' ? 0.56 : 0.92,
         emissiveIntensity: Math.max(0.65, glowNorm * 0.85),
       }
-    : baseDiffuserMat;
+    : isSteampunk
+      ? {
+          ...baseDiffuserMat,
+          preset: p.headStyle === 'lantern' ? ('glass-clear' as const) : ('plastic-molded' as const),
+          baseColor:
+            p.diffuserColor.toLowerCase() !== STREET_LIGHT_DEFAULT_PARAMETERS.diffuserColor.toLowerCase()
+              ? p.diffuserColor
+              : '#ffc86e',
+          roughness: 0.14,
+          wear: 0.04,
+          finish: 'gloss' as const,
+          opacity: p.headStyle === 'lantern' ? 0.52 : 0.9,
+          emissiveIntensity: Math.max(0.7, glowNorm * 0.85),
+        }
+      : baseDiffuserMat;
   const baseEmissiveMat = buildMaterialSpec(
     'display-glass',
     p.diffuserColor,
@@ -496,10 +628,16 @@ export function generateStreetLightAsset(
     ? createRetroFuturistMaterial('amber-glow', {
         emissiveIntensity: Math.max(1.25, glowNorm),
       })
-    : baseEmissiveMat;
+    : isSteampunk
+      ? createSteampunkMaterial('edison-glow', {
+          emissiveIntensity: Math.max(1.4, glowNorm),
+        })
+      : baseEmissiveMat;
 
-  const radialSegs = resolveCurveSegments(24, lod, style, 8);
-  const headGeom = buildHeadGeometry(p, lod, style, radialSegs);
+  const headTrimEnabled = isComponentInstanceEnabled(recipe, 'head-trim', isRetro);
+  const headTrimWidth = readComponentParamNumber(recipe, 'head-trim', 'widthMeters', 0.016);
+  const radialSegs = resolveCurveSegments(24, lod, style, 8, designStyle);
+  const headGeom = buildHeadGeometry(p, lod, style, designStyle, radialSegs, headTrimEnabled, headTrimWidth);
 
   // Reserve head envelope so the total asset height respects p.heightMeters accurately
   const armDropRise = Math.min(0.45, Math.max(0.14, p.armReachMeters * 0.34));
@@ -514,7 +652,7 @@ export function generateStreetLightAsset(
   const baseParts: MeshData[] = [];
   if (isRetro) {
     baseParts.push(
-      buildSpunTrumpetBaseMesh({
+      buildPedestalSupportComponent({
         bottomRadiusMeters: p.baseRadiusMeters,
         waistRadiusMeters: p.poleRadiusMeters * 1.18,
         topRadiusMeters: p.poleRadiusMeters * 1.12,
@@ -634,14 +772,18 @@ export function generateStreetLightAsset(
     mesh: mergeMeshes(poleParts),
   });
 
-  if (isRetro && lod < 2) {
+  const beaconEnabled = isComponentInstanceEnabled(recipe, 'beacon-strip', isRetro);
+  if (isRetro && beaconEnabled && lod < 2) {
     const louverY = baseH + Math.min(0.55, (armAttachY - baseH) * 0.35);
     const tFrac = clamp((louverY - baseH) / Math.max(0.2, armAttachY - baseH), 0, 1);
     const localR = p.poleRadiusMeters * (1 - tFrac) + topPoleR * tFrac;
     const slotW = Math.max(0.0045, localR * 0.11);
-    const cluster = buildAmberLightClusterMesh({
+    const beaconSegments = Math.round(readComponentParamNumber(recipe, 'beacon-strip', 'segmentCount', 3));
+    const beaconEmission = readComponentParamNumber(recipe, 'beacon-strip', 'emissionStrength', 1.45);
+    const beaconColor = readComponentParamString(recipe, 'beacon-strip', 'glowColor', '#ffb347');
+    const cluster = buildLightStripComponent({
       orientation: 'vertical',
-      slotCount: 3,
+      slotCount: beaconSegments,
       slotLengthMeters: clamp(p.heightMeters * 0.085, 0.11, 0.24),
       slotWidthMeters: slotW,
       slotDepthMeters: Math.max(0.014, localR * 0.22),
@@ -667,7 +809,11 @@ export function generateStreetLightAsset(
       parentId: 'pole',
       label: 'Shaft Amber Glow Louvers',
       materialSlot: 'emissive',
-      material: createRetroFuturistMaterial('amber-glow'),
+      material: {
+        ...createRetroFuturistMaterial('amber-glow'),
+        baseColor: beaconColor,
+        emissiveIntensity: beaconEmission,
+      },
       mesh: mergeMeshes([
         translateMesh(cluster.glowLensMesh, 0, louverY, rOffset),
         translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI, 0), 0, louverY, -rOffset),
@@ -687,6 +833,110 @@ export function generateStreetLightAsset(
       });
     }
   }
+
+  // Victorian Steampunk brass shaft collars, front pressure gauge & burnished-copper gas/steam conduit (LOD0/1)
+  if (isSteampunk && lod < 2) {
+    const gaugeY = baseH + Math.min(0.65, (armAttachY - baseH) * 0.34);
+    const tFrac = clamp((gaugeY - baseH) / Math.max(0.2, armAttachY - baseH), 0, 1);
+    const localR = p.poleRadiusMeters * (1 - tFrac) + topPoleR * tFrac;
+    const gaugeEnabled = isComponentInstanceEnabled(recipe, 'pressure-gauge', true);
+    const conduitEnabled = isComponentInstanceEnabled(recipe, 'steam-conduit', true);
+
+    const brassRing = buildTubularRingMesh({
+      yCenterMeters: armAttachY + 0.02,
+      majorRadiusMeters: topPoleR * 1.28,
+      tubeRadiusMeters: Math.max(0.012, topPoleR * 0.2),
+      radialSegments: Math.max(10, Math.round(radialSegs * 0.75)),
+      tubeSegments: 6,
+    });
+    const brassMeshes: MeshData[] = [brassRing];
+    let dialMesh: MeshData | null = null;
+
+    if (gaugeEnabled) {
+      const requestedGaugeR = readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', 0.048);
+      const gaugeR = clamp(requestedGaugeR, 0.024, 0.088);
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        includeStem: true,
+        lod,
+        style,
+      });
+      brassMeshes.push(translateMesh(gauge.housingMesh, 0, gaugeY, localR - 0.004));
+      dialMesh = translateMesh(gauge.dialMesh, 0, gaugeY, localR - 0.004);
+    }
+
+    builder.addPart({
+      partId: 'pole-steampunk-brass',
+      parentId: 'pole',
+      label: 'Victorian Brass Shaft Collar & Gauge Housing',
+      materialSlot: 'base',
+      material: baseMat,
+      mesh: mergeMeshes(brassMeshes),
+    });
+    if (dialMesh) {
+      builder.addPart({
+        partId: 'pole-steampunk-gauge-dial',
+        parentId: 'pole-steampunk-brass',
+        label: 'Victorian Gas-Pressure Gauge Dial',
+        materialSlot: 'gauge',
+        material: createSteampunkMaterial('gauge-dial'),
+        mesh: dialMesh,
+      });
+    }
+
+    if (conduitEnabled) {
+      const pipeOutZ = localR + 0.028;
+      const requestedPipeR = readComponentParamNumber(recipe, 'steam-conduit', 'outerRadiusMeters', 0.016);
+      const pipeR = clamp(requestedPipeR, 0.008, 0.03);
+      builder.addPart({
+        partId: 'pole-steampunk-conduit',
+        parentId: 'pole',
+        label: 'Burnished Copper Steam Conduit',
+        materialSlot: 'head',
+        material: headMat,
+        mesh: buildTubeComponent({
+          points: [
+            [0, baseH * 0.75, p.poleRadiusMeters * 0.85],
+            [0, baseH * 0.75, pipeOutZ],
+            [0, armAttachY - 0.04, pipeOutZ],
+            [0, armAttachY - 0.04, topPoleR * 0.85],
+          ],
+          pipeRadiusMeters: pipeR,
+          addEndCollars: false,
+          lod: lod === 0 ? 1 : lod,
+          style,
+        }),
+      });
+    }
+  }
+
+  builder.addInternalSocket({
+    id: 'head-rim',
+    ownerPartId: 'pole',
+    socketType: 'edge',
+    position: [p.armReachMeters, headSocketY, 0],
+    normal: [0, 1, 0],
+    compatibleTags: ['perimeter-trim'],
+    isRequired: false,
+  });
+  builder.addInternalSocket({
+    id: 'pole-collar',
+    ownerPartId: 'pole',
+    socketType: 'surface',
+    position: [0, baseH + 0.4, p.poleRadiusMeters],
+    normal: [0, 0, 1],
+    compatibleTags: ['light-strip', 'analog-dial'],
+    isRequired: false,
+  });
+  builder.addInternalSocket({
+    id: 'pole-flank',
+    ownerPartId: 'pole',
+    socketType: 'path',
+    position: [0, baseH, p.poleRadiusMeters],
+    normal: [0, 0, 1],
+    compatibleTags: ['tube'],
+    isRequired: false,
+  });
 
   // 3. Symmetrical radial luminaire arms & heads (azimuths = 2*pi*i / armCount)
   const armTubeR = Math.max(0.014, Math.min(0.032, topPoleR * 0.62, p.armReachMeters * 0.14));
@@ -760,8 +1010,8 @@ export function generateStreetLightAsset(
       partId: `arm-${i}`,
       parentId: 'pole',
       label: `Luminaire Arm ${i + 1}`,
-      materialSlot: 'pole',
-      material: poleMat,
+      materialSlot: isSteampunk ? 'head' : 'pole',
+      material: armMat,
       mesh: rotatedArm,
     });
 

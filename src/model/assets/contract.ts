@@ -1,3 +1,12 @@
+import type { AssetConditionId } from '../conditions/contract';
+import type {
+  ComponentInstanceDescriptor,
+  DesignStyleId,
+  MaterialSlotOverride,
+} from '../design-styles/types';
+
+export type { AssetConditionId, ComponentInstanceDescriptor, DesignStyleId, MaterialSlotOverride };
+
 export type VectorTuple = readonly [number, number, number];
 
 export type AssetLod = 0 | 1 | 2;
@@ -17,8 +26,9 @@ export type ArtisticStyleId =
   | 'cartoon-cozy'
   | 'hand-painted'
   | 'toon-fantasy'
-  | 'retro-ps1'
-  | 'retro-futurist';
+  | 'retro-ps1';
+
+export type LegacyArtisticStyleId = ArtisticStyleId | 'retro-futurist' | 'steampunk';
 
 export type MaterialPresetId =
   | 'wood-light'
@@ -126,17 +136,6 @@ export const ARTISTIC_STYLES: readonly ArtisticStyleDescriptor[] = [
     segmentMultiplier: 0.34,
     roughnessBias: 0.22,
     saturationMultiplier: 0.88,
-  },
-  {
-    id: 'retro-futurist',
-    label: 'Retrofuturista',
-    description:
-      'Atompunk and Space-Age 1960s design: glossy cream shells, burnt-tangerine accents, continuous brushed-chrome bezels, flared trumpet bases, aqua glass, and warm glowing amber louvers.',
-    isImplemented: true,
-    bevelMultiplier: 1.9,
-    segmentMultiplier: 1.25,
-    roughnessBias: -0.14,
-    saturationMultiplier: 1.18,
   },
 ] as const;
 
@@ -365,6 +364,18 @@ export function getMaterialPresetDescriptor(materialId: MaterialPresetId): Mater
   return found;
 }
 
+export interface GenerationContext {
+  readonly familyId: string;
+  readonly generatorVersion: number;
+  readonly designStyle: DesignStyleId;
+  readonly designStyleVersion: number;
+  readonly artisticStyle: ArtisticStyleId;
+  readonly structuralArchetype: string;
+  readonly condition: AssetConditionId;
+  readonly lod: AssetLod;
+  readonly seed: string;
+}
+
 export interface BoundingBox3D {
   readonly min: VectorTuple;
   readonly max: VectorTuple;
@@ -386,6 +397,34 @@ export interface AssetConnector {
   readonly radiusMeters?: number;
 }
 
+export interface InternalSocket {
+  readonly id: string;
+  readonly ownerPartId: string;
+  readonly socketType: 'point' | 'surface' | 'edge' | 'path' | 'socket';
+  readonly position: VectorTuple;
+  readonly normal: VectorTuple;
+  readonly tangent?: VectorTuple;
+  readonly usableRadiusMeters?: number;
+  readonly compatibleTags: readonly string[];
+  readonly isRequired: boolean;
+}
+
+export interface PlannedPart {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly componentInstanceId: string;
+  readonly role: 'structural' | 'functional' | 'decorative';
+  readonly materialSlot: string;
+  readonly isRequired: boolean;
+  readonly dependencyIds: readonly string[];
+}
+
+export interface AssemblyPlan {
+  readonly context: GenerationContext;
+  readonly parts: readonly PlannedPart[];
+  readonly activeComponents: readonly ComponentInstanceDescriptor[];
+}
+
 export interface SupportSurface {
   readonly id: string;
   readonly polygon: readonly VectorTuple[];
@@ -405,6 +444,10 @@ export interface PartMaterialSpec {
   readonly finish: SurfaceFinish;
   readonly grainDirection: 'horizontal' | 'vertical';
   readonly tintSeed: number;
+  readonly clearcoat?: number;
+  readonly clearcoatRoughness?: number;
+  readonly bumpScaleFactor?: number;
+  readonly envMapIntensity?: number;
   readonly screenPattern?:
     | 'off'
     | 'generic-ui'
@@ -413,6 +456,8 @@ export interface PartMaterialSpec {
     | 'retro-radar'
     | 'broadcast-bars'
     | 'space-cosmos'
+    | 'steampunk-clockwork'
+    | 'pressure-gauge'
     | 'solid-color';
   readonly emissiveIntensity?: number;
   readonly opacity?: number;
@@ -447,6 +492,9 @@ export interface AssetMetadata {
   readonly pivot: VectorTuple;
   readonly bounds: BoundingBox3D;
   readonly connectors: readonly AssetConnector[];
+  readonly internalSockets?: readonly InternalSocket[];
+  readonly assemblyPlan?: AssemblyPlan;
+  readonly generationContext?: GenerationContext;
   readonly supportSurfaces: readonly SupportSurface[];
   readonly groundContacts: readonly VectorTuple[];
   readonly collisionBounds: readonly BoundingBox3D[];
@@ -486,11 +534,19 @@ export interface AssetRecipe<TParameters extends ParameterRecord = ParameterReco
   readonly generatorId: string;
   readonly generatorVersion: number;
   readonly seed: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly designStyleVersion: number;
+  readonly artisticStyle: ArtisticStyleId;
+  readonly structuralArchetype: string;
+  readonly condition: AssetConditionId;
   readonly lod: AssetLod;
   readonly presetId?: string;
   readonly lockedParameters: readonly string[];
   readonly parameters: TParameters;
+  readonly designParameters?: ParameterRecord;
+  readonly componentInstances?: readonly ComponentInstanceDescriptor[];
+  readonly componentParameters?: Readonly<Record<string, ParameterRecord>>;
+  readonly materialOverrides?: Readonly<Record<string, MaterialSlotOverride>>;
 }
 
 export interface AssetResult<TParameters extends ParameterRecord = ParameterRecord> {

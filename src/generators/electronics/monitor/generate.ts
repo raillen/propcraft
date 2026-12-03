@@ -17,16 +17,34 @@ import {
   computeMonitorDisplayDimensions,
   computeMultiMonitorLayout,
   isCrtMonitorType,
+  MONITOR_DEFAULT_PARAMETERS,
   type MonitorOrientation,
   type MonitorParameters,
   type MonitorUnitPlacement,
 } from '../../../model/families/electronics/monitor';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
-  buildAmberLightClusterMesh,
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
+import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildEdisonFilamentTubeMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 import {
   buildCrtDisplayHead,
   buildCurvedDisplayHead,
@@ -53,7 +71,7 @@ function buildDisplayHeadForOrientation(
   p: MonitorParameters,
   orientation: MonitorOrientation,
   lod: AssetRecipe<MonitorParameters>['lod'],
-  style: AssetRecipe<MonitorParameters>['style'],
+  style: AssetRecipe<MonitorParameters>['artisticStyle'],
 ): DisplayHeadGeometry {
   const dims = computeMonitorDisplayDimensions(p.diagonalInches, p.aspectRatio, orientation);
   if (p.displayType === 'curved') {
@@ -142,9 +160,15 @@ function createMonitorMaterials(
   const isMetalStand =
     p.standMaterial.startsWith('metal-') || p.standMaterial === 'fantasy-ornate';
 
-  const isRetro = recipe.style === 'retro-futurist';
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
   const useCosmosScreen =
     isRetro && (p.screenState === 'off' || p.screenState === 'generic-ui');
+  const useClockworkScreen =
+    isSteampunk &&
+    (p.screenState === 'off' || p.screenState === 'generic-ui' || p.screenState === 'phosphor-green');
 
   const bodyRaw: PartMaterialSpec = {
     preset: p.bodyMaterial,
@@ -159,7 +183,24 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.body'),
   };
-  const body = harmonizeRetroFuturistMaterial(recipe.style, 'orange-accent', bodyRaw);
+  const body = harmonizeSteampunkMaterial(
+    designStyle,
+    'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', bodyRaw, {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.bodyColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: MONITOR_DEFAULT_PARAMETERS.bodyRoughness,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'body'),
+    }),
+    {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.bodyColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: MONITOR_DEFAULT_PARAMETERS.bodyRoughness,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'body') : undefined,
+    },
+  );
 
   const bezelRaw: PartMaterialSpec = {
     preset: p.bezelMaterial,
@@ -174,27 +215,46 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.bezel'),
   };
-  const bezel = harmonizeRetroFuturistMaterial(recipe.style, 'cream-shell', bezelRaw);
+  const bezel = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', bezelRaw, {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.bezelColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.7,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'bezel'),
+    }),
+    {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.bezelColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.7,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'bezel') : undefined,
+    },
+  );
 
   const display: PartMaterialSpec = useCosmosScreen
     ? createRetroFuturistMaterial('cosmos-screen', {
         tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
       })
-    : {
-        preset: 'display-glass',
-        baseColor: resolveScreenBaseColor(p),
-        roughness: isCrt ? 0.1 : 0.2,
-        metalness: 0.04,
-        textureScale: 1.0,
-        wear: 0,
-        rust: 0,
-        colorVariation: 0,
-        finish: 'gloss',
-        grainDirection: 'horizontal',
-        tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
-        screenPattern: p.screenState,
-        emissiveIntensity: resolveScreenEmissive(p),
-      };
+    : useClockworkScreen
+      ? createSteampunkMaterial('clockwork-screen', {
+          tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
+        })
+      : {
+          preset: 'display-glass',
+          baseColor: resolveScreenBaseColor(p),
+          roughness: isCrt ? 0.1 : 0.2,
+          metalness: 0.04,
+          textureScale: 1.0,
+          wear: 0,
+          rust: 0,
+          colorVariation: 0,
+          finish: 'gloss',
+          grainDirection: 'horizontal',
+          tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.display'),
+          screenPattern: p.screenState,
+          emissiveIntensity: resolveScreenEmissive(p),
+        };
 
   const standRaw: PartMaterialSpec = {
     preset: p.standMaterial,
@@ -209,7 +269,22 @@ function createMonitorMaterials(
     grainDirection: 'vertical',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.stand'),
   };
-  const stand = harmonizeRetroFuturistMaterial(recipe.style, 'chrome-trim', standRaw);
+  const stand = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', standRaw, {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.standColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.55,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'stand'),
+    }),
+    {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.standColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.55,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'stand') : undefined,
+    },
+  );
 
   const accentRaw: PartMaterialSpec = {
     preset: p.standMaterial === 'plastic-molded' ? 'metal-iron' : p.standMaterial,
@@ -224,7 +299,22 @@ function createMonitorMaterials(
     grainDirection: 'horizontal',
     tintSeed: deriveSubSeedInt(recipe.seed, recipe.generatorId, recipe.generatorVersion, 'monitor.mat.accent'),
   };
-  const accent = harmonizeRetroFuturistMaterial(recipe.style, 'chrome-trim', accentRaw);
+  const accent = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', accentRaw, {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.standColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.4,
+      condition,
+      slotOverride: resolveDesignSlotOverride(recipe, 'stand'),
+    }),
+    {
+      defaultBaseColor: MONITOR_DEFAULT_PARAMETERS.standColor,
+      defaultWear: MONITOR_DEFAULT_PARAMETERS.wearRatio * 0.4,
+      condition: isSteampunk ? condition : undefined,
+      slotOverride: isSteampunk ? resolveDesignSlotOverride(recipe, 'stand') : undefined,
+    },
+  );
 
   return { body, bezel, display, stand, accent };
 }
@@ -235,7 +325,9 @@ export function generateMonitorAsset(
 ): AssetResult<MonitorParameters> {
   const startTime = performance.now();
   const p = recipe.parameters;
-  const { lod, style } = recipe;
+  const lod = recipe.lod;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
   const materials = createMonitorMaterials(recipe);
   const assembly = createAssemblyBuilder();
 
@@ -305,6 +397,7 @@ export function generateMonitorAsset(
       placements: adjustedPlacements,
       lod,
       style,
+      designStyle,
     });
 
     for (const unit of builtUnits) {
@@ -448,6 +541,7 @@ export function generateMonitorAsset(
     headCenterY,
     lod,
     style,
+    designStyle,
   });
 
   const placeHeadMesh = (raw: MeshData): MeshData => {
@@ -462,12 +556,38 @@ export function generateMonitorAsset(
   let amberRecessMesh: MeshData | null = null;
   let amberGlowMesh: MeshData | null = null;
   let amberBezelMesh: MeshData | null = null;
+  let atompunkPerimeterTrimMesh: MeshData | null = null;
+  let steampunkBrassMesh: MeshData | null = null;
+  let steampunkCopperMesh: MeshData | null = null;
+  let steampunkGlowMesh: MeshData | null = null;
+  let steampunkDialMesh: MeshData | null = null;
 
-  if (style === 'retro-futurist' && lod < 2 && isCrt && p.bodyDepthMeters >= 0.18) {
+  const statusLightsEnabled = isComponentInstanceEnabled(
+    recipe,
+    'status-lights',
+    designStyle === 'atompunk',
+  );
+  const statusSegmentCount = Math.round(
+    readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3),
+  );
+  const statusEmission = readComponentParamNumber(
+    recipe,
+    'status-lights',
+    'emissionStrength',
+    1.45,
+  );
+  const statusGlowColor = readComponentParamString(
+    recipe,
+    'status-lights',
+    'glowColor',
+    '#ffb347',
+  );
+
+  if (designStyle === 'atompunk' && statusLightsEnabled && lod < 2 && isCrt && p.bodyDepthMeters >= 0.18) {
     const slotLen = Math.min(0.085, head.outerHeight * 0.24);
-    const cluster = buildAmberLightClusterMesh({
+    const cluster = buildLightStripComponent({
       orientation: 'vertical',
-      slotCount: 3,
+      slotCount: statusSegmentCount,
       slotLengthMeters: slotLen,
       slotWidthMeters: 0.0085,
       slotDepthMeters: 0.007,
@@ -499,6 +619,139 @@ export function generateMonitorAsset(
     }
   }
 
+  const bezelTrimEnabled = isComponentInstanceEnabled(
+    recipe,
+    'bezel-trim',
+    designStyle === 'atompunk',
+  );
+  if (designStyle === 'atompunk' && bezelTrimEnabled && lod < 2) {
+    const trimWidth = readComponentParamNumber(recipe, 'bezel-trim', 'widthMeters', 0.014);
+    const trimDepth = readComponentParamNumber(recipe, 'bezel-trim', 'depthMeters', 0.008);
+    const trimProfileRaw = readComponentParamString(recipe, 'bezel-trim', 'profile', 'rounded');
+    const trimProfile =
+      trimProfileRaw === 'flat' || trimProfileRaw === 'beveled' ? trimProfileRaw : 'rounded';
+    const frontRim = buildPerimeterTrimComponent({
+      widthMeters: head.outerWidth + 0.002,
+      spanMeters: head.outerHeight + 0.002,
+      trimThicknessMeters: Math.max(0.004, trimWidth * 0.65),
+      trimDepthMeters: Math.max(0.004, trimDepth),
+      cornerRadiusMeters: Math.min(head.outerWidth, head.outerHeight) * 0.14,
+      orientation: 'xy',
+      profile: trimProfile,
+      lod,
+      style,
+    });
+    atompunkPerimeterTrimMesh = placeHeadMesh(
+      translateMesh(frontRim, 0, 0, head.frontScreenZ - Math.max(0.004, trimDepth) * 0.8),
+    );
+  }
+
+  // Victorian Steampunk Difference Engine details: twin glowing Edison vacuum tubes, copper pipe arch, pressure gauge & side gears
+  if (designStyle === 'steampunk' && lod < 2) {
+    const topY = head.outerHeight * 0.5 - 0.004;
+    const halfHeadW = head.outerWidth * 0.5;
+    const tubeR = Math.min(0.022, Math.max(0.013, head.outerWidth * 0.044));
+    const tubeH = Math.min(0.11, Math.max(0.068, head.outerHeight * 0.24));
+    const tubeZ = Math.max(head.rearMountZ + 0.03, -Math.min(0.055, p.bodyDepthMeters * 0.22));
+    const tube1 = buildEdisonFilamentTubeMesh({
+      radiusMeters: tubeR,
+      heightMeters: tubeH,
+      lod,
+      style,
+    });
+    const tubeX1 = halfHeadW * 0.54;
+    const tubeX2 = halfHeadW * 0.78;
+
+    const gaugeEnabled = isComponentInstanceEnabled(recipe, 'pressure-gauge', true);
+    const conduitEnabled = isComponentInstanceEnabled(recipe, 'steam-conduit', true);
+    const gearsEnabled = isComponentInstanceEnabled(recipe, 'side-gears', true);
+
+    const brassParts: MeshData[] = [
+      translateMesh(tube1.hardwareMesh, tubeX1, topY, tubeZ),
+      translateMesh(tube1.hardwareMesh, tubeX2, topY, tubeZ),
+    ];
+
+    if (gaugeEnabled) {
+      const requestedGaugeR = readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', 0.036);
+      const gaugeR = Math.min(0.065, Math.max(0.02, requestedGaugeR));
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        includeStem: true,
+        lod,
+        style,
+      });
+      const gaugeX = halfHeadW + gaugeR * 0.85;
+      const gaugeY = -head.outerHeight * 0.14;
+      const gaugeZ = Math.min(head.frontScreenZ - 0.018, 0);
+      brassParts.push(translateMesh(gauge.housingMesh, gaugeX, gaugeY, gaugeZ));
+      steampunkDialMesh = placeHeadMesh(translateMesh(gauge.dialMesh, gaugeX, gaugeY, gaugeZ));
+    }
+
+    if (gearsEnabled) {
+      const requestedR = readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', 0.055);
+      const requestedTeeth = Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 14));
+      const requestedThick = readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.014);
+      const gearR = Math.min(0.068, Math.max(0.025, requestedR));
+      const smallR = gearR * 0.62;
+      const gearZ = isCrt ? -Math.min(0.08, p.bodyDepthMeters * 0.24) : head.rearMountZ * 0.45;
+      const pairDist = (gearR + smallR) * 0.88;
+      brassParts.push(
+        translateMesh(
+          buildGearComponent({
+            outerRadiusMeters: gearR,
+            thicknessMeters: requestedThick,
+            teethCount: requestedTeeth,
+            orientation: 'yz',
+            lod,
+            style,
+          }),
+          -halfHeadW - 0.006,
+          head.outerHeight * 0.08,
+          gearZ,
+        ),
+        translateMesh(
+          buildGearComponent({
+            outerRadiusMeters: smallR,
+            thicknessMeters: requestedThick * 0.88,
+            teethCount: Math.max(8, Math.round(requestedTeeth * 0.72)),
+            orientation: 'yz',
+            lod,
+            style,
+          }),
+          -halfHeadW - 0.007,
+          head.outerHeight * 0.08 - pairDist * 0.68,
+          gearZ + pairDist * 0.48,
+        ),
+      );
+    }
+
+    if (conduitEnabled) {
+      const pipeTopY = topY + tubeH * 0.78;
+      const requestedPipeR = readComponentParamNumber(recipe, 'steam-conduit', 'outerRadiusMeters', 0.012);
+      const copperMesh = buildTubeComponent({
+        points: [
+          [-halfHeadW * 0.72, topY - 0.004, tubeZ],
+          [-halfHeadW * 0.72, pipeTopY, tubeZ],
+          [tubeX1 - tubeR * 1.4, pipeTopY, tubeZ],
+          [tubeX1 - tubeR * 1.4, topY - 0.004, tubeZ],
+        ],
+        pipeRadiusMeters: Math.max(0.006, Math.min(0.024, requestedPipeR)),
+        addEndCollars: true,
+        lod,
+        style,
+      });
+      steampunkCopperMesh = placeHeadMesh(copperMesh);
+    }
+
+    const glowParts: MeshData[] = [
+      translateMesh(tube1.glowMesh, tubeX1, topY, tubeZ),
+      translateMesh(tube1.glowMesh, tubeX2, topY, tubeZ),
+    ];
+
+    steampunkBrassMesh = placeHeadMesh(mergeMeshes(brassParts));
+    steampunkGlowMesh = placeHeadMesh(mergeMeshes(glowParts));
+  }
+
   const standMesh = stand.standMesh;
 
   if (p.standStyle !== 'wall') {
@@ -521,6 +774,21 @@ export function generateMonitorAsset(
       }
       if (amberBezelMesh) {
         amberBezelMesh = translateMesh(amberBezelMesh, 0, liftDelta, 0);
+      }
+      if (atompunkPerimeterTrimMesh) {
+        atompunkPerimeterTrimMesh = translateMesh(atompunkPerimeterTrimMesh, 0, liftDelta, 0);
+      }
+      if (steampunkBrassMesh) {
+        steampunkBrassMesh = translateMesh(steampunkBrassMesh, 0, liftDelta, 0);
+      }
+      if (steampunkCopperMesh) {
+        steampunkCopperMesh = translateMesh(steampunkCopperMesh, 0, liftDelta, 0);
+      }
+      if (steampunkGlowMesh) {
+        steampunkGlowMesh = translateMesh(steampunkGlowMesh, 0, liftDelta, 0);
+      }
+      if (steampunkDialMesh) {
+        steampunkDialMesh = translateMesh(steampunkDialMesh, 0, liftDelta, 0);
       }
     }
   }
@@ -568,6 +836,16 @@ export function generateMonitorAsset(
       mesh: accentMesh,
     });
   }
+  if (atompunkPerimeterTrimMesh) {
+    assembly.addPart({
+      partId: 'monitor.bezel-trim',
+      parentId: 'monitor.chassis',
+      label: 'Chrome Bezel Perimeter Trim',
+      materialSlot: 'stand',
+      material: materials.stand,
+      mesh: atompunkPerimeterTrimMesh,
+    });
+  }
   if (amberRecessMesh && amberGlowMesh) {
     assembly.addPart({
       partId: 'monitor.amber-recess',
@@ -582,7 +860,11 @@ export function generateMonitorAsset(
       parentId: 'monitor.chassis',
       label: 'Side Amber Glow Louvers',
       materialSlot: 'display',
-      material: createRetroFuturistMaterial('amber-glow'),
+      material: {
+        ...createRetroFuturistMaterial('amber-glow'),
+        baseColor: statusGlowColor,
+        emissiveIntensity: statusEmission,
+      },
       mesh: amberGlowMesh,
     });
     if (amberBezelMesh) {
@@ -596,6 +878,92 @@ export function generateMonitorAsset(
       });
     }
   }
+  if (steampunkBrassMesh) {
+    assembly.addPart({
+      partId: 'monitor.steampunk-brass',
+      parentId: 'monitor.chassis',
+      label: 'Victorian Brass Tubes, Gauge & Clockwork Gears',
+      materialSlot: 'bezel',
+      material: materials.bezel,
+      mesh: steampunkBrassMesh,
+    });
+  }
+  if (steampunkCopperMesh) {
+    assembly.addPart({
+      partId: 'monitor.steampunk-copper',
+      parentId: 'monitor.chassis',
+      label: 'Burnished Copper Top Steam Arch',
+      materialSlot: 'copper',
+      material: createSteampunkMaterial('burnished-copper'),
+      mesh: steampunkCopperMesh,
+    });
+  }
+  if (steampunkGlowMesh) {
+    assembly.addPart({
+      partId: 'monitor.steampunk-edison-glow',
+      parentId: 'monitor.chassis',
+      label: 'Twin Glowing Edison Vacuum Tubes',
+      materialSlot: 'emissive',
+      material: createSteampunkMaterial('edison-glow'),
+      mesh: steampunkGlowMesh,
+    });
+  }
+  if (steampunkDialMesh) {
+    assembly.addPart({
+      partId: 'monitor.steampunk-gauge-dial',
+      parentId: 'monitor.chassis',
+      label: 'Victorian Brass Pressure Gauge Dial',
+      materialSlot: 'gauge',
+      material: createSteampunkMaterial('gauge-dial'),
+      mesh: steampunkDialMesh,
+    });
+  }
+
+  assembly.addInternalSocket({
+    id: 'front-panel',
+    ownerPartId: 'monitor.chassis',
+    socketType: 'surface',
+    position: [head.outerWidth * 0.5, headCenterY, -0.05],
+    normal: [1, 0, 0],
+    compatibleTags: ['light-strip'],
+    isRequired: false,
+  });
+  assembly.addInternalSocket({
+    id: 'screen-perimeter',
+    ownerPartId: 'monitor.bezel',
+    socketType: 'edge',
+    position: [0, headCenterY, head.frontScreenZ],
+    normal: [0, 0, 1],
+    compatibleTags: ['perimeter-trim'],
+    isRequired: false,
+  });
+  assembly.addInternalSocket({
+    id: 'front-bezel',
+    ownerPartId: 'monitor.chassis',
+    socketType: 'surface',
+    position: [head.outerWidth * 0.5, headCenterY, 0],
+    normal: [1, 0, 0],
+    compatibleTags: ['analog-dial'],
+    isRequired: false,
+  });
+  assembly.addInternalSocket({
+    id: 'rear-housing',
+    ownerPartId: 'monitor.chassis',
+    socketType: 'path',
+    position: [0, headCenterY + head.outerHeight * 0.5, head.rearMountZ],
+    normal: [0, 1, 0],
+    compatibleTags: ['tube'],
+    isRequired: false,
+  });
+  assembly.addInternalSocket({
+    id: 'housing-side',
+    ownerPartId: 'monitor.chassis',
+    socketType: 'surface',
+    position: [-head.outerWidth * 0.5, headCenterY, head.rearMountZ * 0.5],
+    normal: [-1, 0, 0],
+    compatibleTags: ['gear'],
+    isRequired: false,
+  });
 
   assembly.addConnector({
     id: 'stand-mount',

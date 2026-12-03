@@ -154,7 +154,7 @@ export function createSavePresetDialog(
     );
     const metaText = monitorSummary
       ? `${familyLabel} · ${formatMonitorSummaryLine(monitorSummary)} · LOD${snapshot.recipe.lod}`
-      : `${familyLabel} · Estilo ${snapshot.recipe.style} · LOD${snapshot.recipe.lod} · Semente ${snapshot.recipe.seed}`;
+      : `${familyLabel} · Design ${snapshot.recipe.designStyle} · ${snapshot.recipe.artisticStyle} · LOD${snapshot.recipe.lod} · Semente ${snapshot.recipe.seed}`;
     summaryBox.appendChild(
       createEl('p', 'text-xs text-slate-600 dark:text-slate-300 leading-snug', metaText),
     );
@@ -372,7 +372,7 @@ export function createSavePresetDialog(
     const familyLabel = getFamilyDisplayLabel(preset.familyId, preset.familyId);
     const metaLine = preset.monitorSummary
       ? `${familyLabel} · ${formatMonitorSummaryLine(preset.monitorSummary)}`
-      : `${familyLabel} · Estilo ${preset.recipe.style} · LOD${preset.recipe.lod}`;
+      : `${familyLabel} · Design ${preset.recipe.designStyle} · ${preset.recipe.artisticStyle} · LOD${preset.recipe.lod}`;
 
     body.appendChild(
       createEl(

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { PARK_BENCH_FAMILY_DESCRIPTOR } from '../src/generators/registry';
 import { generateParkBenchAsset } from '../src/generators/street/park-bench/generate';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultParkBenchRecipe,
   PARK_BENCH_DEFAULT_PARAMETERS,
@@ -14,12 +14,18 @@ import {
 
 function assertHealthyParkBench(
   params: Partial<ParkBenchParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateParkBenchAsset> {
   const base = createDefaultParkBenchRecipe(options.lod ?? 0, options.seed ?? 'bench-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...PARK_BENCH_DEFAULT_PARAMETERS,
       ...params,
@@ -83,11 +89,12 @@ describe('Prop Family: street.park-bench', () => {
   });
 
   it('validates and generates all 7 official park-bench presets within medium LOD0 budgets', () => {
-    assert.equal(PARK_BENCH_PRESETS.length, 7);
+    assert.equal(PARK_BENCH_PRESETS.length, 8);
     assert.equal(PARK_BENCH_PRESETS[0]?.id, 'base-neutral');
     for (const preset of PARK_BENCH_PRESETS) {
       const asset = assertHealthyParkBench(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(

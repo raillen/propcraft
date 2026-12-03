@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
 import { REFRIGERATOR_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultRefrigeratorRecipe,
   REFRIGERATOR_DEFAULT_PARAMETERS,
@@ -15,12 +15,18 @@ import {
 
 function assertHealthyRefrigerator(
   params: Partial<RefrigeratorParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateRefrigeratorAsset> {
   const base = createDefaultRefrigeratorRecipe(options.lod ?? 0, options.seed ?? 'fridge-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...REFRIGERATOR_DEFAULT_PARAMETERS,
       ...params,
@@ -116,11 +122,12 @@ describe('Prop Family: appliances.refrigerator', () => {
   });
 
   it('validates and generates all 7 official refrigerator presets within medium LOD0 budgets', () => {
-    assert.equal(REFRIGERATOR_PRESETS.length, 7);
+    assert.equal(REFRIGERATOR_PRESETS.length, 8);
     assert.equal(REFRIGERATOR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of REFRIGERATOR_PRESETS) {
       const asset = assertHealthyRefrigerator(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(
@@ -136,7 +143,11 @@ describe('Prop Family: appliances.refrigerator', () => {
 
     const sbs = REFRIGERATOR_PRESETS.find((p) => p.id === 'side-by-side-dispenser');
     assert.ok(sbs);
-    const sbsAsset = assertHealthyRefrigerator(sbs.parameters, { style: sbs.style, seed: sbs.seed });
+    const sbsAsset = assertHealthyRefrigerator(sbs.parameters, {
+      style: sbs.artisticStyle,
+      designStyle: sbs.designStyle,
+      seed: sbs.seed,
+    });
     assert.ok(sbsAsset.parts.some((p) => p.partId === 'dispenser-alcove'));
   });
 

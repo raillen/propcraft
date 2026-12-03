@@ -57,7 +57,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'furniture.table',
     generate: (lod, seed = 'retro-table') => {
       const base = createDefaultTableRecipe(lod, seed);
-      return generateTableAsset({ ...base, style: 'retro-futurist' });
+      return generateTableAsset({ ...base, designStyle: 'atompunk' });
     },
   },
   {
@@ -66,7 +66,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
       const base = createDefaultChairRecipe(lod, seed);
       return generateChairAsset({
         ...base,
-        style: 'retro-futurist',
+        designStyle: 'atompunk',
         parameters: {
           ...base.parameters,
           baseStyle: 'pedestal',
@@ -82,7 +82,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'furniture.cabinet',
     generate: (lod, seed = 'retro-cabinet') => {
       const base = createDefaultCabinetRecipe(lod, seed);
-      return generateCabinetAsset({ ...base, style: 'retro-futurist' });
+      return generateCabinetAsset({ ...base, designStyle: 'atompunk' });
     },
     expectAmberGlow: true,
   },
@@ -90,7 +90,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'furniture.shelf',
     generate: (lod, seed = 'retro-shelf') => {
       const base = createDefaultShelfRecipe(lod, seed);
-      return generateShelfAsset({ ...base, style: 'retro-futurist' });
+      return generateShelfAsset({ ...base, designStyle: 'atompunk' });
     },
     expectAmberGlow: true,
   },
@@ -98,7 +98,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'appliances.refrigerator',
     generate: (lod, seed = 'retro-fridge') => {
       const base = createDefaultRefrigeratorRecipe(lod, seed);
-      return generateRefrigeratorAsset({ ...base, style: 'retro-futurist' });
+      return generateRefrigeratorAsset({ ...base, designStyle: 'atompunk' });
     },
     expectAmberGlow: true,
   },
@@ -108,7 +108,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
       const base = createDefaultMonitorRecipe(lod, seed);
       return generateMonitorAsset({
         ...base,
-        style: 'retro-futurist',
+        designStyle: 'atompunk',
         parameters: {
           ...base.parameters,
           displayType: 'retro-futurist',
@@ -126,7 +126,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'street.street-light',
     generate: (lod, seed = 'retro-light') => {
       const base = createDefaultStreetLightRecipe(lod, seed);
-      return generateStreetLightAsset({ ...base, style: 'retro-futurist' });
+      return generateStreetLightAsset({ ...base, designStyle: 'atompunk' });
     },
     maxLod2Triangles: 1600,
     expectAmberGlow: true,
@@ -135,7 +135,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'street.street-bin',
     generate: (lod, seed = 'retro-bin') => {
       const base = createDefaultStreetBinRecipe(lod, seed);
-      return generateStreetBinAsset({ ...base, style: 'retro-futurist' });
+      return generateStreetBinAsset({ ...base, designStyle: 'atompunk' });
     },
     maxLod2Triangles: 1500,
     expectAmberGlow: true,
@@ -144,7 +144,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'street.park-bench',
     generate: (lod, seed = 'retro-bench') => {
       const base = createDefaultParkBenchRecipe(lod, seed);
-      return generateParkBenchAsset({ ...base, style: 'retro-futurist' });
+      return generateParkBenchAsset({ ...base, designStyle: 'atompunk' });
     },
     maxLod2Triangles: 1800,
     expectAmberGlow: true,
@@ -153,7 +153,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'containers.barrel',
     generate: (lod, seed = 'retro-barrel') => {
       const base = createDefaultBarrelRecipe(lod, seed);
-      return generateBarrelAsset({ ...base, style: 'retro-futurist' });
+      return generateBarrelAsset({ ...base, designStyle: 'atompunk' });
     },
     expectAmberGlow: true,
   },
@@ -161,7 +161,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     id: 'containers.crate',
     generate: (lod, seed = 'retro-crate') => {
       const base = createDefaultCrateRecipe(lod, seed);
-      return generateCrateAsset({ ...base, style: 'retro-futurist' });
+      return generateCrateAsset({ ...base, designStyle: 'atompunk' });
     },
     maxLod2Triangles: 300,
     expectAmberGlow: true,
@@ -172,7 +172,7 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
       const base = createDefaultBottleRecipe(lod, seed);
       return generateBottleAsset({
         ...base,
-        style: 'retro-futurist',
+        designStyle: 'atompunk',
         parameters: {
           ...base.parameters,
           material: 'glass',
@@ -266,16 +266,16 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
       MONITOR_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
-      const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), style: 'retro-futurist' as const };
+      const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), designStyle: 'atompunk' as const };
       const validation = desc.validateRecipe(recipe);
-      assert.equal(validation.isValid, true, `${desc.id} recipe failed validation under retro-futurist`);
+      assert.equal(validation.isValid, true, `${desc.id} recipe failed validation under atompunk`);
     }
 
     // Aqua translucent glass bottle GLB export check
     const bottleBase = createDefaultBottleRecipe(0, 'retro-aqua-glb');
     const bottleAsset = generateBottleAsset({
       ...bottleBase,
-      style: 'retro-futurist',
+      designStyle: 'atompunk',
       parameters: { ...bottleBase.parameters, material: 'glass', capStyle: 'screw', fillRatio: 0.5 },
     });
     const bottleGlb = exportAssetToGlb(bottleAsset);
@@ -289,28 +289,29 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
     const hasAquaBlend = (gltfJson.materials ?? []).some(
       (m) => m.alphaMode === 'BLEND' && (m.pbrMetallicRoughness?.baseColorFactor?.[3] ?? 1) < 0.9,
     );
-    assert.equal(hasAquaBlend, true, 'Retro-futurist glass bottle GLB must preserve BLEND opacity');
+    assert.equal(hasAquaBlend, true, 'Atompunk glass bottle GLB must preserve BLEND opacity');
 
     // Refrigerator Saturn porthole + amber glow OBJ/MTL emissive export check
     const fridgeAsset = generateRefrigeratorAsset({
       ...createDefaultRefrigeratorRecipe(0, 'retro-fridge-mtl'),
-      style: 'retro-futurist',
+      designStyle: 'atompunk',
     });
     assert.ok(
       fridgeAsset.parts.some((p) => p.material.screenPattern === 'space-cosmos'),
-      'Retro-futurist refrigerator should include cosmic Saturn porthole display',
+      'Atompunk refrigerator should include cosmic Saturn porthole display',
     );
     const fridgeObj = exportAssetToObj(fridgeAsset, 'retro-fridge');
-    assert.ok(fridgeObj.mtl.includes('Ke '), 'MTL must export Ke emissive channel for retro-futurist glow');
+    assert.ok(fridgeObj.mtl.includes('Ke '), 'MTL must export Ke emissive channel for atompunk glow');
   });
 
-  it('switches to retro-futurist via agent command and exports GLB, OBJ, JSON, and HTML cleanly', () => {
+  it('switches to atompunk via agent command and exports GLB, OBJ, JSON, and HTML cleanly', () => {
     const agent = createStudioAgent();
-    const switched = agent.registry.dispatch('recipe.patch', { style: 'retro-futurist' });
+    const switched = agent.registry.dispatch('recipe.switchDesign', { designStyle: 'atompunk' });
     assert.equal(switched.ok, true);
 
     const snap = agent.getSnapshot();
-    assert.equal(snap.recipe.style, 'retro-futurist');
+    assert.equal(snap.recipe.designStyle, 'atompunk');
+    assert.equal(snap.recipe.artisticStyle, 'realistic-pbr');
     assert.equal(snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error').length, 0);
 
     for (const format of ['glb', 'obj', 'json', 'html'] as const) {
@@ -330,15 +331,15 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
   it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
     assert.equal(implementedFamilies.length, 12);
-    assert.equal(ALL_PRESETS.length, 120);
+    assert.equal(ALL_PRESETS.length, 132);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {
       const familyPresets = listPresetsForFamily(family.id);
-      const retroPresets = familyPresets.filter((preset) => preset.style === 'retro-futurist');
+      const retroPresets = familyPresets.filter((preset) => preset.designStyle === 'atompunk');
       assert.ok(
         retroPresets.length >= 1,
-        `Expected at least one official retro-futurist preset for ${family.id}`,
+        `Expected at least one official atompunk preset for ${family.id}`,
       );
 
       for (const preset of retroPresets) {
@@ -349,13 +350,13 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
         assert.equal(
           applied.ok,
           true,
-          `Failed applying retro-futurist preset ${family.id}/${preset.id}: ${JSON.stringify(applied.diagnostics)}`,
+          `Failed applying atompunk preset ${family.id}/${preset.id}: ${JSON.stringify(applied.diagnostics)}`,
         );
 
         const snap = agent.getSnapshot();
         assert.equal(snap.recipe.generatorId, family.id);
         assert.equal(snap.recipe.presetId, preset.id);
-        assert.equal(snap.recipe.style, 'retro-futurist');
+        assert.equal(snap.recipe.designStyle, 'atompunk');
 
         const errors = snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error');
         assert.deepEqual(

@@ -1,0 +1,433 @@
+import type { ParameterValue } from '../../model/assets/contract';
+import {
+  CABINET_DEFAULT_PARAMETERS,
+  computeCabinetLayoutMetrics,
+  type CabinetParameters,
+} from '../../model/families/furniture/cabinet';
+import {
+  SHELF_DEFAULT_PARAMETERS,
+  computeShelfLayoutMetrics,
+  type ShelfParameters,
+} from '../../model/families/furniture/shelf';
+
+export function normalizeTablePatch(
+  nextParams: Record<string, ParameterValue>,
+  patchParams: Partial<Record<string, ParameterValue>>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const nextShape = nextParams['topShape'];
+  if (nextShape !== 'round' && nextShape !== 'square') {
+    return;
+  }
+
+  const widthPatched = patchParams['widthMeters'] !== undefined;
+  const depthPatched = patchParams['depthMeters'] !== undefined;
+
+  if (widthPatched && !depthPatched && !lockedSet.has('depthMeters')) {
+    const nextWidth = nextParams['widthMeters'];
+    if (typeof nextWidth === 'number') {
+      nextParams['depthMeters'] = nextWidth;
+    }
+    return;
+  }
+
+  if (depthPatched && !widthPatched && !lockedSet.has('widthMeters')) {
+    const nextDepth = nextParams['depthMeters'];
+    if (typeof nextDepth === 'number') {
+      nextParams['widthMeters'] = nextDepth;
+    }
+    return;
+  }
+
+  if (!widthPatched && !depthPatched) {
+    const currentWidth = nextParams['widthMeters'];
+    const currentDepth = nextParams['depthMeters'];
+    if (typeof currentWidth === 'number' && !lockedSet.has('depthMeters')) {
+      nextParams['depthMeters'] = currentWidth;
+    } else if (typeof currentDepth === 'number' && !lockedSet.has('widthMeters')) {
+      nextParams['widthMeters'] = currentDepth;
+    }
+  }
+}
+
+export function repairTableCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const shape = candidate['topShape'];
+  const width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.4;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.85;
+
+  if (shape === 'round' || shape === 'square') {
+    if (!lockedSet.has('depthMeters')) {
+      const clampedSquare = Math.min(1.55, Math.max(0.45, width));
+      if (!lockedSet.has('widthMeters')) {
+        candidate['widthMeters'] = clampedSquare;
+      }
+      const resolvedWidth =
+        typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : clampedSquare;
+      candidate['depthMeters'] = resolvedWidth;
+      depth = resolvedWidth;
+    } else if (!lockedSet.has('widthMeters')) {
+      candidate['widthMeters'] = depth;
+    }
+  }
+
+  const finalW = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : width;
+  const finalD = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : depth;
+  const height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.75;
+  const topThick =
+    typeof candidate['topThicknessMeters'] === 'number' ? candidate['topThicknessMeters'] : 0.036;
+
+  if (!lockedSet.has('topThicknessMeters') && topThick > height - 0.2) {
+    candidate['topThicknessMeters'] = Math.max(0.018, Math.round((height - 0.22) * 1000) / 1000);
+  }
+
+  const safeTopThick =
+    typeof candidate['topThicknessMeters'] === 'number' ? candidate['topThicknessMeters'] : topThick;
+  const bevel = typeof candidate['bevelMeters'] === 'number' ? candidate['bevelMeters'] : 0.006;
+  if (!lockedSet.has('bevelMeters') && bevel > safeTopThick * 0.42) {
+    candidate['bevelMeters'] = Math.floor(safeTopThick * 0.4 * 1000) / 1000;
+  }
+
+  if (shape === 'rounded-rectangle' && !lockedSet.has('cornerRadiusMeters')) {
+    const maxR = Math.min(finalW, finalD) * 0.42;
+    const curR =
+      typeof candidate['cornerRadiusMeters'] === 'number' ? candidate['cornerRadiusMeters'] : 0.06;
+    if (curR > maxR) {
+      candidate['cornerRadiusMeters'] = Math.max(0.01, Math.floor(maxR * 200) / 200);
+    }
+  }
+
+  const baseStyle = candidate['baseStyle'];
+  const isPedestalLike = baseStyle === 'pedestal' || baseStyle === 'bistro-claw';
+  const isSideFrame = baseStyle === 'trestle' || baseStyle === 'folding-x';
+
+  if (baseStyle === 'folding-x' && !lockedSet.has('legWidthMeters')) {
+    const curW = typeof candidate['legWidthMeters'] === 'number' ? candidate['legWidthMeters'] : 0.028;
+    candidate['legWidthMeters'] = Math.min(0.044, Math.max(0.018, curW));
+  } else if (baseStyle === 'hairpin' && !lockedSet.has('legWidthMeters')) {
+    const curW = typeof candidate['legWidthMeters'] === 'number' ? candidate['legWidthMeters'] : 0.022;
+    candidate['legWidthMeters'] = Math.min(0.032, Math.max(0.016, curW));
+  }
+
+  const legW = typeof candidate['legWidthMeters'] === 'number' ? candidate['legWidthMeters'] : 0.06;
+  const safeBevel = typeof candidate['bevelMeters'] === 'number' ? candidate['bevelMeters'] : bevel;
+  if (!isPedestalLike && !lockedSet.has('legInsetMeters')) {
+    const minInset = legW * 0.5 + safeBevel + 0.015;
+    const maxInset = Math.min(0.24, Math.min(finalW, finalD) * 0.32 - legW * 0.5);
+    const curInset =
+      typeof candidate['legInsetMeters'] === 'number' ? candidate['legInsetMeters'] : 0.09;
+    const targetInset = Math.max(minInset, Math.min(Math.max(minInset, maxInset), curInset));
+    candidate['legInsetMeters'] = Math.round(targetInset * 200) / 200;
+  }
+
+  if (isSideFrame && (shape === 'round' || shape === 'oval') && !lockedSet.has('legInsetMeters')) {
+    const minSpan = Math.min(finalW, finalD);
+    candidate['legInsetMeters'] = Math.min(
+      0.24,
+      Math.max(0.12, Math.round(minSpan * 0.24 * 200) / 200),
+    );
+  }
+
+  if (baseStyle === 'monoblock-plastic') {
+    if (!lockedSet.has('topMaterial')) {
+      candidate['topMaterial'] = 'plastic-molded';
+    }
+    if (!lockedSet.has('structureMaterial')) {
+      candidate['structureMaterial'] = 'plastic-molded';
+    }
+  }
+
+  if (!lockedSet.has('structureMetalness')) {
+    const mat = candidate['structureMaterial'];
+    const isMetal = typeof mat === 'string' && (mat.startsWith('metal-') || mat === 'fantasy-ornate');
+    candidate['structureMetalness'] = mat === 'metal-chrome' ? 0.95 : isMetal ? 0.8 : 0.0;
+  }
+}
+
+export function repairChairCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const baseStyle = candidate['baseStyle'];
+  let seatW = typeof candidate['seatWidthMeters'] === 'number' ? candidate['seatWidthMeters'] : 0.45;
+  const seatD = typeof candidate['seatDepthMeters'] === 'number' ? candidate['seatDepthMeters'] : 0.43;
+  let seatH = typeof candidate['seatHeightMeters'] === 'number' ? candidate['seatHeightMeters'] : 0.46;
+  const seatT =
+    typeof candidate['seatThicknessMeters'] === 'number' ? candidate['seatThicknessMeters'] : 0.05;
+  let backH = typeof candidate['backHeightMeters'] === 'number' ? candidate['backHeightMeters'] : 0.42;
+
+  if (baseStyle === 'beach-folding' && !lockedSet.has('seatHeightMeters')) {
+    seatH = Math.min(0.42, Math.max(0.31, seatH));
+    candidate['seatHeightMeters'] = Math.round(seatH * 100) / 100;
+  } else if (baseStyle === 'rocking' && !lockedSet.has('seatHeightMeters')) {
+    seatH = Math.min(0.49, Math.max(0.38, seatH));
+    candidate['seatHeightMeters'] = Math.round(seatH * 100) / 100;
+  } else if (baseStyle !== 'pedestal' && seatH > 0.56 && !lockedSet.has('seatHeightMeters')) {
+    seatH = Math.min(0.52, seatH);
+    candidate['seatHeightMeters'] = Math.round(seatH * 100) / 100;
+  }
+
+  if (baseStyle === 'beach-folding' && !lockedSet.has('seatThicknessMeters')) {
+    candidate['seatThicknessMeters'] = Math.min(0.03, Math.max(0.02, seatT));
+  }
+
+  const curSeatT =
+    typeof candidate['seatThicknessMeters'] === 'number' ? candidate['seatThicknessMeters'] : seatT;
+  const maxSeatT = Math.min(0.12, Math.min(seatH * 0.36, seatH - 0.2));
+  if (!lockedSet.has('seatThicknessMeters') && curSeatT > maxSeatT) {
+    candidate['seatThicknessMeters'] = Math.max(0.02, Math.floor(maxSeatT * 200) / 200);
+  }
+
+  if (candidate['backStyle'] === 'gaming-bucket' && backH < 0.58 && !lockedSet.has('backHeightMeters')) {
+    backH = 0.72;
+    candidate['backHeightMeters'] = backH;
+  }
+
+  if (candidate['hasArms'] === true) {
+    if (baseStyle === 'folding-x' && !lockedSet.has('hasArms')) {
+      candidate['hasArms'] = false;
+    } else if (seatW < 0.39) {
+      if (!lockedSet.has('seatWidthMeters')) {
+        seatW = 0.42;
+        candidate['seatWidthMeters'] = seatW;
+      } else if (!lockedSet.has('hasArms')) {
+        candidate['hasArms'] = false;
+      }
+    }
+  }
+
+  if (candidate['hasArms'] === true) {
+    const curArmH =
+      typeof candidate['armHeightMeters'] === 'number' ? candidate['armHeightMeters'] : 0.2;
+    if (curArmH >= backH - 0.03) {
+      if (!lockedSet.has('armHeightMeters') && backH - 0.04 >= 0.12) {
+        candidate['armHeightMeters'] = Math.floor((backH - 0.04) * 100) / 100;
+      } else if (!lockedSet.has('backHeightMeters')) {
+        backH = Math.min(0.85, Math.max(curArmH + 0.06, 0.3));
+        candidate['backHeightMeters'] = Math.round(backH * 100) / 100;
+      } else if (!lockedSet.has('hasArms')) {
+        candidate['hasArms'] = false;
+      }
+    }
+  }
+
+  if (baseStyle !== 'pedestal' && !lockedSet.has('legWidthMeters')) {
+    const curLegW =
+      typeof candidate['legWidthMeters'] === 'number' ? candidate['legWidthMeters'] : 0.036;
+    const isSlenderTube =
+      baseStyle === 'folding-x' || baseStyle === 'sled' || baseStyle === 'beach-folding';
+    const maxLegW = Math.min(
+      isSlenderTube ? 0.028 : 0.056,
+      Math.min(seatW, seatD) / 2.8,
+    );
+    candidate['legWidthMeters'] = Math.max(
+      0.018,
+      Math.floor(Math.min(curLegW, maxLegW) * 500) / 500,
+    );
+  }
+
+  if (baseStyle === 'monoblock-plastic') {
+    if (!lockedSet.has('frameMaterial')) candidate['frameMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('seatMaterial')) candidate['seatMaterial'] = 'plastic-molded';
+    if (!lockedSet.has('upholstery')) candidate['upholstery'] = 'none';
+  }
+
+  if (!lockedSet.has('frameMetalness')) {
+    const mat = candidate['frameMaterial'];
+    const isMetal = typeof mat === 'string' && (mat.startsWith('metal-') || mat === 'fantasy-ornate');
+    candidate['frameMetalness'] = mat === 'metal-chrome' ? 0.95 : isMetal ? 0.8 : 0.0;
+  }
+}
+
+export function repairShelfCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const frameStyle = candidate['frameStyle'] === 'industrial' ? 'industrial' : 'panel';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.9;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.8;
+  let panelT =
+    typeof candidate['panelThicknessMeters'] === 'number' ? candidate['panelThicknessMeters'] : 0.025;
+  let baseClearance =
+    typeof candidate['baseClearanceMeters'] === 'number' ? candidate['baseClearanceMeters'] : 0.05;
+  let shelfCount = typeof candidate['shelfCount'] === 'number' ? candidate['shelfCount'] : 5;
+  let columnCount = typeof candidate['columnCount'] === 'number' ? candidate['columnCount'] : 1;
+
+  if (baseClearance > height * 0.4 && !lockedSet.has('baseClearanceMeters')) {
+    baseClearance = Math.max(0, Math.floor(height * 0.35 * 100) / 100);
+    candidate['baseClearanceMeters'] = baseClearance;
+  }
+
+  const snapShelf = (): ShelfParameters => ({
+    ...SHELF_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<ShelfParameters>),
+    widthMeters: width,
+    heightMeters: height,
+    panelThicknessMeters: panelT,
+    baseClearanceMeters: baseClearance,
+    shelfCount,
+    columnCount,
+    frameStyle,
+  });
+
+  let metrics = computeShelfLayoutMetrics(snapShelf());
+
+  if (metrics.verticalGapMeters < 0.12 && !lockedSet.has('baseClearanceMeters') && baseClearance > 0.04) {
+    baseClearance = 0.04;
+    candidate['baseClearanceMeters'] = baseClearance;
+    metrics = computeShelfLayoutMetrics(snapShelf());
+  }
+
+  if (metrics.verticalGapMeters < 0.12 && !lockedSet.has('panelThicknessMeters')) {
+    panelT = Math.min(panelT, 0.018);
+    candidate['panelThicknessMeters'] = panelT;
+  }
+
+  while (
+    shelfCount > 2 &&
+    !lockedSet.has('shelfCount') &&
+    computeShelfLayoutMetrics(snapShelf()).verticalGapMeters < 0.12
+  ) {
+    shelfCount -= 1;
+    candidate['shelfCount'] = shelfCount;
+  }
+
+  if (
+    !lockedSet.has('heightMeters') &&
+    computeShelfLayoutMetrics(snapShelf()).verticalGapMeters < 0.12
+  ) {
+    height = Math.min(
+      2.8,
+      Math.ceil((baseClearance + shelfCount * panelT + Math.max(1, shelfCount - 1) * 0.13) * 100) /
+        100,
+    );
+    candidate['heightMeters'] = height;
+  }
+
+  while (
+    columnCount > 1 &&
+    !lockedSet.has('columnCount') &&
+    computeShelfLayoutMetrics(snapShelf()).nicheWidthMeters < 0.12
+  ) {
+    columnCount -= 1;
+    candidate['columnCount'] = columnCount;
+  }
+
+  if (
+    !lockedSet.has('widthMeters') &&
+    computeShelfLayoutMetrics(snapShelf()).nicheWidthMeters < 0.12
+  ) {
+    const upT = computeShelfLayoutMetrics({
+      ...SHELF_DEFAULT_PARAMETERS,
+      ...(candidate as Partial<ShelfParameters>),
+      panelThicknessMeters: panelT,
+      frameStyle,
+    }).uprightThicknessMeters;
+    width = Math.min(2.4, Math.ceil((columnCount * 0.13 + (columnCount + 1) * upT) * 100) / 100);
+    candidate['widthMeters'] = width;
+  }
+
+  if (frameStyle === 'industrial') {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && !mat.startsWith('metal-')) {
+      candidate['frameMaterial'] = 'metal-iron';
+    }
+    if (!lockedSet.has('frameMetalness')) {
+      candidate['frameMetalness'] = 0.82;
+    }
+  } else {
+    const mat = candidate['frameMaterial'];
+    if (!lockedSet.has('frameMaterial') && typeof mat === 'string' && mat.startsWith('metal-')) {
+      candidate['frameMaterial'] = 'wood-light';
+    }
+    if (!lockedSet.has('frameMetalness')) {
+      const fMat = candidate['frameMaterial'];
+      candidate['frameMetalness'] = typeof fMat === 'string' && fMat.startsWith('metal-') ? 0.7 : 0.0;
+    }
+  }
+}
+
+export function repairCabinetCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.2;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.8;
+  const depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.55;
+  let panelT =
+    typeof candidate['panelThicknessMeters'] === 'number' ? candidate['panelThicknessMeters'] : 0.022;
+  let doorCount = typeof candidate['doorCount'] === 'number' ? candidate['doorCount'] : 2;
+  let drawerCount = typeof candidate['drawerCount'] === 'number' ? candidate['drawerCount'] : 0;
+  let shelfCount = typeof candidate['shelfCount'] === 'number' ? candidate['shelfCount'] : 2;
+  const gap = typeof candidate['gapMeters'] === 'number' ? candidate['gapMeters'] : 0.003;
+
+  const maxPanelT = Math.max(0.015, Math.floor((Math.min(width, depth) * 0.21) * 1000) / 1000);
+  if (!lockedSet.has('panelThicknessMeters') && panelT * 2 >= Math.min(width, depth) * 0.45) {
+    panelT = maxPanelT;
+    candidate['panelThicknessMeters'] = panelT;
+  }
+
+  while (
+    doorCount > 1 &&
+    !lockedSet.has('doorCount') &&
+    (width - (doorCount + 1) * gap) / doorCount < 0.15
+  ) {
+    doorCount -= 1;
+    candidate['doorCount'] = doorCount;
+  }
+
+  if ((width - (doorCount + 1) * gap) / doorCount < 0.15 && !lockedSet.has('widthMeters')) {
+    width = Math.min(2.4, Math.ceil((doorCount * 0.16 + (doorCount + 1) * gap) * 100) / 100);
+    candidate['widthMeters'] = width;
+  }
+
+  const snapParams = (): CabinetParameters => ({
+    ...CABINET_DEFAULT_PARAMETERS,
+    ...(candidate as Partial<CabinetParameters>),
+    widthMeters: width,
+    heightMeters: height,
+    depthMeters: depth,
+    panelThicknessMeters: panelT,
+    doorCount,
+    drawerCount,
+    shelfCount,
+    gapMeters: gap,
+  });
+
+  while (
+    drawerCount > 0 &&
+    !lockedSet.has('drawerCount') &&
+    computeCabinetLayoutMetrics(snapParams()).singleDrawerHeightMeters < 0.1
+  ) {
+    drawerCount -= 1;
+    candidate['drawerCount'] = drawerCount;
+  }
+
+  while (
+    shelfCount > 0 &&
+    !lockedSet.has('shelfCount') &&
+    computeCabinetLayoutMetrics(snapParams()).shelfGapMeters < 0.12
+  ) {
+    shelfCount -= 1;
+    candidate['shelfCount'] = shelfCount;
+  }
+
+  if (!lockedSet.has('heightMeters')) {
+    const layout = computeCabinetLayoutMetrics(snapParams());
+    if (
+      (drawerCount > 0 && layout.singleDrawerHeightMeters < 0.1) ||
+      (shelfCount > 0 && layout.shelfGapMeters < 0.12)
+    ) {
+      height = Math.min(2.4, Math.max(height, 1.4));
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (!lockedSet.has('hardwareMetalness')) {
+    const mat = candidate['hardwareMaterial'];
+    const isMetal = typeof mat === 'string' && (mat.startsWith('metal-') || mat === 'fantasy-ornate');
+    candidate['hardwareMetalness'] = mat === 'metal-chrome' ? 0.92 : isMetal ? 0.84 : 0.0;
+  }
+}

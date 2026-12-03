@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { CHAIR_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   CHAIR_DEFAULT_PARAMETERS,
   CHAIR_PRESETS,
@@ -16,12 +16,18 @@ import {
 
 function assertHealthyChair(
   params: Partial<ChairParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateChairAsset> {
   const base = createDefaultChairRecipe(options.lod ?? 0, options.seed ?? 'chair-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...CHAIR_DEFAULT_PARAMETERS,
       ...params,
@@ -178,11 +184,12 @@ describe('Prop Family 3: furniture.chair', () => {
   });
 
   it('validates and generates all 15 official chair presets without errors', () => {
-    assert.equal(CHAIR_PRESETS.length, 15);
+    assert.equal(CHAIR_PRESETS.length, 16);
     assert.equal(CHAIR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CHAIR_PRESETS) {
       const asset = assertHealthyChair(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(asset.parts.length >= 3, `Preset ${preset.id} should compose multiple semantic parts`);
@@ -206,27 +213,43 @@ describe('Prop Family 3: furniture.chair', () => {
     // Verify pub bar stool exposes footrest ring
     const stool = CHAIR_PRESETS.find((p) => p.id === 'pub-bar-stool');
     assert.ok(stool);
-    const stoolAsset = assertHealthyChair(stool.parameters, { style: stool.style, seed: stool.seed });
+    const stoolAsset = assertHealthyChair(stool.parameters, {
+      style: stool.artisticStyle,
+      designStyle: stool.designStyle,
+      seed: stool.seed,
+    });
     assert.ok(stoolAsset.parts.some((p) => p.partId === 'base-footrest-ring'));
 
     // Verify gaming preset includes racing seat bolsters and harness grommets
     const gamer = CHAIR_PRESETS.find((p) => p.id === 'gaming-esports-pro');
     assert.ok(gamer);
-    const gamerAsset = assertHealthyChair(gamer.parameters, { style: gamer.style, seed: gamer.seed });
+    const gamerAsset = assertHealthyChair(gamer.parameters, {
+      style: gamer.artisticStyle,
+      designStyle: gamer.designStyle,
+      seed: gamer.seed,
+    });
     assert.ok(gamerAsset.parts.some((p) => p.partId === 'seat-racing-bolsters'));
     assert.ok(gamerAsset.parts.some((p) => p.partId === 'back-racing-grommets'));
 
     // Verify beach preset includes polymer armrest paddles and striped canvas
     const beach = CHAIR_PRESETS.find((p) => p.id === 'beach-striped-aluminum');
     assert.ok(beach);
-    const beachAsset = assertHealthyChair(beach.parameters, { style: beach.style, seed: beach.seed });
+    const beachAsset = assertHealthyChair(beach.parameters, {
+      style: beach.artisticStyle,
+      designStyle: beach.designStyle,
+      seed: beach.seed,
+    });
     assert.ok(beachAsset.parts.some((p) => p.partId === 'arm-left-polymer-pad'));
     assert.ok(beachAsset.parts.some((p) => p.partId === 'seat-cushion'));
 
     // Verify rocking preset exposes curved rocking base grounded strictly at Y=0
     const rocker = CHAIR_PRESETS.find((p) => p.id === 'rocking-porch-classic');
     assert.ok(rocker);
-    const rockerAsset = assertHealthyChair(rocker.parameters, { style: rocker.style, seed: rocker.seed });
+    const rockerAsset = assertHealthyChair(rocker.parameters, {
+      style: rocker.artisticStyle,
+      designStyle: rocker.designStyle,
+      seed: rocker.seed,
+    });
     assert.ok(rockerAsset.parts.some((p) => p.partId === 'base'));
     assert.ok(
       rockerAsset.metadata.bounds.max[2] - rockerAsset.metadata.bounds.min[2] > 0.72,

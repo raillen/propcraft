@@ -94,7 +94,7 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
   it('significantly reduces triangle budgets in retro-ps1 vs realistic-pbr across all 12 P0 prop families', () => {
     const tablePbr = generateTableAsset({
       ...createDefaultTableRecipe(0, 'ps1-budget'),
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
       parameters: {
         ...createDefaultTableRecipe(0, 'ps1-budget').parameters,
         topShape: 'round',
@@ -105,7 +105,7 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     });
     const tablePs1 = generateTableAsset({
       ...createDefaultTableRecipe(0, 'ps1-budget'),
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
       parameters: {
         ...createDefaultTableRecipe(0, 'ps1-budget').parameters,
         topShape: 'round',
@@ -121,11 +121,11 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
 
     const barrelPbr = generateBarrelAsset({
       ...createDefaultBarrelRecipe(0, 'ps1-budget'),
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
     });
     const barrelPs1 = generateBarrelAsset({
       ...createDefaultBarrelRecipe(0, 'ps1-budget'),
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
     });
     assert.ok(
       barrelPs1.metrics.triangleCount < barrelPbr.metrics.triangleCount * 0.35,
@@ -134,7 +134,7 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
 
     const chairPbr = generateChairAsset({
       ...createDefaultChairRecipe(0, 'ps1-budget'),
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
       parameters: {
         ...createDefaultChairRecipe(0, 'ps1-budget').parameters,
         baseStyle: 'pedestal',
@@ -145,7 +145,7 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     });
     const chairPs1 = generateChairAsset({
       ...createDefaultChairRecipe(0, 'ps1-budget'),
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
       parameters: {
         ...createDefaultChairRecipe(0, 'ps1-budget').parameters,
         baseStyle: 'pedestal',
@@ -161,11 +161,11 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
 
     const cratePbr = generateCrateAsset({
       ...createDefaultCrateRecipe(0, 'ps1-budget'),
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
     });
     const cratePs1 = generateCrateAsset({
       ...createDefaultCrateRecipe(0, 'ps1-budget'),
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
     });
     assert.ok(
       cratePs1.metrics.triangleCount < cratePbr.metrics.triangleCount * 0.55,
@@ -184,12 +184,12 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     };
     const monitorPbr = generateMonitorAsset({
       ...monitorBase,
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
       parameters: monitorParams,
     });
     const monitorPs1 = generateMonitorAsset({
       ...monitorBase,
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
       parameters: monitorParams,
     });
     assert.ok(
@@ -207,12 +207,12 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     };
     const bottlePbr = generateBottleAsset({
       ...bottleBase,
-      style: 'realistic-pbr',
+      artisticStyle: 'realistic-pbr',
       parameters: bottleParams,
     });
     const bottlePs1 = generateBottleAsset({
       ...bottleBase,
-      style: 'retro-ps1',
+      artisticStyle: 'retro-ps1',
       parameters: bottleParams,
     });
     assert.ok(
@@ -221,48 +221,48 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
     );
 
     const shelfBase = createDefaultShelfRecipe(0, 'ps1-budget');
-    const shelfPbr = generateShelfAsset({ ...shelfBase, style: 'realistic-pbr' });
-    const shelfPs1 = generateShelfAsset({ ...shelfBase, style: 'retro-ps1' });
+    const shelfPbr = generateShelfAsset({ ...shelfBase, artisticStyle: 'realistic-pbr' });
+    const shelfPs1 = generateShelfAsset({ ...shelfBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       shelfPs1.metrics.triangleCount < shelfPbr.metrics.triangleCount * 0.75,
       `Expected PS1 shelf tris (${shelfPs1.metrics.triangleCount}) < PBR (${shelfPbr.metrics.triangleCount})`,
     );
 
     const cabinetBase = createDefaultCabinetRecipe(0, 'ps1-budget');
-    const cabinetPbr = generateCabinetAsset({ ...cabinetBase, style: 'realistic-pbr' });
-    const cabinetPs1 = generateCabinetAsset({ ...cabinetBase, style: 'retro-ps1' });
+    const cabinetPbr = generateCabinetAsset({ ...cabinetBase, artisticStyle: 'realistic-pbr' });
+    const cabinetPs1 = generateCabinetAsset({ ...cabinetBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       cabinetPs1.metrics.triangleCount < cabinetPbr.metrics.triangleCount * 0.75,
       `Expected PS1 cabinet tris (${cabinetPs1.metrics.triangleCount}) < PBR (${cabinetPbr.metrics.triangleCount})`,
     );
 
     const benchBase = createDefaultParkBenchRecipe(0, 'ps1-budget');
-    const benchPbr = generateParkBenchAsset({ ...benchBase, style: 'realistic-pbr' });
-    const benchPs1 = generateParkBenchAsset({ ...benchBase, style: 'retro-ps1' });
+    const benchPbr = generateParkBenchAsset({ ...benchBase, artisticStyle: 'realistic-pbr' });
+    const benchPs1 = generateParkBenchAsset({ ...benchBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       benchPs1.metrics.triangleCount < benchPbr.metrics.triangleCount * 0.75,
       `Expected PS1 park-bench tris (${benchPs1.metrics.triangleCount}) < PBR (${benchPbr.metrics.triangleCount})`,
     );
 
     const binBase = createDefaultStreetBinRecipe(0, 'ps1-budget');
-    const binPbr = generateStreetBinAsset({ ...binBase, style: 'realistic-pbr' });
-    const binPs1 = generateStreetBinAsset({ ...binBase, style: 'retro-ps1' });
+    const binPbr = generateStreetBinAsset({ ...binBase, artisticStyle: 'realistic-pbr' });
+    const binPs1 = generateStreetBinAsset({ ...binBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       binPs1.metrics.triangleCount < binPbr.metrics.triangleCount * 0.65,
       `Expected PS1 street-bin tris (${binPs1.metrics.triangleCount}) < PBR (${binPbr.metrics.triangleCount})`,
     );
 
     const lightBase = createDefaultStreetLightRecipe(0, 'ps1-budget');
-    const lightPbr = generateStreetLightAsset({ ...lightBase, style: 'realistic-pbr' });
-    const lightPs1 = generateStreetLightAsset({ ...lightBase, style: 'retro-ps1' });
+    const lightPbr = generateStreetLightAsset({ ...lightBase, artisticStyle: 'realistic-pbr' });
+    const lightPs1 = generateStreetLightAsset({ ...lightBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       lightPs1.metrics.triangleCount < lightPbr.metrics.triangleCount * 0.6,
       `Expected PS1 street-light tris (${lightPs1.metrics.triangleCount}) < PBR (${lightPbr.metrics.triangleCount})`,
     );
 
     const fridgeBase = createDefaultRefrigeratorRecipe(0, 'ps1-budget');
-    const fridgePbr = generateRefrigeratorAsset({ ...fridgeBase, style: 'realistic-pbr' });
-    const fridgePs1 = generateRefrigeratorAsset({ ...fridgeBase, style: 'retro-ps1' });
+    const fridgePbr = generateRefrigeratorAsset({ ...fridgeBase, artisticStyle: 'realistic-pbr' });
+    const fridgePs1 = generateRefrigeratorAsset({ ...fridgeBase, artisticStyle: 'retro-ps1' });
     assert.ok(
       fridgePs1.metrics.triangleCount < fridgePbr.metrics.triangleCount * 0.75,
       `Expected PS1 refrigerator tris (${fridgePs1.metrics.triangleCount}) < PBR (${fridgePbr.metrics.triangleCount})`,
@@ -271,11 +271,11 @@ describe('PlayStation 1 (retro-ps1) Artistic Style Pipeline', () => {
 
   it('switches to retro-ps1 via agent command and round-trips cleanly across GLB, OBJ, JSON, and HTML exports', () => {
     const agent = createStudioAgent();
-    const switched = agent.registry.dispatch('recipe.patch', { style: 'retro-ps1' });
+    const switched = agent.registry.dispatch('recipe.patch', { artisticStyle: 'retro-ps1' });
     assert.equal(switched.ok, true);
 
     const snap = agent.getSnapshot();
-    assert.equal(snap.recipe.style, 'retro-ps1');
+    assert.equal(snap.recipe.artisticStyle, 'retro-ps1');
     assert.equal(snap.lastValidResult.diagnostics.filter((d) => d.severity === 'error').length, 0);
 
     for (const format of ['glb', 'obj', 'json', 'html'] as const) {

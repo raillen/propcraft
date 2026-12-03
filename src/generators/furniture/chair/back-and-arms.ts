@@ -10,6 +10,7 @@ import type {
   MeshData,
   PartMaterialSpec,
 } from '../../../model/assets/contract';
+import type { DesignStyleId } from '../../../model/design-styles/contract';
 import type { ChairParameters } from '../../../model/families/furniture/chair';
 import type { AssemblyBuilder } from '../../shared/assembly';
 import { buildCushionLoftMesh, buildCurvedPanelLoftMesh } from '../../shared/loft';
@@ -28,6 +29,7 @@ export interface ChairUpperContext {
   readonly backPivotZ: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
   readonly frameMaterial: PartMaterialSpec;
   readonly seatMaterial: PartMaterialSpec;
   readonly upholsteryMaterial: PartMaterialSpec;
@@ -801,7 +803,7 @@ export function buildChairBackrestAssembly(
     material:
       params.backStyle === 'open-frame' && params.baseStyle === 'folding-x'
         ? frameMaterial
-        : style === 'retro-futurist' && params.upholstery === 'none'
+        : ctx.designStyle === 'atompunk' && params.upholstery === 'none'
           ? createRetroFuturistMaterial('orange-accent', seatMaterial)
           : seatMaterial,
     mesh: tiltAndPlaceBackMesh(mergeMeshes(backPanelMeshes), tiltRad, backPivotY, backPivotZ),
@@ -825,7 +827,7 @@ export function buildChairBackrestAssembly(
 
   // Space-Age rear glowing 3-slot amber indicator louvers & chrome pocket bezel (LOD0/1)
   if (
-    style === 'retro-futurist' &&
+    ctx.designStyle === 'atompunk' &&
     lod < 2 &&
     (params.backStyle === 'curved-shell' ||
       params.backStyle === 'solid' ||

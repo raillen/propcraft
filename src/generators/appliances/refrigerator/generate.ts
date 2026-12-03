@@ -19,19 +19,39 @@ import {
 } from '../../../model/assets/contract';
 import {
   computeRefrigeratorLayoutMetrics,
+  REFRIGERATOR_DEFAULT_PARAMETERS,
   REFRIGERATOR_GENERATOR_ID,
   REFRIGERATOR_GENERATOR_VERSION,
   type RefrigeratorParameters,
 } from '../../../model/families/appliances/refrigerator';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPedestalSupportComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+  buildValveComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  applyConditionToMaterial,
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
-  buildChromePerimeterBezelMesh,
-  buildSpunTrumpetBaseMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  buildTurnedVictorianFootMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
@@ -126,7 +146,9 @@ export function generateRefrigeratorAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
   const layout = computeRefrigeratorLayoutMetrics(p);
 
@@ -148,7 +170,13 @@ export function generateRefrigeratorAsset(
     REFRIGERATOR_GENERATOR_VERSION,
     'fridge.main',
   );
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const enamelOverride = resolveDesignSlotOverride(recipe, 'enamel');
+  const interiorOverride = resolveDesignSlotOverride(recipe, 'interior');
+  const sealOverride = resolveDesignSlotOverride(recipe, 'seal');
+  const metalOverride = resolveDesignSlotOverride(recipe, 'metal');
+
   const baseEnamelMat = buildMaterialSpec(
     p.enamelMaterial,
     p.enamelColor,
@@ -158,10 +186,35 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const enamelMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', baseEnamelMat);
+  const enamelMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'burnished-copper',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', baseEnamelMat, {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.enamelColor,
+      defaultRoughness: REFRIGERATOR_DEFAULT_PARAMETERS.enamelRoughness,
+      defaultWear: REFRIGERATOR_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && enamelOverride ? { slotOverride: enamelOverride } : {}),
+    }),
+    {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.enamelColor,
+      defaultRoughness: REFRIGERATOR_DEFAULT_PARAMETERS.enamelRoughness,
+      defaultWear: REFRIGERATOR_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && enamelOverride ? { slotOverride: enamelOverride } : {}),
+    },
+  );
   const doorMat = isRetro
-    ? createRetroFuturistMaterial('orange-accent', enamelMat)
-    : enamelMat;
+    ? harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', baseEnamelMat, {
+        defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.enamelColor,
+        defaultRoughness: REFRIGERATOR_DEFAULT_PARAMETERS.enamelRoughness,
+        defaultWear: REFRIGERATOR_DEFAULT_PARAMETERS.wearRatio,
+        condition,
+        ...(enamelOverride ? { slotOverride: enamelOverride } : {}),
+      })
+    : isSteampunk
+      ? enamelMat
+      : enamelMat;
   const baseInteriorMat = buildMaterialSpec(
     'plastic-molded',
     p.interiorColor,
@@ -171,16 +224,34 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const interiorMat: PartMaterialSpec = isRetro
-    ? {
-        ...baseInteriorMat,
-        preset: 'plastic-molded',
-        baseColor: '#f2ece1',
-        roughness: 0.2,
-        wear: 0,
-        finish: 'gloss',
-      }
-    : baseInteriorMat;
+  const interiorMat: PartMaterialSpec = harmonizeSteampunkMaterial(
+    designStyle,
+    'mahogany-wood',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'cream-shell',
+      isSteampunk
+        ? {
+            ...baseInteriorMat,
+            preset: 'metal-painted',
+            baseColor: '#e4d6bc',
+            roughness: 0.34,
+            wear: 0.08,
+            finish: 'satin',
+          }
+        : baseInteriorMat,
+      {
+        defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.interiorColor,
+        ...(!isSteampunk ? { condition } : {}),
+        ...(!isSteampunk && interiorOverride ? { slotOverride: interiorOverride } : {}),
+      },
+    ),
+    {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.interiorColor,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && interiorOverride ? { slotOverride: interiorOverride } : {}),
+    },
+  );
   const baseSealMat = buildMaterialSpec(
     'plastic-molded',
     p.sealColor,
@@ -190,9 +261,20 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const sealMat = isRetro
-    ? createRetroFuturistMaterial('dark-recess', baseSealMat)
-    : baseSealMat;
+  const sealMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(designStyle, 'dark-recess', baseSealMat, {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.sealColor,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && sealOverride ? { slotOverride: sealOverride } : {}),
+    }),
+    {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.sealColor,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && sealOverride ? { slotOverride: sealOverride } : {}),
+    },
+  );
   const metalDesc = getMaterialPresetDescriptor(p.metalMaterial);
   const baseMetalMat = buildMaterialSpec(
     p.metalMaterial,
@@ -203,29 +285,49 @@ export function generateRefrigeratorAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const metalMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseMetalMat);
-  const glassMat = buildMaterialSpec(
-    'glass-clear',
-    '#cde7f2',
-    0.08,
-    0,
-    p,
-    'horizontal',
-    rng.nextInt(1, 9999),
-    { opacity: isRetro ? 0.52 : 0.44 },
+  const metalMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', baseMetalMat, {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.metalColor,
+      defaultWear: REFRIGERATOR_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && metalOverride ? { slotOverride: metalOverride } : {}),
+    }),
+    {
+      defaultBaseColor: REFRIGERATOR_DEFAULT_PARAMETERS.metalColor,
+      defaultWear: REFRIGERATOR_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && metalOverride ? { slotOverride: metalOverride } : {}),
+    },
+  );
+  const glassMat = applyConditionToMaterial(
+    buildMaterialSpec(
+      'glass-clear',
+      isSteampunk ? '#d2e2d4' : '#cde7f2',
+      0.08,
+      0,
+      p,
+      'horizontal',
+      rng.nextInt(1, 9999),
+      { opacity: isRetro ? 0.52 : 0.46 },
+    ),
+    condition,
   );
   const dispenserPanelMat = isRetro
     ? createRetroFuturistMaterial('cosmos-screen')
-    : buildMaterialSpec(
-        'display-glass',
-        '#1b222c',
-        0.16,
-        0,
-        p,
-        'vertical',
-        rng.nextInt(1, 9999),
-        { emissiveIntensity: 0.22 },
-      );
+    : isSteampunk
+      ? createSteampunkMaterial('clockwork-screen')
+      : buildMaterialSpec(
+          'display-glass',
+          '#1b222c',
+          0.16,
+          0,
+          p,
+          'vertical',
+          rng.nextInt(1, 9999),
+          { emissiveIntensity: 0.22 },
+        );
 
   // 1. Hollow 5-panel insulated outer shell + leveling feet + lower front toe grille touching Y=0
   const shellH = p.heightMeters - footH;
@@ -268,7 +370,7 @@ export function generateRefrigeratorAsset(
     for (const [fx, fz] of footCoords) {
       footParts.push(
         translateMesh(
-          buildSpunTrumpetBaseMesh({
+          buildPedestalSupportComponent({
             bottomRadiusMeters: pedBotR,
             waistRadiusMeters: pedWaistR,
             topRadiusMeters: pedTopR,
@@ -284,6 +386,28 @@ export function generateRefrigeratorAsset(
     }
     footParts.push(
       buildBox(p.widthMeters - 0.04, Math.max(0.012, footH * 0.72), 0.022, 0, 0.005, bodyFrontZ + 0.004, 0.004, lod, style),
+    );
+  } else if (isSteampunk) {
+    const footLod: AssetLod = lod === 0 ? 1 : lod;
+    const singleFoot = buildTurnedVictorianFootMesh({
+      topRadiusMeters: Math.min(0.046, footInsetX * 0.72),
+      bottomRadiusMeters: Math.min(0.034, footInsetX * 0.54),
+      heightMeters: footH + 0.006,
+      yBottomMeters: 0,
+      lod: footLod,
+      style,
+    });
+    const footCoords: readonly [number, number][] = [
+      [-halfW + footInsetX, bodyRearZ + footInsetZ],
+      [halfW - footInsetX, bodyRearZ + footInsetZ],
+      [-halfW + footInsetX, bodyFrontZ - footInsetZ],
+      [halfW - footInsetX, bodyFrontZ - footInsetZ],
+    ];
+    for (const [fx, fz] of footCoords) {
+      footParts.push(translateMesh(singleFoot, fx, 0, fz));
+    }
+    footParts.push(
+      buildBox(p.widthMeters - 0.04, Math.max(0.012, footH * 0.7), 0.022, 0, 0.004, bodyFrontZ + 0.004, 0.002, lod, 'realistic-pbr'),
     );
   } else {
     footParts.push(
@@ -307,16 +431,20 @@ export function generateRefrigeratorAsset(
   builder.addPart({
     partId: 'base-feet',
     parentId: 'shell',
-    label: isRetro ? 'Space-Age Chrome Pedestal Feet' : 'Leveling Feet & Vent Grille',
-    materialSlot: isRetro ? 'metal' : 'seal',
-    material: isRetro ? metalMat : sealMat,
+    label: isRetro
+      ? 'Space-Age Chrome Pedestal Feet'
+      : isSteampunk
+        ? 'Turned Victorian Brass Boiler Feet'
+        : 'Leveling Feet & Vent Grille',
+    materialSlot: isRetro || isSteampunk ? 'metal' : 'seal',
+    material: isRetro || isSteampunk ? metalMat : sealMat,
     mesh: mergeMeshes(footParts),
   });
 
   if (isRetro && lod < 2) {
     const shellTrimT = 0.016;
     const shellBezel = translateMesh(
-      buildChromePerimeterBezelMesh({
+      buildPerimeterTrimComponent({
         widthMeters: p.widthMeters + 0.004,
         spanMeters: Math.max(0.1, shellH - shellTrimT * 0.7),
         trimThicknessMeters: shellTrimT,
@@ -339,53 +467,191 @@ export function generateRefrigeratorAsset(
       mesh: shellBezel,
     });
 
-    const cluster = buildAmberLightClusterMesh({
-      orientation: 'vertical',
-      slotCount: 3,
-      slotLengthMeters: clamp(shellH * 0.16, 0.09, 0.24),
-      slotWidthMeters: 0.014,
-      slotDepthMeters: 0.012,
-      withChromeSurround: lod === 0,
-      lod: lod === 0 ? 1 : lod,
-      style,
-    });
-    const louverY = footH + shellH * 0.72;
-    const louverZ = bodyCenterZ + bodyDepth * 0.14;
-    const recessParts: MeshData[] = [
-      translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
-      translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
-    ];
-    const glowParts: MeshData[] = [
-      translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
-      translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
-    ];
-    builder.addPart({
-      partId: 'shell-amber-recess',
-      parentId: 'shell',
-      label: 'Side Indicator Recess',
-      materialSlot: 'seal',
-      material: sealMat,
-      mesh: mergeMeshes(recessParts),
-    });
-    builder.addPart({
-      partId: 'shell-amber-lights',
-      parentId: 'shell',
-      label: 'Side Amber Glow Louvers',
-      materialSlot: 'emissive',
-      material: createRetroFuturistMaterial('amber-glow'),
-      mesh: mergeMeshes(glowParts),
-    });
-    if (cluster.bezelMesh) {
+    if (isComponentInstanceEnabled(recipe, 'status-lights', true)) {
+      const slotCount = Math.round(
+        clamp(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3), 1, 6),
+      );
+      const glowStrength = clamp(
+        readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45),
+        0.2,
+        2.5,
+      );
+      const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
+      const cluster = buildLightStripComponent({
+        orientation: 'vertical',
+        slotCount,
+        slotLengthMeters: clamp(shellH * 0.16, 0.09, 0.24),
+        slotWidthMeters: 0.014,
+        slotDepthMeters: 0.012,
+        withChromeSurround: lod === 0,
+        lod: lod === 0 ? 1 : lod,
+        style,
+      });
+      const louverY = footH + shellH * 0.72;
+      const louverZ = bodyCenterZ + bodyDepth * 0.14;
+      const recessParts: MeshData[] = [
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.darkPocketMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+      ];
+      const glowParts: MeshData[] = [
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+        translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+      ];
       builder.addPart({
-        partId: 'shell-amber-bezel',
+        partId: 'shell-amber-recess',
         parentId: 'shell',
-        label: 'Side Louver Chrome Surrounds',
-        materialSlot: 'metal',
-        material: metalMat,
-        mesh: mergeMeshes([
-          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
-          translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
-        ]),
+        label: 'Side Indicator Recess',
+        materialSlot: 'seal',
+        material: sealMat,
+        mesh: mergeMeshes(recessParts),
+      });
+      builder.addPart({
+        partId: 'shell-amber-lights',
+        parentId: 'shell',
+        label: 'Side Amber Glow Louvers',
+        materialSlot: 'emissive',
+        material: {
+          ...createRetroFuturistMaterial('amber-glow'),
+          baseColor: glowColor,
+          emissiveIntensity: glowStrength,
+        },
+        mesh: mergeMeshes(glowParts),
+      });
+      if (cluster.bezelMesh) {
+        builder.addPart({
+          partId: 'shell-amber-bezel',
+          parentId: 'shell',
+          label: 'Side Louver Chrome Surrounds',
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: mergeMeshes([
+            translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, -Math.PI * 0.5, 0), -halfW, louverY, louverZ),
+            translateMesh(rotateMeshEulerXYZ(cluster.bezelMesh, 0, Math.PI * 0.5, 0), halfW, louverY, louverZ),
+          ]),
+        });
+      }
+    }
+  }
+
+  // Victorian Steampunk riveted brass corner brackets, side condenser pipe, crimson valve wheel & clockwork gears (LOD0/1)
+  if (isSteampunk && lod < 2) {
+    const detailLod: AssetLod = lod === 0 ? 1 : lod;
+    const brassParts: MeshData[] = [
+      translateMesh(
+        buildRivetedCornerBracketsMesh({
+          widthMeters: p.widthMeters,
+          heightMeters: shellH,
+          depthMeters: bodyDepth,
+          yBottomMeters: footH,
+          bracketLengthMeters: Math.min(0.14, Math.min(p.widthMeters, shellH) * 0.14),
+          thicknessMeters: 0.006,
+        }),
+        0,
+        0,
+        bodyCenterZ,
+      ),
+    ];
+
+    const gearR = clamp(Math.min(bodyDepth * 0.19, shellH * 0.09), 0.055, 0.11);
+    const smallR = gearR * 0.62;
+    const gearY = footH + shellH * 0.64;
+    const pairDist = (gearR + smallR) * 0.88;
+    brassParts.push(
+      translateMesh(
+        buildGearComponent({
+          outerRadiusMeters: gearR,
+          thicknessMeters: 0.014,
+          teethCount: 10,
+          orientation: 'yz',
+          lod: detailLod,
+          style,
+        }),
+        -halfW - 0.008,
+        gearY,
+        bodyCenterZ + pairDist * 0.35,
+      ),
+      translateMesh(
+        buildGearComponent({
+          outerRadiusMeters: smallR,
+          thicknessMeters: 0.012,
+          teethCount: 8,
+          orientation: 'yz',
+          lod: detailLod,
+          style,
+        }),
+        -halfW - 0.009,
+        gearY + gearR * 0.52,
+        bodyCenterZ - pairDist * 0.45,
+      ),
+    );
+
+    builder.addPart({
+      partId: 'shell-steampunk-brass',
+      parentId: 'shell',
+      label: 'Victorian Brass Corner Brackets & Side Gears',
+      materialSlot: 'metal',
+      material: metalMat,
+      mesh: mergeMeshes(brassParts),
+    });
+
+    const pipeX = halfW + 0.022;
+    const pipeBotY = footH + shellH * 0.16;
+    const pipeTopY = footH + shellH * 0.84;
+    if (isComponentInstanceEnabled(recipe, 'steam-conduit', true)) {
+      const pipeR = clamp(
+        readComponentParamNumber(recipe, 'steam-conduit', 'outerRadiusMeters', 0.013),
+        0.006,
+        0.028,
+      );
+      builder.addPart({
+        partId: 'shell-steampunk-pipe',
+        parentId: 'shell',
+        label: 'Burnished Copper Thermal Condenser Pipe',
+        materialSlot: 'enamel',
+        material: enamelMat,
+        mesh: buildTubeComponent({
+          points: [
+            [halfW - 0.004, pipeBotY, bodyCenterZ - bodyDepth * 0.15],
+            [pipeX, pipeBotY, bodyCenterZ - bodyDepth * 0.15],
+            [pipeX, pipeTopY, bodyCenterZ - bodyDepth * 0.15],
+            [halfW - 0.004, pipeTopY, bodyCenterZ - bodyDepth * 0.15],
+          ],
+          pipeRadiusMeters: pipeR,
+          addEndCollars: false,
+          lod: detailLod,
+          style,
+        }),
+      });
+    }
+
+    if (isComponentInstanceEnabled(recipe, 'steam-valve', true)) {
+      const defaultValveR = clamp(bodyDepth * 0.12, 0.045, 0.075);
+      const valveR = clamp(
+        readComponentParamNumber(recipe, 'steam-valve', 'wheelRadiusMeters', defaultValveR),
+        0.03,
+        0.11,
+      );
+      const spokeCount = Math.round(
+        clamp(readComponentParamNumber(recipe, 'steam-valve', 'spokeCount', 4), 3, 8),
+      );
+      builder.addPart({
+        partId: 'shell-steampunk-valve',
+        parentId: 'shell',
+        label: 'Crimson Steam Pressure Valve Wheel',
+        materialSlot: 'valve',
+        material: createSteampunkMaterial('valve-crimson'),
+        mesh: translateMesh(
+          buildValveComponent({
+            radiusMeters: valveR,
+            spokeCount,
+            orientation: 'yz',
+            lod: detailLod,
+            style,
+          }),
+          pipeX + 0.016,
+          footH + shellH * 0.56,
+          bodyCenterZ - bodyDepth * 0.15,
+        ),
       });
     }
   }
@@ -652,7 +918,7 @@ export function generateRefrigeratorAsset(
     if (isRetro && lod < 2) {
       const doorTrimT = 0.014;
       const doorBezelLocal = translateMesh(
-        buildChromePerimeterBezelMesh({
+        buildPerimeterTrimComponent({
           widthMeters: Math.max(0.06, spec.width - doorTrimT * 0.7),
           spanMeters: Math.max(0.06, spec.height - doorTrimT * 0.7),
           trimThicknessMeters: doorTrimT,
@@ -751,6 +1017,57 @@ export function generateRefrigeratorAsset(
           ),
         });
       }
+    }
+
+    if (
+      isSteampunk &&
+      lod < 2 &&
+      isComponentInstanceEnabled(recipe, 'pressure-gauge', true) &&
+      spec.partId === 'fridge-door' &&
+      !spec.includeDispenser &&
+      spec.width >= 0.34 &&
+      spec.height >= 0.45
+    ) {
+      const defaultGaugeR = clamp(Math.min(spec.width * 0.22, spec.height * 0.13), 0.055, 0.115);
+      const gaugeR = clamp(
+        readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', defaultGaugeR),
+        0.025,
+        0.135,
+      );
+      const gaugeY = spec.yBottom + spec.height * 0.64;
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        depthMeters: Math.max(0.022, gaugeR * 0.42),
+        includeStem: true,
+        lod: lod === 0 ? 1 : lod,
+        style,
+      });
+      builder.addPart({
+        partId: `${spec.partId}-steampunk-gauge-housing`,
+        parentId: spec.partId,
+        label: `${spec.label} Brass Boiler Gauge Housing`,
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(translateMesh(gauge.housingMesh, localCx, gaugeY, doorT - 0.002), 0, signedAngle, 0),
+          pivotX,
+          0,
+          pivotZ,
+        ),
+      });
+      builder.addPart({
+        partId: `${spec.partId}-steampunk-gauge-dial`,
+        parentId: spec.partId,
+        label: `${spec.label} Boiler Pressure Dial`,
+        materialSlot: 'display',
+        material: createSteampunkMaterial('gauge-dial'),
+        mesh: translateMesh(
+          rotateMeshEulerXYZ(translateMesh(gauge.dialMesh, localCx, gaugeY, doorT - 0.002), 0, signedAngle, 0),
+          pivotX,
+          0,
+          pivotZ,
+        ),
+      });
     }
 
     // Magnetic rubber perimeter gasket frame seated on back of door

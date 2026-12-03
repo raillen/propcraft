@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { CABINET_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   CABINET_DEFAULT_PARAMETERS,
   CABINET_PRESETS,
@@ -13,12 +13,18 @@ import {
 
 function assertHealthyCabinet(
   params: Partial<CabinetParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateCabinetAsset> {
   const base = createDefaultCabinetRecipe(options.lod ?? 0, options.seed ?? 'cabinet-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...CABINET_DEFAULT_PARAMETERS,
       ...params,
@@ -100,11 +106,12 @@ describe('Prop Family: furniture.cabinet', () => {
   });
 
   it('validates and generates all 7 official cabinet presets within medium LOD0 budgets', () => {
-    assert.equal(CABINET_PRESETS.length, 7);
+    assert.equal(CABINET_PRESETS.length, 8);
     assert.equal(CABINET_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CABINET_PRESETS) {
       const asset = assertHealthyCabinet(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(

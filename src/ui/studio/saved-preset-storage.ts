@@ -1,11 +1,15 @@
+import { LEGACY_RECIPE_SCHEMA_VERSION } from '../../app-version';
+import type { AssetRecipe } from '../../model/assets/contract';
+import { migrateRecipePayloadToV2 } from '../../model/assets/recipe-migrations';
+import { isPlainObject } from '../../model/assets/validation';
 import {
   parseSavedPresetJsonPayload,
   serializeSavedPresetCollectionToJson,
   type SavedUserPreset,
 } from '../../model/saved-presets';
-import { isPlainObject } from '../../model/assets/validation';
 
 const STORAGE_KEY = 'propcraft.savedPresets.v1';
+const BACKUP_STORAGE_KEY = 'propcraft.savedPresets.v1.backup';
 
 function isStoredPresetShape(value: unknown): value is SavedUserPreset {
   if (!isPlainObject(value)) return false;
@@ -25,7 +29,32 @@ export function loadSavedPresetsFromStorage(): readonly SavedUserPreset[] {
     if (!raw) return [];
     const parsed = parseSavedPresetJsonPayload(raw);
     if (!parsed.ok) return [];
-    return parsed.entries.filter(isStoredPresetShape);
+
+    const validEntries = parsed.entries.filter(isStoredPresetShape);
+    let anyMigratedFromV1 = false;
+    const migratedPresets: SavedUserPreset[] = [];
+
+    for (const entry of validEntries) {
+      const rawRecipe = entry.recipe as unknown;
+      const isLegacyV1 =
+        isPlainObject(rawRecipe) && rawRecipe['schemaVersion'] === LEGACY_RECIPE_SCHEMA_VERSION;
+      const outcome = migrateRecipePayloadToV2(rawRecipe);
+      if (outcome.ok && outcome.migratedPayload) {
+        if (isLegacyV1) {
+          anyMigratedFromV1 = true;
+        }
+        migratedPresets.push({
+          ...entry,
+          recipe: outcome.migratedPayload as unknown as AssetRecipe,
+        });
+      }
+    }
+
+    if (anyMigratedFromV1 && !window.localStorage.getItem(BACKUP_STORAGE_KEY)) {
+      window.localStorage.setItem(BACKUP_STORAGE_KEY, raw);
+    }
+
+    return migratedPresets;
   } catch {
     return [];
   }

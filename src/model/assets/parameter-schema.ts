@@ -1,4 +1,4 @@
-import type { ParameterRecord, ParameterValue } from './contract';
+import type { GenerationContext, ParameterRecord, ParameterValue } from './contract';
 
 export type ParameterKind = 'float' | 'int' | 'enum' | 'bool' | 'color' | 'material';
 
@@ -16,16 +16,47 @@ export type ParameterImpact = 'geometry' | 'material' | 'both';
 
 export type RandomPolicy = 'fixed' | 'uniform' | 'triangular' | 'weighted';
 
+export type ParameterScope =
+  | 'shared'
+  | 'archetype'
+  | 'design'
+  | 'component'
+  | 'material'
+  | 'condition';
+
+export type ParameterValueOrigin =
+  | 'family-default'
+  | 'archetype-default'
+  | 'design-default'
+  | 'component-default'
+  | 'preset'
+  | 'user-override'
+  | 'derived';
+
 export interface ParameterChoice {
   readonly value: string;
   readonly label: string;
   readonly weight?: number;
 }
 
-export type ParameterCondition = (parameters: ParameterRecord) => boolean;
+export interface ParameterEvaluationContext {
+  readonly generation?: GenerationContext;
+  readonly parameters: ParameterRecord;
+  readonly activeComponentIds?: readonly string[];
+}
+
+export type ParameterCondition = (
+  parameters: ParameterRecord,
+  context?: ParameterEvaluationContext,
+) => boolean;
 
 export interface ParameterDefinitionBase<TValue extends ParameterValue> {
   readonly key: string;
+  readonly semanticId?: string;
+  readonly canonicalPath?: string;
+  readonly scope?: ParameterScope;
+  readonly componentInstanceId?: string;
+  readonly isDerived?: boolean;
   readonly type: ParameterKind;
   readonly label: string;
   readonly description: string;
@@ -74,6 +105,35 @@ export type ParameterDefinition =
   | BoolParameterDefinition
   | ColorParameterDefinition;
 
+export interface SerializableEffectiveParameter {
+  readonly key: string;
+  readonly semanticId: string;
+  readonly canonicalPath: string;
+  readonly scope: ParameterScope;
+  readonly componentInstanceId?: string;
+  readonly type: ParameterKind;
+  readonly label: string;
+  readonly description: string;
+  readonly unit?: string;
+  readonly group: ParameterGroupId;
+  readonly defaultValue: ParameterValue;
+  readonly value: ParameterValue;
+  readonly origin: ParameterValueOrigin;
+  readonly visible: boolean;
+  readonly editable: boolean;
+  readonly active: boolean;
+  readonly isLocked: boolean;
+  readonly isDerived: boolean;
+  readonly affects: ParameterImpact;
+  readonly randomPolicy: RandomPolicy;
+  readonly dependencies: readonly string[];
+  readonly min?: number;
+  readonly max?: number;
+  readonly step?: number;
+  readonly choices?: readonly ParameterChoice[];
+  readonly palette?: readonly string[];
+}
+
 export interface ParameterGroupMeta {
   readonly id: ParameterGroupId;
   readonly label: string;
@@ -94,13 +154,16 @@ export const PARAMETER_GROUPS: readonly ParameterGroupMeta[] = [
 export function isParameterVisible(
   definition: ParameterDefinition,
   parameters: ParameterRecord,
+  context?: ParameterEvaluationContext,
 ): boolean {
-  return definition.visibleWhen ? definition.visibleWhen(parameters) : true;
+  return definition.visibleWhen ? definition.visibleWhen(parameters, context) : true;
 }
 
 export function isParameterEditable(
   definition: ParameterDefinition,
   parameters: ParameterRecord,
+  context?: ParameterEvaluationContext,
 ): boolean {
-  return definition.editableWhen ? definition.editableWhen(parameters) : true;
+  if (definition.isDerived) return false;
+  return definition.editableWhen ? definition.editableWhen(parameters, context) : true;
 }

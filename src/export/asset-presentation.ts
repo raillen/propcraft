@@ -31,7 +31,10 @@ export function exportAssetToPresentationHtml(asset: AssetResult): string {
   const payload = {
     generatorId: asset.recipe.generatorId,
     seed: asset.recipe.seed,
-    style: asset.recipe.style,
+    designStyle: asset.recipe.designStyle,
+    artisticStyle: asset.recipe.artisticStyle,
+    structuralArchetype: asset.recipe.structuralArchetype,
+    condition: asset.recipe.condition,
     lod: asset.recipe.lod,
     bounds: asset.metadata.bounds,
     parts: serializedParts,
@@ -65,7 +68,7 @@ export function exportAssetToPresentationHtml(asset: AssetResult): string {
 <body>
   <header>
     <h1>${escapeHtml(title)}</h1>
-    <div class="meta">Seed: ${escapeHtml(asset.recipe.seed)} · Style: ${escapeHtml(asset.recipe.style)} · LOD${asset.recipe.lod}</div>
+    <div class="meta">Seed: ${escapeHtml(asset.recipe.seed)} · Design: ${escapeHtml(asset.recipe.designStyle)} · Style: ${escapeHtml(asset.recipe.artisticStyle)} · LOD${asset.recipe.lod}</div>
   </header>
   <main>
     <canvas id="viewer" aria-label="Interactive 3D prop presentation canvas"></canvas>

@@ -1,4 +1,5 @@
 import { roundToPrecision } from '../../core/geometry/mesh-math';
+import { sortParametersTopologically } from '../../core/parameters/dependencies';
 import { createComponentRng } from '../../core/random/prng';
 import {
   MAX_RANDOMIZE_ATTEMPTS,
@@ -8,6 +9,7 @@ import {
   type ParameterValue,
 } from '../../model/assets/contract';
 import {
+  isParameterEditable,
   isParameterVisible,
   type ParameterDefinition,
   type ParameterGroupId,
@@ -76,14 +78,17 @@ export function randomizeRecipeParameters<TParameters extends ParameterRecord>(
   options: RandomizeOptions,
 ): RandomizeOutcome<TParameters> {
   const lockedSet = new Set(options.lockedParameters);
+  const topo = sortParametersTopologically(schema);
+  const orderedSchema = topo.ordered.length > 0 ? topo.ordered : schema;
 
   for (let attempt = 0; attempt < MAX_RANDOMIZE_ATTEMPTS; attempt += 1) {
     const candidate: Record<string, ParameterValue> = { ...recipe.parameters };
 
-    for (const def of schema) {
+    for (const def of orderedSchema) {
       if (lockedSet.has(def.key)) continue;
       if (options.group && def.group !== options.group) continue;
       if (!isParameterVisible(def, candidate)) continue;
+      if (!isParameterEditable(def, candidate)) continue;
 
       const attemptTag = attempt === 0 ? def.subSeedComponent : `${def.subSeedComponent}#${attempt}`;
       const rng = createComponentRng(
@@ -119,7 +124,8 @@ export function randomizeRecipeParameters<TParameters extends ParameterRecord>(
         code: 'RANDOMIZE_CONSTRAINTS_UNSATISFIABLE',
         severity: 'error',
         path: 'parameters',
-        message: `Could not find a valid randomized configuration within ${MAX_RANDOMIZE_ATTEMPTS} attempts while honoring locked parameters.`,
+        message: `Não foi possível encontrar uma configuração aleatória válida em ${MAX_RANDOMIZE_ATTEMPTS} tentativas respeitando os parâmetros travados.`,
+        hint: 'Destrave um ou mais parâmetros conflitantes e tente randomizar novamente.',
       },
     ],
   };

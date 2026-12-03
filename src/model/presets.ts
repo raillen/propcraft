@@ -1,4 +1,11 @@
-import type { ArtisticStyleId, ParameterRecord } from './assets/contract';
+import type { ArtisticStyleId, LegacyArtisticStyleId, ParameterRecord } from './assets/contract';
+import { mapLegacyStyleToDimensions } from './assets/recipe-migrations';
+import type { AssetConditionId } from './conditions/contract';
+import type {
+  ComponentInstanceDescriptor,
+  DesignStyleId,
+  MaterialSlotOverride,
+} from './design-styles/contract';
 import {
   REFRIGERATOR_GENERATOR_ID,
   REFRIGERATOR_PRESETS,
@@ -53,31 +60,72 @@ export interface PresetCatalogEntry {
   readonly generatorId: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
+  readonly structuralArchetype?: string;
+  readonly condition?: AssetConditionId;
   readonly seed: string;
   readonly parameters: Partial<ParameterRecord>;
+  readonly designParameters?: ParameterRecord;
+  readonly componentInstances?: readonly ComponentInstanceDescriptor[];
+  readonly componentParameters?: Readonly<Record<string, ParameterRecord>>;
+  readonly materialOverrides?: Readonly<Record<string, MaterialSlotOverride>>;
+}
+
+interface RawFamilyPreset {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly designStyle?: DesignStyleId;
+  readonly artisticStyle?: ArtisticStyleId;
+  readonly style?: LegacyArtisticStyleId;
+  readonly structuralArchetype?: string;
+  readonly condition?: AssetConditionId;
+  readonly seed: string;
+  readonly parameters: Partial<ParameterRecord>;
+  readonly designParameters?: ParameterRecord;
+  readonly componentInstances?: readonly ComponentInstanceDescriptor[];
+  readonly componentParameters?: Readonly<Record<string, ParameterRecord>>;
+  readonly materialOverrides?: Readonly<Record<string, MaterialSlotOverride>>;
 }
 
 function mapFamilyPresets(
   generatorId: string,
-  presets: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly description: string;
-    readonly style: ArtisticStyleId;
-    readonly seed: string;
-    readonly parameters: Partial<ParameterRecord>;
-  }[],
+  presets: readonly RawFamilyPreset[],
 ): PresetCatalogEntry[] {
-  return presets.map((preset) => ({
-    id: preset.id,
-    generatorId,
-    name: preset.name,
-    description: preset.description,
-    style: preset.style,
-    seed: preset.seed,
-    parameters: preset.parameters,
-  }));
+  return presets.map((preset) => {
+    const mapped = preset.style !== undefined ? mapLegacyStyleToDimensions(preset.style) : null;
+    const designStyle: DesignStyleId = preset.designStyle ?? mapped?.designStyle ?? 'neutral';
+    const artisticStyle: ArtisticStyleId =
+      preset.artisticStyle ?? mapped?.artisticStyle ?? 'realistic-pbr';
+
+    return {
+      id: preset.id,
+      generatorId,
+      name: preset.name,
+      description: preset.description,
+      designStyle,
+      artisticStyle,
+      ...(preset.structuralArchetype !== undefined
+        ? { structuralArchetype: preset.structuralArchetype }
+        : {}),
+      ...(preset.condition !== undefined ? { condition: preset.condition } : {}),
+      seed: preset.seed,
+      parameters: preset.parameters,
+      ...(preset.designParameters !== undefined
+        ? { designParameters: preset.designParameters }
+        : {}),
+      ...(preset.componentInstances !== undefined
+        ? { componentInstances: preset.componentInstances }
+        : {}),
+      ...(preset.componentParameters !== undefined
+        ? { componentParameters: preset.componentParameters }
+        : {}),
+      ...(preset.materialOverrides !== undefined
+        ? { materialOverrides: preset.materialOverrides }
+        : {}),
+    };
+  });
 }
 
 export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
@@ -95,8 +143,15 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(MONITOR_GENERATOR_ID, MONITOR_PRESETS),
 ];
 
-export function listPresetsForFamily(generatorId: string): readonly PresetCatalogEntry[] {
-  return ALL_PRESETS.filter((preset) => preset.generatorId === generatorId);
+export function listPresetsForFamily(
+  generatorId: string,
+  designStyleFilter?: DesignStyleId,
+): readonly PresetCatalogEntry[] {
+  return ALL_PRESETS.filter(
+    (preset) =>
+      preset.generatorId === generatorId &&
+      (designStyleFilter === undefined || preset.designStyle === designStyleFilter),
+  );
 }
 
 export function findPreset(generatorId: string, presetId: string): PresetCatalogEntry | undefined {

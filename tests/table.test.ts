@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
 import { TABLE_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultTableRecipe,
   TABLE_DEFAULT_PARAMETERS,
@@ -15,12 +15,18 @@ import {
 
 function assertHealthyTable(
   params: Partial<TableParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateTableAsset> {
   const base = createDefaultTableRecipe(options.lod ?? 0, options.seed ?? 'table-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...TABLE_DEFAULT_PARAMETERS,
       ...params,
@@ -102,11 +108,12 @@ describe('Prop Family 1: furniture.table', () => {
   });
 
   it('validates and generates all 17 official table presets without errors', () => {
-    assert.equal(TABLE_PRESETS.length, 17);
+    assert.equal(TABLE_PRESETS.length, 18);
     assert.equal(TABLE_PRESETS[0]?.id, 'base-neutral');
     for (const preset of TABLE_PRESETS) {
       const asset = assertHealthyTable(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(asset.parts.length >= 2, `Preset ${preset.id} should have multiple semantic parts`);
@@ -125,20 +132,32 @@ describe('Prop Family 1: furniture.table', () => {
     // Verify plastic bar and iron bar presets expose expected structural parts
     const plasticBar = TABLE_PRESETS.find((p) => p.id === 'plastic-bar-square');
     assert.ok(plasticBar);
-    const plasticAsset = assertHealthyTable(plasticBar.parameters, { style: plasticBar.style, seed: plasticBar.seed });
+    const plasticAsset = assertHealthyTable(plasticBar.parameters, {
+      style: plasticBar.artisticStyle,
+      designStyle: plasticBar.designStyle,
+      seed: plasticBar.seed,
+    });
     assert.ok(plasticAsset.parts.some((p) => p.partId === 'apron-monoblock-skirt'));
     assert.ok(plasticAsset.parts.some((p) => p.partId === 'hardware-monoblock-caps'));
 
     const foldingIron = TABLE_PRESETS.find((p) => p.id === 'iron-bar-folding');
     assert.ok(foldingIron);
-    const foldingAsset = assertHealthyTable(foldingIron.parameters, { style: foldingIron.style, seed: foldingIron.seed });
+    const foldingAsset = assertHealthyTable(foldingIron.parameters, {
+      style: foldingIron.artisticStyle,
+      designStyle: foldingIron.designStyle,
+      seed: foldingIron.seed,
+    });
     assert.ok(foldingAsset.parts.some((p) => p.partId === 'leg-fold-left'));
     assert.ok(foldingAsset.parts.some((p) => p.partId === 'hardware-fold-pivots'));
     assert.ok(foldingAsset.parts.some((p) => p.partId === 'tabletop-stamped-lip'));
 
     const highTopIron = TABLE_PRESETS.find((p) => p.id === 'iron-bistro-high');
     assert.ok(highTopIron);
-    const highTopAsset = assertHealthyTable(highTopIron.parameters, { style: highTopIron.style, seed: highTopIron.seed });
+    const highTopAsset = assertHealthyTable(highTopIron.parameters, {
+      style: highTopIron.artisticStyle,
+      designStyle: highTopIron.designStyle,
+      seed: highTopIron.seed,
+    });
     assert.ok(highTopAsset.parts.some((p) => p.partId === 'claw-foot-01'));
     assert.ok(highTopAsset.parts.some((p) => p.partId === 'support-footrest-ring'));
   });

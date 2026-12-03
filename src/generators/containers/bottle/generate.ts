@@ -4,6 +4,7 @@ import {
   mergeMeshes,
   pushTriangle,
   pushVertex,
+  translateMesh,
 } from '../../../core/geometry/mesh-math';
 import { deriveSubSeedInt } from '../../../core/random/prng';
 import type {
@@ -16,7 +17,10 @@ import type {
   PartMaterialSpec,
   VectorTuple,
 } from '../../../model/assets/contract';
+import type { AssetConditionId } from '../../../model/conditions/contract';
+import type { DesignStyleId, MaterialSlotOverride } from '../../../model/design-styles/contract';
 import {
+  BOTTLE_DEFAULT_PARAMETERS,
   computeBottleCapProtrusionMeters,
   isBottleFillVisible,
   mergeBottleParameters,
@@ -24,7 +28,22 @@ import {
   type BottleParameters,
   type BottleProfile,
 } from '../../../model/families/containers/bottle';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  applyConditionToMaterial,
+  applyMaterialSlotOverride,
+  isComponentInstanceEnabled,
+  mergeDesignRoleWithUserOverrides,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import {
   buildAnnularRimMesh,
   buildRevolutionSurfaceMesh,
@@ -35,6 +54,7 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import { createSteampunkMaterial } from '../../shared/steampunk';
 import { buildSweepTubeMesh } from '../../shared/sweep';
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -506,22 +526,14 @@ function buildJugEarHandle(
 
 function buildBodyMaterialSpec(
   p: BottleParameters,
-  style: ArtisticStyleId,
+  designStyle: DesignStyleId,
+  condition: AssetConditionId,
   seedInt: number,
+  slotOverride?: MaterialSlotOverride,
 ): PartMaterialSpec {
-  if (style === 'retro-futurist') {
-    if (p.material === 'glass') {
-      return createRetroFuturistMaterial('aqua-glass', {
-        opacity: clamp(p.glassOpacity, 0.34, 0.72),
-        tintSeed: seedInt,
-      });
-    }
-    return createRetroFuturistMaterial('cream-shell', {
-      tintSeed: seedInt,
-    });
-  }
+  let rawBase: PartMaterialSpec;
   if (p.material === 'glass') {
-    return {
+    rawBase = {
       preset: 'glass-clear',
       baseColor: p.bodyColor,
       roughness: clamp(p.bodyRoughness, 0.04, 0.35),
@@ -535,9 +547,8 @@ function buildBodyMaterialSpec(
       opacity: clamp(p.glassOpacity, 0.22, 0.78),
       tintSeed: seedInt,
     };
-  }
-  if (p.material === 'plastic') {
-    return {
+  } else if (p.material === 'plastic') {
+    rawBase = {
       preset: 'plastic-molded',
       baseColor: p.bodyColor,
       roughness: clamp(p.bodyRoughness, 0.12, 0.65),
@@ -550,40 +561,63 @@ function buildBodyMaterialSpec(
       textureScale: p.textureScale,
       tintSeed: seedInt,
     };
+  } else {
+    rawBase = {
+      preset: 'ceramic-glazed',
+      baseColor: p.bodyColor,
+      roughness: clamp(p.bodyRoughness, 0.14, 0.88),
+      metalness: 0.0,
+      finish: p.finish,
+      wear: p.wearRatio,
+      rust: 0,
+      colorVariation: 0.05,
+      grainDirection: 'horizontal',
+      textureScale: p.textureScale,
+      tintSeed: seedInt,
+    };
   }
-  return {
-    preset: 'ceramic-glazed',
-    baseColor: p.bodyColor,
-    roughness: clamp(p.bodyRoughness, 0.14, 0.88),
-    metalness: 0.0,
-    finish: p.finish,
-    wear: p.wearRatio,
-    rust: 0,
-    colorVariation: 0.05,
-    grainDirection: 'horizontal',
-    textureScale: p.textureScale,
-    tintSeed: seedInt,
+
+  const harmonizeOpts = {
+    defaultBaseColor: BOTTLE_DEFAULT_PARAMETERS.bodyColor,
+    defaultRoughness: BOTTLE_DEFAULT_PARAMETERS.bodyRoughness,
+    defaultWear: BOTTLE_DEFAULT_PARAMETERS.wearRatio,
+    condition,
+    ...(slotOverride ? { slotOverride } : {}),
   };
+
+  if (designStyle === 'atompunk') {
+    const roleMat =
+      p.material === 'glass'
+        ? createRetroFuturistMaterial('aqua-glass', {
+            opacity: clamp(p.glassOpacity, 0.34, 0.72),
+            tintSeed: seedInt,
+          })
+        : createRetroFuturistMaterial('cream-shell', { tintSeed: seedInt });
+    return mergeDesignRoleWithUserOverrides(roleMat, rawBase, harmonizeOpts);
+  }
+  if (designStyle === 'steampunk') {
+    const roleMat =
+      p.material === 'glass'
+        ? createSteampunkMaterial('alchemical-glass', {
+            opacity: clamp(p.glassOpacity, 0.34, 0.72),
+            tintSeed: seedInt,
+          })
+        : createSteampunkMaterial('burnished-copper', { tintSeed: seedInt });
+    return mergeDesignRoleWithUserOverrides(roleMat, rawBase, harmonizeOpts);
+  }
+  return applyMaterialSlotOverride(applyConditionToMaterial(rawBase, condition), slotOverride);
 }
 
 function buildCapMaterialSpec(
   p: BottleParameters,
-  style: ArtisticStyleId,
+  designStyle: DesignStyleId,
+  condition: AssetConditionId,
   seedInt: number,
+  slotOverride?: MaterialSlotOverride,
 ): PartMaterialSpec {
-  if (style === 'retro-futurist') {
-    if (p.capStyle === 'stopper') {
-      return createRetroFuturistMaterial('aqua-glass', {
-        opacity: clamp(p.glassOpacity + 0.12, 0.36, 0.78),
-        tintSeed: seedInt,
-      });
-    }
-    return createRetroFuturistMaterial('orange-accent', {
-      tintSeed: seedInt,
-    });
-  }
+  let rawBase: PartMaterialSpec;
   if (p.capStyle === 'cork') {
-    return {
+    rawBase = {
       preset: 'cork-natural',
       baseColor: p.capColor,
       roughness: 0.84,
@@ -596,9 +630,8 @@ function buildCapMaterialSpec(
       textureScale: 1.5,
       tintSeed: seedInt,
     };
-  }
-  if (p.capStyle === 'crown') {
-    return {
+  } else if (p.capStyle === 'crown') {
+    rawBase = {
       preset: 'fantasy-ornate',
       baseColor: p.capColor,
       roughness: 0.26,
@@ -611,9 +644,8 @@ function buildCapMaterialSpec(
       textureScale: 1.2,
       tintSeed: seedInt,
     };
-  }
-  if (p.capStyle === 'stopper') {
-    return {
+  } else if (p.capStyle === 'stopper') {
+    rawBase = {
       preset: 'glass-clear',
       baseColor: p.capColor,
       roughness: 0.06,
@@ -627,9 +659,8 @@ function buildCapMaterialSpec(
       opacity: clamp(p.glassOpacity + 0.12, 0.32, 0.82),
       tintSeed: seedInt,
     };
-  }
-  if (p.material === 'plastic') {
-    return {
+  } else if (p.material === 'plastic') {
+    rawBase = {
       preset: 'plastic-molded',
       baseColor: p.capColor,
       roughness: 0.34,
@@ -642,20 +673,44 @@ function buildCapMaterialSpec(
       textureScale: 1.2,
       tintSeed: seedInt,
     };
+  } else {
+    rawBase = {
+      preset: 'metal-steel',
+      baseColor: p.capColor,
+      roughness: 0.3,
+      metalness: 0.78,
+      finish: 'satin',
+      wear: p.wearRatio * 0.45,
+      rust: 0,
+      colorVariation: 0.03,
+      grainDirection: 'horizontal',
+      textureScale: 1.2,
+      tintSeed: seedInt,
+    };
   }
-  return {
-    preset: 'metal-steel',
-    baseColor: p.capColor,
-    roughness: 0.3,
-    metalness: 0.78,
-    finish: 'satin',
-    wear: p.wearRatio * 0.45,
-    rust: 0,
-    colorVariation: 0.03,
-    grainDirection: 'horizontal',
-    textureScale: 1.2,
-    tintSeed: seedInt,
+
+  const harmonizeOpts = {
+    defaultBaseColor: BOTTLE_DEFAULT_PARAMETERS.capColor,
+    defaultWear: BOTTLE_DEFAULT_PARAMETERS.wearRatio,
+    condition,
+    ...(slotOverride ? { slotOverride } : {}),
   };
+
+  if (designStyle === 'atompunk') {
+    const roleMat =
+      p.capStyle === 'stopper'
+        ? createRetroFuturistMaterial('aqua-glass', {
+            opacity: clamp(p.glassOpacity + 0.12, 0.36, 0.78),
+            tintSeed: seedInt,
+          })
+        : createRetroFuturistMaterial('orange-accent', { tintSeed: seedInt });
+    return mergeDesignRoleWithUserOverrides(roleMat, rawBase, harmonizeOpts);
+  }
+  if (designStyle === 'steampunk') {
+    const roleMat = createSteampunkMaterial('aged-brass', { tintSeed: seedInt });
+    return mergeDesignRoleWithUserOverrides(roleMat, rawBase, harmonizeOpts);
+  }
+  return applyMaterialSlotOverride(applyConditionToMaterial(rawBase, condition), slotOverride);
 }
 
 export function generateBottleAsset(
@@ -667,8 +722,11 @@ export function generateBottleAsset(
   const semanticDiagnostics = validateBottleSemantics(p);
   const allDiagnostics = [...extraDiagnostics, ...semanticDiagnostics];
 
-  const radialSegments = resolveRadialSegments(recipe.lod, recipe.style);
-  const profileSamples = resolveProfileSampleCount(recipe.lod, recipe.style);
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
+  const radialSegments = resolveRadialSegments(recipe.lod, style);
+  const profileSamples = resolveProfileSampleCount(recipe.lod, style);
   const isPlastic = p.material === 'plastic';
 
   const capProtrusion = computeBottleCapProtrusionMeters(p.heightMeters, p.capStyle);
@@ -728,7 +786,7 @@ export function generateBottleAsset(
 
   const bodyPartsToMerge: MeshData[] = [outerShell, innerShell, mouthRim];
   if (p.profile === 'jug') {
-    bodyPartsToMerge.push(buildJugEarHandle(p, metrics, recipe.lod, recipe.style));
+    bodyPartsToMerge.push(buildJugEarHandle(p, metrics, recipe.lod, style));
   }
   const bodyMesh = mergeMeshes(bodyPartsToMerge);
 
@@ -760,6 +818,7 @@ export function generateBottleAsset(
   const assembly = createAssemblyBuilder();
 
   // Part 1: body (required L3 partId)
+  const bodyOverride = resolveDesignSlotOverride(recipe, p.material) ?? resolveDesignSlotOverride(recipe, 'body');
   assembly.addPart({
     partId: 'body',
     parentId: null,
@@ -767,7 +826,7 @@ export function generateBottleAsset(
     materialSlot: p.material,
     pivot: [0, 0, 0],
     mesh: bodyMesh,
-    material: buildBodyMaterialSpec(p, recipe.style, bodySeed),
+    material: buildBodyMaterialSpec(p, designStyle, condition, bodySeed, bodyOverride),
   });
 
   // Part 2: fill (internal liquid volume — omitted when opaque AND capped per L3 spec)
@@ -845,7 +904,7 @@ export function generateBottleAsset(
     }
 
     const labelOffset = 0.0009;
-    const labelSamples = recipe.style === 'retro-ps1' ? 3 : recipe.lod === 0 ? 6 : 4;
+    const labelSamples = style === 'retro-ps1' ? 3 : recipe.lod === 0 ? 6 : 4;
     const labelProfile: RadialProfilePoint[] = [];
     for (let i = 0; i <= labelSamples; i += 1) {
       const y = lerp(yLabelBot, yLabelTop, i / labelSamples);
@@ -864,6 +923,7 @@ export function generateBottleAsset(
       uRepeat: 1,
     });
 
+    const labelOverride = resolveDesignSlotOverride(recipe, 'label');
     assembly.addPart({
       partId: 'label',
       parentId: 'body',
@@ -872,20 +932,33 @@ export function generateBottleAsset(
       pivot: [0, (yLabelBot + yLabelTop) * 0.5, 0],
       mesh: labelMesh,
       material: {
-        ...harmonizeRetroFuturistMaterial(recipe.style, 'orange-accent', {
-          preset: 'wood-painted',
-          baseColor: p.labelColor,
-          roughness: 0.72,
-          metalness: 0.0,
-          finish: 'matte',
-          wear: p.wearRatio * 0.4,
-          rust: 0,
-          colorVariation: 0.03,
-          grainDirection: 'horizontal',
-          textureScale: 1,
-          labelStyle: p.labelStyle,
-          tintSeed: labelSeed,
-        }),
+        ...harmonizeRetroFuturistMaterial(
+          designStyle,
+          'orange-accent',
+          {
+            preset: 'wood-painted',
+            baseColor:
+              designStyle === 'steampunk' &&
+              p.labelColor.toLowerCase() === BOTTLE_DEFAULT_PARAMETERS.labelColor.toLowerCase()
+                ? '#e3d0a8'
+                : p.labelColor,
+            roughness: 0.72,
+            metalness: 0.0,
+            finish: 'matte',
+            wear: designStyle === 'steampunk' ? Math.max(0.2, p.wearRatio * 0.6) : p.wearRatio * 0.4,
+            rust: 0,
+            colorVariation: 0.03,
+            grainDirection: 'horizontal',
+            textureScale: 1,
+            labelStyle: p.labelStyle,
+            tintSeed: labelSeed,
+          },
+          {
+            defaultBaseColor: BOTTLE_DEFAULT_PARAMETERS.labelColor,
+            condition,
+            ...(labelOverride ? { slotOverride: labelOverride } : {}),
+          },
+        ),
         labelStyle: p.labelStyle,
       },
     });
@@ -898,10 +971,11 @@ export function generateBottleAsset(
     outerMouthRadius,
     innerMouthRadius,
     radialSegments,
-    recipe.style,
+    style,
     recipe.lod,
   );
   if (capMesh) {
+    const capOverride = resolveDesignSlotOverride(recipe, 'cap');
     assembly.addPart({
       partId: 'cap',
       parentId: 'body',
@@ -909,12 +983,12 @@ export function generateBottleAsset(
       materialSlot: 'cap',
       pivot: [0, vesselHeight, 0],
       mesh: capMesh,
-      material: buildCapMaterialSpec(p, recipe.style, capSeed),
+      material: buildCapMaterialSpec(p, designStyle, condition, capSeed, capOverride),
     });
   }
 
-  // Retro-Futurist Space-Age chrome neck collar ring (LOD0/1)
-  if (recipe.style === 'retro-futurist' && recipe.lod < 2) {
+  // Atompunk Space-Age chrome neck collar ring + optional status lights (LOD0/1)
+  if (designStyle === 'atompunk' && recipe.lod < 2) {
     const rNeck = evaluateOuterRadius(metrics.neckStartY, p.profile, metrics, isPlastic);
     const tubeR = clamp(metrics.neckRadius * 0.13, 0.0016, 0.0036);
     const collarSegs = recipe.lod === 0 ? 20 : 12;
@@ -932,7 +1006,188 @@ export function generateBottleAsset(
       materialSlot: 'chrome-trim',
       pivot: [0, metrics.neckStartY, 0],
       mesh: collarMesh,
-      material: createRetroFuturistMaterial('chrome-trim', { tintSeed: bodySeed ^ 0x19d2 }),
+      material: applyConditionToMaterial(
+        createRetroFuturistMaterial('chrome-trim', { tintSeed: bodySeed ^ 0x19d2 }),
+        condition,
+      ),
+    });
+
+    if (isComponentInstanceEnabled(recipe, 'status-lights', false) && metrics.bodyRadius >= 0.025) {
+      const segCount = Math.round(
+        clamp(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3), 1, 6),
+      );
+      const glowStrength = clamp(
+        readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45),
+        0.2,
+        2.5,
+      );
+      const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
+      const lightY = metrics.shoulderStartY * 0.65;
+      const rLight = evaluateOuterRadius(lightY, p.profile, metrics, isPlastic);
+      const cluster = buildLightStripComponent({
+        orientation: 'vertical',
+        slotCount: segCount,
+        slotLengthMeters: clamp(metrics.shoulderStartY * 0.28, 0.012, 0.036),
+        slotWidthMeters: clamp(metrics.bodyRadius * 0.08, 0.0025, 0.0055),
+        slotDepthMeters: 0.0035,
+        withChromeSurround: false,
+        lod: recipe.lod,
+        style,
+      });
+      assembly.addPart({
+        partId: 'bottle-status-lights',
+        parentId: 'body',
+        label: 'Space-Age Status Indicator Strip',
+        materialSlot: 'amber-glow',
+        pivot: [0, lightY, rLight],
+        mesh: mergeMeshes([
+          translateMesh(cluster.darkPocketMesh, 0, lightY, rLight - 0.001),
+          translateMesh(cluster.glowLensMesh, 0, lightY, rLight - 0.001),
+        ]),
+        material: {
+          ...createRetroFuturistMaterial('amber-glow', { tintSeed: bodySeed ^ 0x24b1 }),
+          baseColor: glowColor,
+          emissiveIntensity: glowStrength,
+        },
+      });
+    }
+  }
+
+  // Victorian Steampunk alchemical brass neck & foot collars + external copper condenser loop + optional gear/gauge (LOD0/1, compact <= 4000 tris)
+  if (designStyle === 'steampunk' && recipe.lod < 2) {
+    const rNeck = evaluateOuterRadius(metrics.neckStartY, p.profile, metrics, isPlastic);
+    const rFoot = evaluateOuterRadius(metrics.heelHeight * 1.4, p.profile, metrics, isPlastic);
+    const tubeR = clamp(metrics.neckRadius * 0.14, 0.0018, 0.0038);
+    const collarSegs = recipe.lod === 0 ? 16 : 10;
+    const brassCollarMeshes: MeshData[] = [
+      buildTubularRingMesh({
+        yCenterMeters: metrics.neckStartY,
+        majorRadiusMeters: rNeck + tubeR * 0.55,
+        tubeRadiusMeters: tubeR,
+        radialSegments: collarSegs,
+        tubeSegments: 6,
+      }),
+      buildTubularRingMesh({
+        yCenterMeters: metrics.heelHeight * 1.4,
+        majorRadiusMeters: rFoot + tubeR * 0.45,
+        tubeRadiusMeters: tubeR * 0.9,
+        radialSegments: collarSegs,
+        tubeSegments: 6,
+      }),
+    ];
+
+    if (isComponentInstanceEnabled(recipe, 'side-gears', false) && metrics.bodyRadius >= 0.025) {
+      const requestedTeeth = Math.round(
+        clamp(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10), 6, 36),
+      );
+      const gearR = clamp(
+        readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', metrics.bodyRadius * 0.34),
+        0.008,
+        metrics.bodyRadius * 0.48,
+      );
+      const gearT = clamp(
+        readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.004),
+        0.002,
+        0.008,
+      );
+      const gearY = metrics.shoulderStartY * 0.55;
+      const rGear = evaluateOuterRadius(gearY, p.profile, metrics, isPlastic);
+      brassCollarMeshes.push(
+        translateMesh(
+          buildGearComponent({
+            outerRadiusMeters: gearR,
+            thicknessMeters: gearT,
+            teethCount: requestedTeeth,
+            orientation: 'yz',
+            lod: 1,
+            style,
+          }),
+          -(rGear + gearT * 0.45),
+          gearY,
+          0,
+        ),
+      );
+    }
+
+    assembly.addPart({
+      partId: 'bottle-steampunk-collars',
+      parentId: 'body',
+      label: 'Victorian Brass Neck & Foot Collars',
+      materialSlot: 'brass-trim',
+      pivot: [0, metrics.neckStartY, 0],
+      mesh: mergeMeshes(brassCollarMeshes),
+      material: applyConditionToMaterial(
+        createSteampunkMaterial('aged-brass', { tintSeed: bodySeed ^ 0x22c }),
+        condition,
+      ),
+    });
+
+    if (isComponentInstanceEnabled(recipe, 'pressure-gauge', false) && metrics.bodyRadius >= 0.028) {
+      const gaugeR = clamp(
+        readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', metrics.bodyRadius * 0.28),
+        0.008,
+        metrics.bodyRadius * 0.42,
+      );
+      const gaugeY = metrics.shoulderStartY * 0.62;
+      const rGauge = evaluateOuterRadius(gaugeY, p.profile, metrics, isPlastic);
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        includeStem: false,
+        lod: 1,
+        style,
+      });
+      assembly.addPart({
+        partId: 'bottle-steampunk-gauge-housing',
+        parentId: 'body',
+        label: 'Alchemical Micro-Pressure Gauge Housing',
+        materialSlot: 'brass-trim',
+        pivot: [0, gaugeY, rGauge],
+        mesh: translateMesh(gauge.housingMesh, 0, gaugeY, rGauge - 0.001),
+        material: applyConditionToMaterial(
+          createSteampunkMaterial('aged-brass', { tintSeed: bodySeed ^ 0x51a }),
+          condition,
+        ),
+      });
+      assembly.addPart({
+        partId: 'bottle-steampunk-gauge-dial',
+        parentId: 'bottle-steampunk-gauge-housing',
+        label: 'Alchemical Micro-Pressure Gauge Dial',
+        materialSlot: 'gauge',
+        pivot: [0, gaugeY, rGauge],
+        mesh: translateMesh(gauge.dialMesh, 0, gaugeY, rGauge - 0.001),
+        material: createSteampunkMaterial('gauge-dial', { tintSeed: bodySeed ^ 0x51b }),
+      });
+    }
+
+    const pipeR = clamp(metrics.bodyRadius * 0.065, 0.0022, 0.0046);
+    const yBot = Math.max(metrics.heelHeight * 2.2, metrics.shoulderStartY * 0.45);
+    const yTop = metrics.neckStartY;
+    const rBot = evaluateOuterRadius(yBot, p.profile, metrics, isPlastic);
+    const outX = Math.max(metrics.bodyRadius, rBot) + pipeR * 3.2;
+    const copperPipe = buildTubeComponent({
+      points: [
+        [rBot - 0.001, yBot, 0],
+        [outX, yBot, 0],
+        [outX, yTop, 0],
+        [rNeck - 0.001, yTop, 0],
+      ],
+      pipeRadiusMeters: pipeR,
+      bendRadiusMeters: Math.max(0.006, pipeR * 2.2),
+      addEndCollars: false,
+      lod: 1,
+      style,
+    });
+    assembly.addPart({
+      partId: 'bottle-steampunk-coil',
+      parentId: 'body',
+      label: 'Burnished Copper Alchemical Condenser Tube',
+      materialSlot: 'copper',
+      pivot: [outX, (yBot + yTop) * 0.5, 0],
+      mesh: copperPipe,
+      material: applyConditionToMaterial(
+        createSteampunkMaterial('burnished-copper', { tintSeed: bodySeed ^ 0x33d }),
+        condition,
+      ),
     });
   }
 

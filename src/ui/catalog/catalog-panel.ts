@@ -43,14 +43,24 @@ function formatSavedPresetMeta(preset: SavedUserPreset): string {
     }
     return `${fam} · ${ms.diagonalInches}" (${ms.aspectRatio})`;
   }
-  return `${fam} · LOD${preset.recipe.lod} · ${preset.recipe.style}`;
+  return `${fam} · ${preset.recipe.designStyle} · ${preset.recipe.artisticStyle} · LOD${preset.recipe.lod}`;
 }
+
+export type PresetDesignFilter = 'all' | 'neutral' | 'atompunk' | 'steampunk';
+
+const DESIGN_BADGE_LABELS_PT: Readonly<Record<string, string>> = {
+  neutral: 'Neutro',
+  atompunk: 'Atompunk',
+  steampunk: 'Steampunk',
+};
 
 export interface ModelsTabOptions {
   readonly registry: CommandRegistry;
   readonly snapshot: StudioSessionSnapshot;
   readonly presetThumbnails: ReadonlyMap<string, string>;
   readonly isSeedOpen: boolean;
+  readonly designFilter?: PresetDesignFilter;
+  readonly onChangeDesignFilter?: (filter: PresetDesignFilter) => void;
   readonly onToggleSeed: () => void;
   readonly onFeedback: (message: string) => void;
   readonly onOpenSavePreset?: () => void;
@@ -67,6 +77,8 @@ export function renderModelsTabContent(
     snapshot,
     presetThumbnails,
     isSeedOpen,
+    designFilter = 'all',
+    onChangeDesignFilter,
     onToggleSeed,
     onFeedback,
     onOpenSavePreset,
@@ -288,7 +300,11 @@ export function renderModelsTabContent(
   container.appendChild(savedSection);
 
   // 3. Modelos prontos (2-column visual card gallery with real 3D transparent thumbnails)
-  const presets = listPresetsForFamily(snapshot.activeFamilyId);
+  const allPresets = listPresetsForFamily(snapshot.activeFamilyId);
+  const presets =
+    designFilter === 'all'
+      ? allPresets
+      : allPresets.filter((p) => p.designStyle === designFilter);
   const presetSection = createEl('section', 'space-y-2.5');
   const presetHeader = createEl('div', 'flex items-center justify-between');
   presetHeader.append(
@@ -296,10 +312,40 @@ export function renderModelsTabContent(
     createEl(
       'span',
       'text-[11px] text-slate-400 dark:text-slate-500 tabular-nums',
-      `${presets.length} variações`,
+      `${presets.length} de ${allPresets.length}`,
     ),
   );
   presetSection.appendChild(presetHeader);
+
+  if (onChangeDesignFilter) {
+    const filterRow = createEl('div', 'grid grid-cols-4 gap-1');
+    filterRow.setAttribute('role', 'group');
+    filterRow.setAttribute('aria-label', 'Filtrar modelos prontos por design');
+    const filterItems: readonly { id: PresetDesignFilter; label: string }[] = [
+      { id: 'all', label: 'Todos' },
+      { id: 'neutral', label: 'Neutro' },
+      { id: 'atompunk', label: 'Atompunk' },
+      { id: 'steampunk', label: 'Steampunk' },
+    ];
+    for (const item of filterItems) {
+      const isSelected = designFilter === item.id;
+      const btn = createEl(
+        'button',
+        `px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer truncate ${
+          isSelected
+            ? 'border-[#0f6858] dark:border-teal-400 bg-[#e9f5f2] dark:bg-teal-950/50 text-[#0f6858] dark:text-teal-200'
+            : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a202c] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+        }`,
+        item.label,
+      );
+      btn.type = 'button';
+      btn.setAttribute('data-design-filter', item.id);
+      btn.setAttribute('aria-pressed', String(isSelected));
+      btn.addEventListener('click', () => onChangeDesignFilter(item.id));
+      filterRow.appendChild(btn);
+    }
+    presetSection.appendChild(filterRow);
+  }
 
   const presetGrid = createEl('div', 'grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2.5');
   for (const preset of presets) {
@@ -374,6 +420,15 @@ export function renderModelsTabContent(
       preset.description,
     );
     meta.append(nameEl, descEl);
+    if (preset.designStyle !== 'neutral') {
+      meta.appendChild(
+        createEl(
+          'div',
+          'text-[10px] font-semibold uppercase tracking-wider text-[#0f6858] dark:text-teal-400 mt-1',
+          DESIGN_BADGE_LABELS_PT[preset.designStyle] ?? preset.designStyle,
+        ),
+      );
+    }
 
     card.append(stage, meta);
     card.addEventListener('click', () => {

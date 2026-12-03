@@ -40,11 +40,23 @@ describe('Foundation: Headless Agent Command Registry & Session Transactions', (
   const expectedCommands = [
     'catalog.list',
     'family.describe',
+    'design.list',
+    'design.describe',
+    'design.compatibility',
+    'archetype.list',
+    'component.list',
+    'component.describe',
+    'component.attach',
+    'component.remove',
+    'component.toggle',
     'preset.list',
     'preset.apply',
     'recipe.create',
     'recipe.validate',
     'recipe.patch',
+    'recipe.switchDesign',
+    'recipe.resolve',
+    'recipe.migrate',
     'recipe.randomize',
     'recipe.import',
     'asset.generate',
@@ -113,13 +125,13 @@ describe('Foundation: Headless Agent Command Registry & Session Transactions', (
     assert.equal(agent.registry.dispatch('recipe.validate', { recipe: 'not-an-object' }).ok, false);
     assert.equal(
       agent.registry.dispatch('recipe.validate', {
-        recipe: { ...currentRecipe, style: 'retro-ps1' },
+        recipe: { ...currentRecipe, artisticStyle: 'retro-ps1' },
       }).ok,
       true,
     );
     assert.equal(
       agent.registry.dispatch('recipe.validate', {
-        recipe: { ...currentRecipe, style: 'hand-painted' },
+        recipe: { ...currentRecipe, artisticStyle: 'hand-painted' },
       }).ok,
       false,
     );

@@ -5,7 +5,39 @@ import type { MaterialLibrary } from '../materials/material-library';
 export interface BuiltAssetObject {
   readonly root: THREE.Group;
   readonly geometries: readonly THREE.BufferGeometry[];
+  readonly meshesByPartId: ReadonlyMap<string, THREE.Mesh>;
+  readonly geometrySignature: string;
   readonly dispose: () => void;
+}
+
+export function computeAssetGeometrySignature(asset: AssetResult): string {
+  const tokens: string[] = [asset.recipe.generatorId];
+  for (const part of asset.parts) {
+    const pos = part.mesh.positions;
+    const midIdx = Math.floor(pos.length / 6) * 3;
+    const lastIdx = Math.max(0, pos.length - 3);
+    tokens.push(
+      [
+        part.partId,
+        part.parentId ?? '',
+        pos.length,
+        part.mesh.indices.length,
+        part.bounds.min.map((v) => Math.round(v * 1e5)).join(','),
+        part.bounds.max.map((v) => Math.round(v * 1e5)).join(','),
+        part.pivot.map((v) => Math.round(v * 1e5)).join(','),
+        Math.round((pos[0] ?? 0) * 1e5),
+        Math.round((pos[1] ?? 0) * 1e5),
+        Math.round((pos[2] ?? 0) * 1e5),
+        Math.round((pos[midIdx] ?? 0) * 1e5),
+        Math.round((pos[midIdx + 1] ?? 0) * 1e5),
+        Math.round((pos[midIdx + 2] ?? 0) * 1e5),
+        Math.round((pos[lastIdx] ?? 0) * 1e5),
+        Math.round((pos[lastIdx + 1] ?? 0) * 1e5),
+        Math.round((pos[lastIdx + 2] ?? 0) * 1e5),
+      ].join(':'),
+    );
+  }
+  return tokens.join('|');
 }
 
 export function createBufferGeometryFromPart(part: AssetPart): THREE.BufferGeometry {
@@ -19,6 +51,46 @@ export function createBufferGeometryFromPart(part: AssetPart): THREE.BufferGeome
   return geometry;
 }
 
+export function updateThreeAssetMaterialsInPlace(
+  built: BuiltAssetObject,
+  asset: AssetResult,
+  materials: MaterialLibrary,
+  wireframe: boolean,
+  selectedPartId: string | null,
+): boolean {
+  if (
+    built.meshesByPartId.size !== asset.parts.length ||
+    built.geometrySignature !== computeAssetGeometrySignature(asset)
+  ) {
+    return false;
+  }
+
+  for (const part of asset.parts) {
+    const mesh = built.meshesByPartId.get(part.partId);
+    if (!mesh) {
+      return false;
+    }
+    const isHighlighted = selectedPartId !== null && part.partId === selectedPartId;
+    const isTranslucent = part.material.opacity !== undefined && part.material.opacity < 0.99;
+    mesh.material = materials.getMaterial(
+      part.material,
+      asset.recipe.artisticStyle,
+      wireframe,
+      isHighlighted,
+    );
+    mesh.renderOrder = isTranslucent ? 3 : 1;
+    mesh.receiveShadow = !isTranslucent;
+    mesh.userData = {
+      partId: part.partId,
+      label: part.label,
+      materialSlot: part.materialSlot,
+    };
+  }
+
+  built.root.name = `${asset.recipe.generatorId}:${asset.recipe.seed}`;
+  return true;
+}
+
 export function buildThreeAssetGroup(
   asset: AssetResult,
   materials: MaterialLibrary,
@@ -28,6 +100,7 @@ export function buildThreeAssetGroup(
   const root = new THREE.Group();
   root.name = `${asset.recipe.generatorId}:${asset.recipe.seed}`;
   const geometries: THREE.BufferGeometry[] = [];
+  const meshesByPartId = new Map<string, THREE.Mesh>();
 
   for (const part of asset.parts) {
     const geometry = createBufferGeometryFromPart(part);
@@ -35,7 +108,12 @@ export function buildThreeAssetGroup(
 
     const isHighlighted = selectedPartId !== null && part.partId === selectedPartId;
     const isTranslucent = part.material.opacity !== undefined && part.material.opacity < 0.99;
-    const material = materials.getMaterial(part.material, asset.recipe.style, wireframe, isHighlighted);
+    const material = materials.getMaterial(
+      part.material,
+      asset.recipe.artisticStyle,
+      wireframe,
+      isHighlighted,
+    );
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = part.partId;
     // Opaque interior fill, caps, and exterior labels render first (depthWrite=true),
@@ -48,12 +126,15 @@ export function buildThreeAssetGroup(
       label: part.label,
       materialSlot: part.materialSlot,
     };
+    meshesByPartId.set(part.partId, mesh);
     root.add(mesh);
   }
 
   return {
     root,
     geometries,
+    meshesByPartId,
+    geometrySignature: computeAssetGeometrySignature(asset),
     dispose: () => {
       for (const geo of geometries) {
         geo.dispose();

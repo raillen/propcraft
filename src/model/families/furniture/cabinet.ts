@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -510,7 +511,8 @@ export interface CabinetPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<CabinetParameters>;
 }
@@ -520,7 +522,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Armário neutro fechado de 2 portas e 1 prateleira em acabamento fosco sem desgaste, pronto para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-base-neutral',
     parameters: {
       widthMeters: 1.0,
@@ -551,7 +554,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'wardrobe-classic',
     name: 'Roupeiro Clássico (2 Portas)',
     description: 'Roupeiro 1.20 × 0.55 × 1.80 m em nogueira escura com 2 portas molduradas, puxadores em latão e 2 prateleiras.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-wardrobe-classic',
     parameters: {
       widthMeters: 1.2,
@@ -582,7 +586,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'kitchen-base-cabinet',
     name: 'Armário de Cozinha (2 Portas + Gaveta)',
     description: 'Módulo de cozinha 0.90 × 0.55 × 0.85 m laqueado verde-sálvia com 2 portas superiores, 1 gaveta inferior e tampo.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-kitchen-base',
     parameters: {
       widthMeters: 0.9,
@@ -613,7 +618,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'office-file-cabinet',
     name: 'Arquivo de Escritório (1 Porta)',
     description: 'Armário metálico vertical 0.60 × 0.45 × 1.30 m com 1 porta articulada e 3 prateleiras internas para pastas.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-office-file',
     parameters: {
       widthMeters: 0.6,
@@ -644,7 +650,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'open-showcase-wardrobe',
     name: 'Armário Aberto (Portas + Gavetas)',
     description: 'Armário em carvalho claro 1.30 × 0.56 × 1.90 m demonstrando portas abertas a 62° e 2 gavetas inferiores estendidas.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-open-showcase',
     parameters: {
       widthMeters: 1.3,
@@ -675,7 +682,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'credenza-four-door',
     name: 'Buffet / Aparador (4 Portas)',
     description: 'Aparador baixo de 1.80 × 0.48 × 0.84 m em branco acetinado e ferro preto com 4 folhas articuladas.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-credenza-4',
     parameters: {
       widthMeters: 1.8,
@@ -706,7 +714,8 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
     id: 'retrofuturist-console',
     name: 'Armário Console Retrofuturista',
     description: 'Console modular Space-Age 1.32 × 0.50 × 1.18 m com 2 portas, 2 gavetas, pés cônicos cromados, moldura frontal e detalhes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'cabinet-retrofuturist-console',
     parameters: {
       widthMeters: 1.32,
@@ -733,6 +742,38 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-clockwork-cabinet',
+    name: 'Armário Relojoeiro Steampunk',
+    description: 'Armário vitoriano de oficina 1.24 × 0.48 × 1.26 m em mogno escuro com cantoneiras rebitadas de latão, pés torneados, engrenagens laterais e manômetro.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'cabinet-steampunk-clockwork',
+    parameters: {
+      widthMeters: 1.24,
+      heightMeters: 1.26,
+      depthMeters: 0.48,
+      panelThicknessMeters: 0.022,
+      doorCount: 2,
+      drawerCount: 3,
+      shelfCount: 2,
+      gapMeters: 0.003,
+      doorAngleDegrees: 0,
+      drawerExtensionRatio: 0,
+      carcassMaterial: 'wood-dark',
+      carcassColor: '#4e2e1b',
+      frontMaterial: 'wood-dark',
+      frontColor: '#5c3620',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      carcassRoughness: 0.44,
+      hardwareMetalness: 0.9,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.05,
+    },
+  },
 ];
 
 export function createDefaultCabinetRecipe(
@@ -744,15 +785,14 @@ export function createDefaultCabinetRecipe(
     ? ({ ...CABINET_DEFAULT_PARAMETERS, ...showcase.parameters } as CabinetParameters)
     : { ...CABINET_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: CABINET_GENERATOR_ID,
     generatorVersion: CABINET_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'wardrobe-classic',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

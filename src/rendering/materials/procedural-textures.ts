@@ -813,6 +813,184 @@ export function buildProceduralTextureSet(
       albedoCtx.ellipse(0, 0, planetR * 1.68, planetR * 0.42, 0, 0, Math.PI);
       albedoCtx.stroke();
       albedoCtx.restore();
+    } else if (pattern === 'steampunk-clockwork') {
+      // Victorian difference-engine phosphor emerald CRT displaying interlocking gear schematics
+      const bgGrad = albedoCtx.createRadialGradient(
+        size * 0.5,
+        size * 0.5,
+        size * 0.08,
+        size * 0.5,
+        size * 0.5,
+        size * 0.72,
+      );
+      bgGrad.addColorStop(0, '#174c31');
+      bgGrad.addColorStop(0.65, '#0d311f');
+      bgGrad.addColorStop(1, '#061a10');
+      albedoCtx.fillStyle = bgGrad;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Fine phosphor drafting grid
+      albedoCtx.strokeStyle = 'rgba(84, 232, 146, 0.14)';
+      albedoCtx.lineWidth = 1;
+      for (let g = 16; g < size; g += 16) {
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(g, 12);
+        albedoCtx.lineTo(g, size - 12);
+        albedoCtx.stroke();
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(12, g);
+        albedoCtx.lineTo(size - 12, g);
+        albedoCtx.stroke();
+      }
+
+      // Technical outer border + corner ticks
+      albedoCtx.strokeStyle = '#6cf0a2';
+      albedoCtx.lineWidth = 2;
+      albedoCtx.strokeRect(12, 12, size - 24, size - 24);
+      albedoCtx.strokeStyle = 'rgba(108, 240, 162, 0.45)';
+      albedoCtx.lineWidth = 1;
+      albedoCtx.strokeRect(17, 17, size - 34, size - 34);
+
+      // Helper to draw a crisp technical schematic gear
+      const drawSchematicGear = (
+        gx: number,
+        gy: number,
+        outerR: number,
+        teeth: number,
+        phase: number,
+      ): void => {
+        const innerR = outerR * 0.82;
+        const hubR = outerR * 0.28;
+        albedoCtx.strokeStyle = '#80ffb2';
+        albedoCtx.lineWidth = 2;
+        albedoCtx.beginPath();
+        for (let t = 0; t < teeth; t += 1) {
+          const a0 = phase + (t / teeth) * Math.PI * 2;
+          const a1 = phase + ((t + 0.35) / teeth) * Math.PI * 2;
+          const a2 = phase + ((t + 0.5) / teeth) * Math.PI * 2;
+          const a3 = phase + ((t + 0.85) / teeth) * Math.PI * 2;
+          const x0 = gx + Math.cos(a0) * innerR;
+          const y0 = gy + Math.sin(a0) * innerR;
+          if (t === 0) albedoCtx.moveTo(x0, y0);
+          else albedoCtx.lineTo(x0, y0);
+          albedoCtx.lineTo(gx + Math.cos(a1) * outerR, gy + Math.sin(a1) * outerR);
+          albedoCtx.lineTo(gx + Math.cos(a2) * outerR, gy + Math.sin(a2) * outerR);
+          albedoCtx.lineTo(gx + Math.cos(a3) * innerR, gy + Math.sin(a3) * innerR);
+        }
+        albedoCtx.closePath();
+        albedoCtx.stroke();
+
+        // Inner ring & spokes
+        albedoCtx.strokeStyle = 'rgba(128, 255, 178, 0.72)';
+        albedoCtx.lineWidth = 1.5;
+        albedoCtx.beginPath();
+        albedoCtx.arc(gx, gy, outerR * 0.64, 0, Math.PI * 2);
+        albedoCtx.stroke();
+        albedoCtx.beginPath();
+        albedoCtx.arc(gx, gy, hubR, 0, Math.PI * 2);
+        albedoCtx.stroke();
+        for (let s = 0; s < 5; s += 1) {
+          const sa = phase + (s / 5) * Math.PI * 2;
+          albedoCtx.beginPath();
+          albedoCtx.moveTo(gx + Math.cos(sa) * hubR, gy + Math.sin(sa) * hubR);
+          albedoCtx.lineTo(gx + Math.cos(sa) * (outerR * 0.64), gy + Math.sin(sa) * (outerR * 0.64));
+          albedoCtx.stroke();
+        }
+      };
+
+      // Interlocking triple clockwork assembly
+      drawSchematicGear(size * 0.42, size * 0.52, 52, 14, 0.15);
+      drawSchematicGear(size * 0.71, size * 0.36, 30, 10, 0.42);
+      drawSchematicGear(size * 0.69, size * 0.69, 26, 9, 0.25);
+
+      // Drafting callout lines & calibration bars
+      albedoCtx.fillStyle = '#8ef8b8';
+      albedoCtx.fillRect(24, 26, 62, 5);
+      albedoCtx.fillStyle = 'rgba(142, 248, 184, 0.55)';
+      albedoCtx.fillRect(24, 36, 44, 3);
+      albedoCtx.fillRect(24, size - 34, 78, 4);
+      albedoCtx.fillRect(size - 78, size - 34, 52, 4);
+
+      // Subtle CRT scanlines
+      albedoCtx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      for (let sy = 0; sy < size; sy += 3) {
+        albedoCtx.fillRect(0, sy, size, 1.1);
+      }
+    } else if (pattern === 'pressure-gauge') {
+      // Aged ivory Victorian steam pressure gauge dial with radial ticks, red danger arc, and needle
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const rad = size * 0.46;
+
+      const faceGrad = albedoCtx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
+      faceGrad.addColorStop(0, '#f5ecd4');
+      faceGrad.addColorStop(0.75, '#e7d7b3');
+      faceGrad.addColorStop(1, '#c4ad80');
+      albedoCtx.fillStyle = faceGrad;
+      albedoCtx.fillRect(0, 0, size, size);
+
+      // Subtle aged parchment border ring
+      albedoCtx.strokeStyle = '#3d2e1e';
+      albedoCtx.lineWidth = 4;
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, rad * 0.92, 0, Math.PI * 2);
+      albedoCtx.stroke();
+
+      albedoCtx.strokeStyle = '#6c5234';
+      albedoCtx.lineWidth = 1.6;
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, rad * 0.78, Math.PI * 0.75, Math.PI * 2.25);
+      albedoCtx.stroke();
+
+      // Red overpressure warning arc (upper-right quadrant)
+      albedoCtx.strokeStyle = '#a83224';
+      albedoCtx.lineWidth = 7;
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, rad * 0.84, Math.PI * 1.9, Math.PI * 2.25);
+      albedoCtx.stroke();
+
+      // Major & minor calibration tick marks around 270 deg sweep
+      for (let i = 0; i <= 24; i += 1) {
+        const ang = Math.PI * 0.75 + (i / 24) * (Math.PI * 1.5);
+        const isMajor = i % 4 === 0;
+        const r0 = rad * (isMajor ? 0.66 : 0.75);
+        const r1 = rad * 0.89;
+        albedoCtx.strokeStyle = i >= 20 ? '#96281c' : '#241c15';
+        albedoCtx.lineWidth = isMajor ? 3.2 : 1.6;
+        albedoCtx.beginPath();
+        albedoCtx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        albedoCtx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        albedoCtx.stroke();
+      }
+
+      // Lower PSI / BAR decorative plate bar
+      albedoCtx.fillStyle = '#3a2b1d';
+      albedoCtx.fillRect(cx - 26, cy + rad * 0.36, 52, 5);
+      albedoCtx.fillStyle = 'rgba(58, 43, 29, 0.55)';
+      albedoCtx.fillRect(cx - 18, cy + rad * 0.48, 36, 3);
+
+      // Victorian spade indicator needle pointing into active pressure band (~1:30 o'clock)
+      const needleAng = -Math.PI * 0.28;
+      albedoCtx.save();
+      albedoCtx.translate(cx, cy);
+      albedoCtx.rotate(needleAng);
+      albedoCtx.fillStyle = '#1b1612';
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(-rad * 0.22, -4.5);
+      albedoCtx.lineTo(rad * 0.74, 0);
+      albedoCtx.lineTo(-rad * 0.22, 4.5);
+      albedoCtx.closePath();
+      albedoCtx.fill();
+      albedoCtx.restore();
+
+      // Central brass pivot boss
+      albedoCtx.fillStyle = '#b48738';
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx, cy, rad * 0.12, 0, Math.PI * 2);
+      albedoCtx.fill();
+      albedoCtx.strokeStyle = '#2c2014';
+      albedoCtx.lineWidth = 2;
+      albedoCtx.stroke();
     }
     // Display glass is optically smooth (flat neutral bump & low uniform roughness)
     bumpCtx.fillStyle = 'rgb(128,128,128)';

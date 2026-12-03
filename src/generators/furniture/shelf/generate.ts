@@ -18,19 +18,36 @@ import {
 } from '../../../model/assets/contract';
 import {
   computeShelfLayoutMetrics,
+  SHELF_DEFAULT_PARAMETERS,
   SHELF_GENERATOR_ID,
   SHELF_GENERATOR_VERSION,
   type ShelfParameters,
 } from '../../../model/families/furniture/shelf';
+import {
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
-  buildChromePerimeterBezelMesh,
   buildTaperedChromeConeFootMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  buildTurnedVictorianFootMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -109,7 +126,9 @@ export function generateShelfAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
   const metrics = computeShelfLayoutMetrics(p);
 
@@ -120,7 +139,13 @@ export function generateShelfAsset(
   const backThick = p.hasBackPanel ? Math.min(0.01, t * 0.4) : 0;
   const bevel = lod === 0 ? Math.min(0.004, t * 0.16) : lod === 1 ? Math.min(0.002, t * 0.1) : 0;
 
-  const isRetroFuturist = style === 'retro-futurist';
+  const isRetroFuturist = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const frameOverride = resolveDesignSlotOverride(recipe, 'frame');
+  const backingOverride = resolveDesignSlotOverride(recipe, 'backing');
+  const hardwareOverride = resolveDesignSlotOverride(recipe, 'hardware');
+  const panelOverride = resolveDesignSlotOverride(recipe, 'panel');
+
   const frameRng = createComponentRng(recipe.seed, SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION, 'shelf.frame');
   const rawFrameMat = buildMaterialSpec(
     p.frameMaterial,
@@ -131,10 +156,27 @@ export function generateShelfAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
-  const frameMat = harmonizeRetroFuturistMaterial(
-    style,
-    p.frameStyle === 'industrial' ? 'chrome-trim' : 'cream-shell',
-    rawFrameMat,
+  const frameMat = harmonizeSteampunkMaterial(
+    designStyle,
+    p.frameStyle === 'industrial' ? 'cast-iron' : 'mahogany-wood',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      p.frameStyle === 'industrial' ? 'chrome-trim' : 'cream-shell',
+      rawFrameMat,
+      {
+        defaultBaseColor: SHELF_DEFAULT_PARAMETERS.frameColor,
+        defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+        ...(isSteampunk ? {} : { condition, ...(frameOverride ? { slotOverride: frameOverride } : {}) }),
+      },
+    ),
+    isSteampunk
+      ? {
+          defaultBaseColor: SHELF_DEFAULT_PARAMETERS.frameColor,
+          defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+          condition,
+          ...(frameOverride ? { slotOverride: frameOverride } : {}),
+        }
+      : undefined,
   );
 
   const rawBackingMat = buildMaterialSpec(
@@ -146,7 +188,23 @@ export function generateShelfAsset(
     'vertical',
     frameRng.nextInt(1, 9999),
   );
-  const backingMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', rawBackingMat);
+  const backingMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', rawBackingMat, {
+      defaultBaseColor: SHELF_DEFAULT_PARAMETERS.backingColor,
+      defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? {} : { condition, ...(backingOverride ? { slotOverride: backingOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: SHELF_DEFAULT_PARAMETERS.backingColor,
+          defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+          condition,
+          ...(backingOverride ? { slotOverride: backingOverride } : {}),
+        }
+      : undefined,
+  );
 
   const hwDesc = getMaterialPresetDescriptor(p.hardwareMaterial);
   const rawHardwareMat = buildMaterialSpec(
@@ -158,7 +216,23 @@ export function generateShelfAsset(
     'horizontal',
     frameRng.nextInt(1, 9999),
   );
-  const hardwareMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', rawHardwareMat);
+  const hardwareMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', rawHardwareMat, {
+      defaultBaseColor: SHELF_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? {} : { condition, ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: SHELF_DEFAULT_PARAMETERS.hardwareColor,
+          defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+          condition,
+          ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}),
+        }
+      : undefined,
+  );
 
   // Compute upright X centers (columnCount + 1 verticals spanning -halfW..+halfW)
   const uprightCentersX: number[] = [];
@@ -183,7 +257,9 @@ export function generateShelfAsset(
     const leftX = uprightCentersX[0] ?? -halfW + uprightT * 0.5;
     const rightX = uprightCentersX[uprightCentersX.length - 1] ?? halfW - uprightT * 0.5;
     const useRetroFeet = isRetroFuturist && p.baseClearanceMeters >= 0.04;
-    const sideBottomY = useRetroFeet ? p.baseClearanceMeters : 0;
+    const useSteampunkFeet = isSteampunk && p.baseClearanceMeters >= 0.04;
+    const useRaisedFeet = useRetroFeet || useSteampunkFeet;
+    const sideBottomY = useRaisedFeet ? p.baseClearanceMeters : 0;
     const sideHeight = p.heightMeters - sideBottomY;
 
     builder.addPart({
@@ -251,6 +327,31 @@ export function generateShelfAsset(
           }),
         ]),
       });
+    } else if (useSteampunkFeet) {
+      const footX = Math.max(0.06, halfW - uprightT * 1.4);
+      const footZ = Math.max(0.05, halfD - Math.max(0.032, uprightT * 1.4));
+      const footR = Math.min(0.026, Math.max(0.015, uprightT * 0.85));
+      const singleFoot = buildTurnedVictorianFootMesh({
+        topRadiusMeters: footR,
+        bottomRadiusMeters: footR * 0.72,
+        heightMeters: p.baseClearanceMeters + 0.004,
+        yBottomMeters: 0,
+        lod,
+        style,
+      });
+      builder.addPart({
+        partId: 'shelf-feet',
+        parentId: null,
+        label: 'Turned Victorian Brass Bun Feet',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: mergeMeshes([
+          translateMesh(singleFoot, -footX, 0, footZ),
+          translateMesh(singleFoot, footX, 0, footZ),
+          translateMesh(singleFoot, -footX, 0, -footZ),
+          translateMesh(singleFoot, footX, 0, -footZ),
+        ]),
+      });
     } else if (p.baseClearanceMeters > 0.004) {
       // Recessed toe-kick plinth skirt when baseClearanceMeters > 0
       const innerSpanW = p.widthMeters - uprightT * 2;
@@ -292,33 +393,39 @@ export function generateShelfAsset(
 
     if (isRetroFuturist && lod < 2) {
       const bodyH = p.heightMeters - sideBottomY;
-      const frontBezel = translateMesh(
-        buildChromePerimeterBezelMesh({
-          widthMeters: p.widthMeters,
-          spanMeters: bodyH,
-          trimThicknessMeters: Math.max(0.007, uprightT * 0.34),
-          trimDepthMeters: 0.009,
-          cornerRadiusMeters: Math.min(0.05, uprightT * 1.4),
-          orientation: 'xy',
-          lod,
-          style,
-        }),
-        0,
-        sideBottomY + bodyH * 0.5,
-        halfD - 0.004,
-      );
-      builder.addPart({
-        partId: 'shelf-chrome-bezel',
-        parentId: null,
-        label: 'Space-Age Chrome Front Bezel',
-        materialSlot: 'hardware',
-        material: hardwareMat,
-        mesh: frontBezel,
-      });
+      if (isComponentInstanceEnabled(recipe, 'perimeter-trim', true)) {
+        const trimW = readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.007, uprightT * 0.34));
+        const trimD = readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.009);
+        const trimProfile = readComponentParamString(recipe, 'perimeter-trim', 'profile', 'rounded') as 'flat' | 'rounded' | 'beveled';
+        const frontBezel = translateMesh(
+          buildPerimeterTrimComponent({
+            widthMeters: p.widthMeters,
+            spanMeters: bodyH,
+            trimThicknessMeters: Math.max(0.005, Math.min(0.025, trimW)),
+            trimDepthMeters: Math.max(0.005, Math.min(0.025, trimD)),
+            cornerRadiusMeters: Math.min(0.05, uprightT * 1.4),
+            profile: trimProfile,
+            orientation: 'xy',
+            lod,
+            style,
+          }),
+          0,
+          sideBottomY + bodyH * 0.5,
+          halfD - 0.004,
+        );
+        builder.addPart({
+          partId: 'shelf-chrome-bezel',
+          parentId: null,
+          label: 'Space-Age Chrome Front Bezel',
+          materialSlot: 'hardware',
+          material: hardwareMat,
+          mesh: frontBezel,
+        });
+      }
 
       if (p.depthMeters >= 0.22 && bodyH >= 0.45) {
         const podY = sideBottomY + bodyH * 0.74;
-        const cluster = buildAmberLightClusterMesh({
+        const cluster = buildLightStripComponent({
           orientation: 'vertical',
           slotCount: 3,
           slotLengthMeters: Math.min(0.085, bodyH * 0.13),
@@ -349,6 +456,87 @@ export function generateShelfAsset(
             translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, -Math.PI * 0.5, 0), -halfW + 0.001, podY, 0),
             translateMesh(rotateMeshEulerXYZ(cluster.glowLensMesh, 0, Math.PI * 0.5, 0), halfW - 0.001, podY, 0),
           ]),
+        });
+      }
+    }
+
+    if (isSteampunk && lod < 2) {
+      const bodyH = p.heightMeters - sideBottomY;
+      const brassParts: MeshData[] = [
+        buildRivetedCornerBracketsMesh({
+          widthMeters: p.widthMeters,
+          heightMeters: bodyH,
+          depthMeters: p.depthMeters,
+          yBottomMeters: sideBottomY,
+          bracketLengthMeters: Math.min(0.11, Math.min(p.widthMeters, bodyH) * 0.14),
+          thicknessMeters: 0.005,
+        }),
+      ];
+      if (isComponentInstanceEnabled(recipe, 'side-gears', true) && p.depthMeters >= 0.22 && bodyH >= 0.45) {
+        const gearTeeth = Math.max(6, Math.min(48, Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10))));
+        const gearR = Math.min(0.09, Math.max(0.03, readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', Math.min(0.075, p.depthMeters * 0.22))));
+        const gearThick = Math.max(0.006, Math.min(0.025, readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.01)));
+        const smallR = gearR * 0.62;
+        const gy = sideBottomY + bodyH * 0.72;
+        const pairDist = (gearR + smallR) * 0.88;
+        brassParts.push(
+          translateMesh(
+            buildGearComponent({
+              outerRadiusMeters: gearR,
+              thicknessMeters: gearThick,
+              teethCount: gearTeeth,
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            -halfW - 0.006,
+            gy,
+            pairDist * 0.35,
+          ),
+          translateMesh(
+            buildGearComponent({
+              outerRadiusMeters: smallR,
+              thicknessMeters: gearThick * 0.9,
+              teethCount: Math.max(6, Math.round(gearTeeth * 0.7)),
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            -halfW - 0.007,
+            gy + gearR * 0.48,
+            -pairDist * 0.45,
+          ),
+        );
+      }
+      builder.addPart({
+        partId: 'shelf-steampunk-brass',
+        parentId: null,
+        label: 'Victorian Brass Corner Brackets & Clockwork Gears',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: mergeMeshes(brassParts),
+      });
+
+      if (bodyH >= 0.45) {
+        const pipeX = halfW + 0.015;
+        builder.addPart({
+          partId: 'shelf-steampunk-pipe',
+          parentId: null,
+          label: 'Burnished Copper Side Steam Pipe',
+          materialSlot: 'copper',
+          material: createSteampunkMaterial('burnished-copper'),
+          mesh: buildTubeComponent({
+            points: [
+              [halfW - 0.002, sideBottomY + bodyH * 0.14, 0],
+              [pipeX, sideBottomY + bodyH * 0.14, 0],
+              [pipeX, sideBottomY + bodyH * 0.86, 0],
+              [halfW - 0.002, sideBottomY + bodyH * 0.86, 0],
+            ],
+            pipeRadiusMeters: 0.009,
+            addEndCollars: true,
+            lod,
+            style,
+          }),
         });
       }
     }
@@ -461,6 +649,62 @@ export function generateShelfAsset(
       mesh: mergeMeshes(frameMeshes),
     });
 
+    if (isSteampunk && lod < 2) {
+      if (isComponentInstanceEnabled(recipe, 'side-gears', true)) {
+        const gearTeeth = Math.max(6, Math.min(48, Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10))));
+        const gearR = Math.min(0.085, Math.max(0.03, readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', Math.min(0.068, Math.max(0.036, p.depthMeters * 0.19)))));
+        const gearThick = Math.max(0.006, Math.min(0.025, readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.01)));
+        const gy = p.heightMeters * 0.72;
+        hardwareMeshes.push(
+          translateMesh(
+            buildGearComponent({
+              outerRadiusMeters: gearR,
+              thicknessMeters: gearThick,
+              teethCount: gearTeeth,
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            -halfW - 0.006,
+            gy,
+            0,
+          ),
+          translateMesh(
+            buildGearComponent({
+              outerRadiusMeters: gearR * 0.64,
+              thicknessMeters: gearThick * 0.9,
+              teethCount: Math.max(6, Math.round(gearTeeth * 0.7)),
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            -halfW - 0.007,
+            gy + gearR * 0.52,
+            gearR * 0.72,
+          ),
+        );
+      }
+      builder.addPart({
+        partId: 'shelf-steampunk-pipe',
+        parentId: 'industrial-frame',
+        label: 'Burnished Copper Side Steam Pipe',
+        materialSlot: 'copper',
+        material: createSteampunkMaterial('burnished-copper'),
+        mesh: buildTubeComponent({
+          points: [
+            [halfW - 0.002, p.baseClearanceMeters + 0.08, 0],
+            [halfW + 0.016, p.baseClearanceMeters + 0.08, 0],
+            [halfW + 0.016, p.heightMeters - 0.1, 0],
+            [halfW - 0.002, p.heightMeters - 0.1, 0],
+          ],
+          pipeRadiusMeters: 0.009,
+          addEndCollars: true,
+          lod,
+          style,
+        }),
+      });
+    }
+
     if (hardwareMeshes.length > 0) {
       builder.addPart({
         partId: 'frame-hardware',
@@ -494,10 +738,29 @@ export function generateShelfAsset(
     );
     const isTop = i === p.shelfCount - 1;
     const isBottom = i === 0;
-    const shelfMat = harmonizeRetroFuturistMaterial(
-      style,
-      p.frameStyle === 'industrial' && (isTop || isBottom) ? 'orange-accent' : 'cream-shell',
-      rawShelfMat,
+    const shelfMat = harmonizeSteampunkMaterial(
+      designStyle,
+      'mahogany-wood',
+      harmonizeRetroFuturistMaterial(
+        designStyle,
+        p.frameStyle === 'industrial' && (isTop || isBottom) ? 'orange-accent' : 'cream-shell',
+        rawShelfMat,
+        {
+          defaultBaseColor: SHELF_DEFAULT_PARAMETERS.panelColor,
+          defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: SHELF_DEFAULT_PARAMETERS.panelRoughness,
+          ...(isSteampunk ? {} : { condition, ...(panelOverride ? { slotOverride: panelOverride } : {}) }),
+        },
+      ),
+      isSteampunk
+        ? {
+            defaultBaseColor: SHELF_DEFAULT_PARAMETERS.panelColor,
+            defaultWear: SHELF_DEFAULT_PARAMETERS.wearRatio,
+            defaultRoughness: SHELF_DEFAULT_PARAMETERS.panelRoughness,
+            condition,
+            ...(panelOverride ? { slotOverride: panelOverride } : {}),
+          }
+        : undefined,
     );
     const sDepth = p.frameStyle === 'industrial' ? shelfDepth - uprightT * 0.25 : shelfDepth;
     const sCenterZ = p.frameStyle === 'industrial' ? shelfCenterZ : shelfCenterZ;

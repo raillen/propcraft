@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { STREET_BIN_FAMILY_DESCRIPTOR } from '../src/generators/registry';
 import { generateStreetBinAsset } from '../src/generators/street/street-bin/generate';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultStreetBinRecipe,
   STREET_BIN_DEFAULT_PARAMETERS,
@@ -15,12 +15,18 @@ import {
 
 function assertHealthyStreetBin(
   params: Partial<StreetBinParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateStreetBinAsset> {
   const base = createDefaultStreetBinRecipe(options.lod ?? 0, options.seed ?? 'bin-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...STREET_BIN_DEFAULT_PARAMETERS,
       ...params,
@@ -97,11 +103,12 @@ describe('Prop Family: street.street-bin', () => {
   });
 
   it('validates and generates all 7 official street-bin presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_BIN_PRESETS.length, 7);
+    assert.equal(STREET_BIN_PRESETS.length, 8);
     assert.equal(STREET_BIN_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_BIN_PRESETS) {
       const asset = assertHealthyStreetBin(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(

@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -587,7 +588,8 @@ export interface ChairPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<ChairParameters>;
 }
@@ -597,7 +599,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Cadeira neutra mínima (4 pernas retas, encosto liso reto, sem braços, estofamento, travessas ou ferragens) para personalizar do zero.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-base-neutral',
     parameters: {
       seatWidthMeters: 0.44,
@@ -634,7 +637,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'dining-oak',
     name: 'Classic Dining Chair',
     description: '0.45 × 0.43 m oak seat over four splayed dark walnut legs with slatted backrest and cross-stretchers.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-dining-oak',
     parameters: {
       seatWidthMeters: 0.45,
@@ -665,7 +669,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'office-ergo',
     name: 'Studio Office Chair',
     description: 'Swivel 5-star pedestal chair (0.52 m wide) with woven fabric lofted cushions, ergonomic shell, and armrests.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-office-ergo',
     parameters: {
       seatWidthMeters: 0.52,
@@ -698,7 +703,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'school-sled',
     name: 'School Sled Chair',
     description: 'Compact 0.40 m classroom chair with bent tubular steel sled runners and warm contoured plywood shell.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-school-sled',
     parameters: {
       seatWidthMeters: 0.40,
@@ -730,7 +736,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'plastic-bar-chair',
     name: 'Plastic Bar Chair (Monoblock)',
     description: 'Classic white injection-molded polypropylene sidewalk bar chair with splayed legs, molded arms, and curved back.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-plastic-bar',
     parameters: {
       seatWidthMeters: 0.46,
@@ -764,7 +771,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'iron-bar-folding-chair',
     name: 'Folding Iron Boteco Chair',
     description: 'Sidewalk bar folding steel chair with crossing tubular X-frame, pivot bolts, stamped metal seat, and curved rail back.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-iron-folding',
     parameters: {
       seatWidthMeters: 0.41,
@@ -796,7 +804,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'wood-boteco-folding-chair',
     name: 'Folding Wooden Boteco Chair',
     description: 'Traditional varnished hardwood folding terrace chair with flat-bar crossed legs and steel hinge pins.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-wood-folding',
     parameters: {
       seatWidthMeters: 0.41,
@@ -828,7 +837,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'bistro-cafe-chair',
     name: 'Parisian Bistro Chair',
     description: 'Forged iron café chair with dark forest-green leather seat cushion and graceful open rail backrest.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-bistro-paris',
     parameters: {
       seatWidthMeters: 0.43,
@@ -862,7 +872,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'lounge-leather-armchair',
     name: 'Mid-Century Leather Armchair',
     description: 'Wide reclined lounge chair with cognac lofted leather cushions, splayed walnut frame, and solid timber armrests.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-lounge-leather',
     parameters: {
       seatWidthMeters: 0.58,
@@ -897,7 +908,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'pub-bar-stool',
     name: 'High-Top Pub Bar Stool',
     description: 'Tall 0.72 m iron pedestal bar stool with brass footrest ring, low curved lumbar back, and oxblood leather cushion.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-pub-stool',
     parameters: {
       seatWidthMeters: 0.40,
@@ -929,7 +941,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'gaming-esports-pro',
     name: 'Pro Esports Gaming Chair',
     description: 'High-back racing bucket gaming chair with winged side bolsters, lumbar & neck pillows, harness grommets, 4D armrests, and 5-star swivel pedestal.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-gaming-pro',
     parameters: {
       seatWidthMeters: 0.54,
@@ -962,7 +975,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'beach-striped-aluminum',
     name: 'Coastal Striped Beach Chair',
     description: 'Lightweight brushed-aluminum folding beach chair with relaxed recline, blue-and-white striped woven canvas sling, and molded polymer armrests.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-beach-striped',
     parameters: {
       seatWidthMeters: 0.50,
@@ -996,7 +1010,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'rocking-porch-classic',
     name: 'Classic Wooden Rocking Chair',
     description: 'Heritage solid-timber porch rocking chair with gracefully curved runners, tall slatted backrest, sculpted armrests, and lower stretchers.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-rocking-porch',
     parameters: {
       seatWidthMeters: 0.52,
@@ -1030,7 +1045,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'rocking-modern-shell',
     name: 'Mid-Century Molded Rocker',
     description: 'Sculptural nursery & lounge rocking chair pairing a curved upholstered shell with splayed legs and curved warm oak runners.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-rocking-modern',
     parameters: {
       seatWidthMeters: 0.54,
@@ -1065,7 +1081,8 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
     id: 'retrofuturist-tulip',
     name: 'Poltrona Tulipa Retrofuturista',
     description: 'Poltrona Space-Age em concha creme, base tulipa cromada, estofado laranja queimado, braços curvos e detalhes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'chair-retrofuturist-tulip',
     parameters: {
       seatWidthMeters: 0.52,
@@ -1096,23 +1113,60 @@ export const CHAIR_PRESETS: readonly ChairPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-clockwork-armchair',
+    name: 'Poltrona Engrenagem Steampunk',
+    description: 'Poltrona vitoriana em mogno escuro e couro conhaque envelhecido com braços, borda de latão no assento e engrenagens laterais.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'chair-steampunk-clockwork-armchair',
+    parameters: {
+      seatWidthMeters: 0.56,
+      seatDepthMeters: 0.5,
+      seatHeightMeters: 0.46,
+      seatThicknessMeters: 0.068,
+      backHeightMeters: 0.5,
+      backTiltDegrees: 12,
+      baseStyle: 'four-legs',
+      backStyle: 'solid',
+      hasArms: true,
+      armHeightMeters: 0.21,
+      upholstery: 'leather',
+      legWidthMeters: 0.042,
+      legTiltDegrees: 4,
+      hasStretcher: true,
+      hasHardware: true,
+      frameMaterial: 'wood-dark',
+      frameColor: '#4a2a19',
+      seatMaterial: 'wood-dark',
+      seatColor: '#4e2e1b',
+      upholsteryColor: '#7a3f22',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      roughness: 0.42,
+      frameMetalness: 0.0,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.06,
+    },
+  },
 ] as const;
 
 export function createDefaultChairRecipe(
   lod: AssetLod = 0,
   seed: string = DEFAULT_SEED,
 ): AssetRecipe<ChairParameters> {
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: CHAIR_GENERATOR_ID,
     generatorVersion: CHAIR_GENERATOR_VERSION,
     seed,
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     lod,
     presetId: 'dining-oak',
-    lockedParameters: [],
     parameters: { ...CHAIR_DEFAULT_PARAMETERS },
-  };
+  });
 }
 
 export function validateChairSemantics(parameters: ParameterRecord): readonly Diagnostic[] {

@@ -3,6 +3,7 @@ import {
   type ArtisticStyleId,
   type AssetLod,
 } from '../../model/assets/contract';
+import type { DesignStyleId } from '../../model/design-styles/contract';
 
 export interface BevelProfileSample {
   readonly radialInset: number;
@@ -17,6 +18,7 @@ export interface BevelProfileConfig {
   readonly minHalfSpanMeters: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
+  readonly designStyle?: DesignStyleId;
 }
 
 export interface ResolvedBevel {
@@ -27,7 +29,13 @@ export interface ResolvedBevel {
 
 export function resolveBevelProfile(config: BevelProfileConfig): ResolvedBevel {
   const styleDesc = getStyleDescriptor(config.style);
-  const styledBevel = config.requestedBevelMeters * styleDesc.bevelMultiplier;
+  const designBevelBoost =
+    config.designStyle === 'atompunk' && config.style !== 'retro-ps1'
+      ? 1.45
+      : config.designStyle === 'steampunk' && config.style !== 'retro-ps1'
+        ? 1.05
+        : 1.0;
+  const styledBevel = config.requestedBevelMeters * styleDesc.bevelMultiplier * designBevelBoost;
   const maxByThickness = Math.max(0, config.thicknessMeters * 0.45);
   const maxBySpan = Math.max(0, config.minHalfSpanMeters * 0.35);
   const bevelMeters = Math.max(0, Math.min(styledBevel, maxByThickness, maxBySpan));
@@ -47,10 +55,11 @@ export function resolveBevelProfile(config: BevelProfileConfig): ResolvedBevel {
   if (config.lod === 2) {
     segments = 1;
   } else if (config.lod === 1) {
-    segments = config.style === 'cartoon-cozy' || config.style === 'retro-futurist' ? 2 : 1;
+    segments =
+      config.style === 'cartoon-cozy' || config.designStyle === 'atompunk' ? 2 : 1;
   } else {
     segments =
-      config.style === 'cartoon-cozy' || config.style === 'retro-futurist'
+      config.style === 'cartoon-cozy' || config.designStyle === 'atompunk'
         ? 3
         : config.style === 'stylized-hq'
           ? 2
@@ -96,10 +105,12 @@ export function resolveCurveSegments(
   lod: AssetLod,
   style: ArtisticStyleId,
   minSegments = 8,
+  designStyle?: DesignStyleId,
 ): number {
   const styleDesc = getStyleDescriptor(style);
   const lodScale = lod === 0 ? 1.0 : lod === 1 ? 0.65 : 0.42;
-  const computed = Math.round(baseSegments * lodScale * styleDesc.segmentMultiplier);
+  const designBoost = designStyle === 'atompunk' && style !== 'retro-ps1' ? 1.18 : 1.0;
+  const computed = Math.round(baseSegments * lodScale * styleDesc.segmentMultiplier * designBoost);
   const effectiveMin = style === 'retro-ps1' ? Math.min(minSegments, 6) : minSegments;
   return Math.max(effectiveMin, computed);
 }

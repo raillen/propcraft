@@ -9,25 +9,43 @@ import {
   type AssetRecipe,
   type AssetResult,
   type Diagnostic,
+  type MeshData,
   type PartMaterialSpec,
   type VectorTuple,
 } from '../../../model/assets/contract';
 import {
+  TABLE_DEFAULT_PARAMETERS,
   TABLE_GENERATOR_ID,
   TABLE_GENERATOR_VERSION,
   type TableParameters,
 } from '../../../model/families/furniture/table';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import {
   buildExtrudedPanelMesh,
   buildHollowContourSkirtMesh,
 } from '../../shared/panel';
 import {
-  buildAmberLightClusterMesh,
-  buildChromePerimeterBezelMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 import { buildTableBase } from './supports';
 
 function resolveTabletopSupportPolygon(params: TableParameters): readonly VectorTuple[] {
@@ -140,27 +158,81 @@ export function generateTableAsset(
     tintSeed: hardwareFinishRng.seedInt,
   };
 
-  const isRetroFuturist = recipe.style === 'retro-futurist';
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
+  const isRetroFuturist = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
   const useAquaGlassTop =
     p.topMaterial === 'glass-clear' ||
     p.topShape === 'round' ||
     p.topShape === 'oval' ||
     p.baseStyle === 'pedestal' ||
     p.baseStyle === 'bistro-claw';
-  const topMaterial = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    useAquaGlassTop ? 'aqua-glass' : 'cream-shell',
-    rawTopMaterial,
+
+  const topOverride = resolveDesignSlotOverride(recipe, 'top');
+  const structureOverride = resolveDesignSlotOverride(recipe, 'structure');
+  const hardwareOverride = resolveDesignSlotOverride(recipe, 'hardware');
+
+  const topMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    topMatPreset.category === 'metal' ? 'burnished-copper' : 'mahogany-wood',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      useAquaGlassTop ? 'aqua-glass' : 'cream-shell',
+      rawTopMaterial,
+      {
+        defaultBaseColor: TABLE_DEFAULT_PARAMETERS.topColor,
+        defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio,
+        defaultRoughness: TABLE_DEFAULT_PARAMETERS.topRoughness,
+        ...(isSteampunk ? {} : { condition, ...(topOverride ? { slotOverride: topOverride } : {}) }),
+      },
+    ),
+    isSteampunk
+      ? {
+          defaultBaseColor: TABLE_DEFAULT_PARAMETERS.topColor,
+          defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: TABLE_DEFAULT_PARAMETERS.topRoughness,
+          condition,
+          ...(topOverride ? { slotOverride: topOverride } : {}),
+        }
+      : undefined,
   );
-  const structureMaterial = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'cream-shell',
-    rawStructureMaterial,
+  const structureMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    structureMatPreset.category === 'metal' ? 'cast-iron' : 'mahogany-wood',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', rawStructureMaterial, {
+      defaultBaseColor: TABLE_DEFAULT_PARAMETERS.structureColor,
+      defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: TABLE_DEFAULT_PARAMETERS.structureRoughness,
+      ...(isSteampunk ? {} : { condition, ...(structureOverride ? { slotOverride: structureOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: TABLE_DEFAULT_PARAMETERS.structureColor,
+          defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: TABLE_DEFAULT_PARAMETERS.structureRoughness,
+          condition,
+          ...(structureOverride ? { slotOverride: structureOverride } : {}),
+        }
+      : undefined,
   );
-  const hardwareMaterial = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'chrome-trim',
-    rawHardwareMaterial,
+  const hardwareMaterial = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', rawHardwareMaterial, {
+      defaultBaseColor: TABLE_DEFAULT_PARAMETERS.hardwareColor,
+      defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio * 0.7,
+      ...(isSteampunk ? {} : { condition, ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: TABLE_DEFAULT_PARAMETERS.hardwareColor,
+          defaultWear: TABLE_DEFAULT_PARAMETERS.wearRatio * 0.7,
+          condition,
+          ...(hardwareOverride ? { slotOverride: hardwareOverride } : {}),
+        }
+      : undefined,
   );
 
   const legHeightMeters = p.heightMeters - p.topThicknessMeters;
@@ -174,7 +246,8 @@ export function generateTableAsset(
     cornerRadiusMeters: p.topShape === 'rounded-rectangle' ? p.cornerRadiusMeters : 0,
     bevelMeters: p.bevelMeters,
     lod: recipe.lod,
-    style: recipe.style,
+    style,
+    designStyle,
     yBottomMeters: legHeightMeters,
   });
 
@@ -199,7 +272,7 @@ export function generateTableAsset(
       shape: p.topShape,
       cornerRadiusMeters: p.topShape === 'rounded-rectangle' ? p.cornerRadiusMeters : 0,
       lod: recipe.lod,
-      style: recipe.style,
+      style,
       yBottomMeters: legHeightMeters - lipH,
     });
     assembly.addPart({
@@ -229,7 +302,7 @@ export function generateTableAsset(
       shape: p.topShape,
       cornerRadiusMeters: p.topShape === 'rounded-rectangle' ? p.cornerRadiusMeters + 0.002 : 0,
       lod: recipe.lod,
-      style: recipe.style,
+      style,
       yBottomMeters: legHeightMeters + (p.topThicknessMeters - bezelHeight) * 0.5,
     });
     assembly.addPart({
@@ -242,9 +315,25 @@ export function generateTableAsset(
     });
   }
 
+  assembly.addInternalSocket({
+    id: 'body-perimeter',
+    ownerPartId: 'tabletop',
+    socketType: 'edge',
+    position: [0, legHeightMeters + p.topThicknessMeters * 0.5, 0],
+    normal: [0, 1, 0],
+    tangent: [1, 0, 0],
+    usableRadiusMeters: Math.max(p.widthMeters, p.depthMeters) * 0.5,
+    compatibleTags: ['perimeter-trim'],
+    isRequired: false,
+  });
+
   // Space-Age brushed-chrome perimeter bezel + burnt-orange under-top accent collar & amber indicator louvers
   if (isRetroFuturist && recipe.lod < 2) {
-    const bezelHeight = Math.max(0.008, p.topThicknessMeters * 0.72);
+    const trimEnabled = isComponentInstanceEnabled(recipe, 'perimeter-trim', true);
+    const trimWidth = readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', 0.006);
+    const trimDepthParam = readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', p.topThicknessMeters * 0.72);
+    const trimProfile = readComponentParamString(recipe, 'perimeter-trim', 'profile', 'rounded') as 'flat' | 'rounded' | 'beveled';
+    const bezelHeight = Math.max(0.008, Math.min(p.topThicknessMeters * 0.95, trimDepthParam));
     const bezelY = legHeightMeters + (p.topThicknessMeters - bezelHeight) * 0.5;
     const isRectLike =
       p.topShape === 'rectangle' ||
@@ -256,42 +345,45 @@ export function generateTableAsset(
         ? Math.max(0.014, p.cornerRadiusMeters)
         : Math.min(0.08, minSpan * 0.14);
 
-    const bezelMesh = isRectLike
-      ? translateMesh(
-          buildChromePerimeterBezelMesh({
-            widthMeters: p.widthMeters + 0.002,
-            spanMeters: p.depthMeters + 0.002,
-            trimThicknessMeters: 0.006,
-            trimDepthMeters: bezelHeight,
-            cornerRadiusMeters: bezelCornerR,
-            orientation: 'xz',
+    if (trimEnabled) {
+      const bezelMesh = isRectLike
+        ? translateMesh(
+            buildPerimeterTrimComponent({
+              widthMeters: p.widthMeters + 0.002,
+              spanMeters: p.depthMeters + 0.002,
+              trimThicknessMeters: Math.max(0.004, Math.min(0.025, trimWidth)),
+              trimDepthMeters: bezelHeight,
+              cornerRadiusMeters: bezelCornerR,
+              profile: trimProfile,
+              orientation: 'xz',
+              lod: recipe.lod,
+              style,
+            }),
+            0,
+            bezelY,
+            0,
+          )
+        : buildHollowContourSkirtMesh({
+            widthMeters: p.widthMeters + 0.004,
+            depthMeters: p.depthMeters + 0.004,
+            heightMeters: bezelHeight,
+            wallThicknessMeters: Math.max(0.004, Math.min(0.02, trimWidth)),
+            shape: p.topShape,
+            cornerRadiusMeters: 0,
             lod: recipe.lod,
-            style: recipe.style,
-          }),
-          0,
-          bezelY,
-          0,
-        )
-      : buildHollowContourSkirtMesh({
-          widthMeters: p.widthMeters + 0.004,
-          depthMeters: p.depthMeters + 0.004,
-          heightMeters: bezelHeight,
-          wallThicknessMeters: 0.005,
-          shape: p.topShape,
-          cornerRadiusMeters: 0,
-          lod: recipe.lod,
-          style: recipe.style,
-          yBottomMeters: bezelY,
-        });
+            style,
+            yBottomMeters: bezelY,
+          });
 
-    assembly.addPart({
-      partId: 'tabletop-bezel-trim',
-      parentId: 'tabletop',
-      label: 'Space-Age Chrome Perimeter Bezel',
-      materialSlot: 'hardware',
-      material: hardwareMaterial,
-      mesh: bezelMesh,
-    });
+      assembly.addPart({
+        partId: 'tabletop-bezel-trim',
+        parentId: 'tabletop',
+        label: 'Space-Age Chrome Perimeter Bezel',
+        materialSlot: 'hardware',
+        material: hardwareMaterial,
+        mesh: bezelMesh,
+      });
+    }
 
     if (p.hasApron || p.baseStyle === 'pedestal' || p.baseStyle === 'bistro-claw') {
       const collarH = Math.min(0.022, legHeightMeters * 0.06);
@@ -303,7 +395,7 @@ export function generateTableAsset(
         shape: p.topShape,
         cornerRadiusMeters: bezelCornerR * 0.88,
         lod: recipe.lod,
-        style: recipe.style,
+        style,
         yBottomMeters: legHeightMeters - collarH,
       });
       assembly.addPart({
@@ -327,7 +419,7 @@ export function generateTableAsset(
       const apronZ = p.depthMeters * 0.5 - p.legInsetMeters + Math.max(0.018, p.legWidthMeters * 0.36) * 0.5;
       const apronH = Math.min(Math.max(0.045, p.topThicknessMeters * 1.9), legHeightMeters * 0.22);
       const clusterY = legHeightMeters - apronH * 0.5;
-      const cluster = buildAmberLightClusterMesh({
+      const cluster = buildLightStripComponent({
         orientation: 'vertical',
         slotCount: 3,
         slotLengthMeters: Math.min(0.03, apronH * 0.54),
@@ -335,7 +427,7 @@ export function generateTableAsset(
         slotDepthMeters: 0.006,
         withChromeSurround: true,
         lod: recipe.lod,
-        style: recipe.style,
+        style,
       });
       const pocketMeshes = [
         translateMesh(cluster.darkPocketMesh, 0, clusterY, apronZ),
@@ -364,12 +456,171 @@ export function generateTableAsset(
     }
   }
 
+  // Victorian Steampunk riveted brass corner brackets, clockwork apron gears, copper pipe & gauge (LOD0/1)
+  if (isSteampunk && recipe.lod < 2) {
+    const isRectLike =
+      p.topShape === 'rectangle' ||
+      p.topShape === 'square' ||
+      p.topShape === 'rounded-rectangle';
+    const trimMeshes: MeshData[] = [];
+
+    if (isRectLike) {
+      trimMeshes.push(
+        buildRivetedCornerBracketsMesh({
+          widthMeters: p.widthMeters,
+          heightMeters: p.topThicknessMeters,
+          depthMeters: p.depthMeters,
+          yBottomMeters: legHeightMeters,
+          bracketLengthMeters: Math.min(0.11, Math.min(p.widthMeters, p.depthMeters) * 0.16),
+          thicknessMeters: 0.005,
+          includeBottom: true,
+          includeTop: true,
+        }),
+      );
+    } else {
+      const bandH = Math.max(0.01, p.topThicknessMeters * 0.72);
+      trimMeshes.push(
+        buildHollowContourSkirtMesh({
+          widthMeters: p.widthMeters + 0.004,
+          depthMeters: p.depthMeters + 0.004,
+          heightMeters: bandH,
+          wallThicknessMeters: 0.004,
+          shape: p.topShape,
+          cornerRadiusMeters: 0,
+          lod: recipe.lod,
+          style,
+          yBottomMeters: legHeightMeters + (p.topThicknessMeters - bandH) * 0.5,
+        }),
+      );
+    }
+
+    const gearsEnabled = isComponentInstanceEnabled(recipe, 'side-gears', true);
+    if (gearsEnabled) {
+      const configuredTeeth = Math.max(6, Math.min(48, Math.round(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10))));
+      const configuredGearR = readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', Math.min(0.056, Math.max(0.028, legHeightMeters * 0.085)));
+      const gearR = Math.min(0.085, Math.max(0.024, configuredGearR));
+      const smallGearR = gearR * 0.64;
+      const gearThick = Math.max(0.006, Math.min(0.025, readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.009)));
+      const gearY = Math.max(gearR + 0.02, legHeightMeters - gearR * 0.78);
+      const gearZ = isRectLike
+        ? p.depthMeters * 0.5 - Math.min(p.legInsetMeters, p.depthMeters * 0.18) + 0.012
+        : p.depthMeters * 0.42;
+
+      const mainGear = buildGearComponent({
+        outerRadiusMeters: gearR,
+        thicknessMeters: gearThick,
+        teethCount: configuredTeeth,
+        orientation: 'xy',
+        lod: recipe.lod,
+        style,
+      });
+      const mateGear = buildGearComponent({
+        outerRadiusMeters: smallGearR,
+        thicknessMeters: gearThick * 0.9,
+        teethCount: Math.max(6, Math.round(configuredTeeth * 0.7)),
+        orientation: 'xy',
+        lod: recipe.lod,
+        style,
+      });
+      const mateOffset = (gearR + smallGearR) * 0.88;
+      trimMeshes.push(
+        translateMesh(mainGear, -mateOffset * 0.45, gearY, gearZ),
+        translateMesh(mateGear, mateOffset * 0.55, gearY - gearR * 0.14, gearZ + 0.002),
+      );
+      if (recipe.lod === 0) {
+        trimMeshes.push(
+          translateMesh(mainGear, mateOffset * 0.45, gearY, -gearZ),
+          translateMesh(mateGear, -mateOffset * 0.55, gearY - gearR * 0.14, -gearZ - 0.002),
+        );
+      }
+    }
+
+    assembly.addPart({
+      partId: 'tabletop-steampunk-brass',
+      parentId: 'tabletop',
+      label: 'Victorian Brass Corner Brackets & Clockwork Gears',
+      materialSlot: 'hardware',
+      material: hardwareMaterial,
+      mesh: mergeMeshes(trimMeshes),
+    });
+
+    // Burnished-copper under-apron steam conduit + side brass pressure gauge on larger tables
+    if (p.widthMeters >= 0.65 && p.depthMeters >= 0.42) {
+      const pipeY = Math.max(0.08, legHeightMeters - 0.045);
+      const pipeX = p.widthMeters * 0.5 - Math.min(p.legInsetMeters, 0.12);
+      const pipeZ = isRectLike ? p.depthMeters * 0.5 - Math.min(p.legInsetMeters, 0.1) : p.depthMeters * 0.32;
+      const pipeMesh = buildTubeComponent({
+        points: [
+          [-pipeX * 0.72, pipeY, pipeZ],
+          [pipeX * 0.72, pipeY, pipeZ],
+          [pipeX * 0.72, pipeY, -pipeZ * 0.35],
+        ],
+        pipeRadiusMeters: 0.009,
+        addEndCollars: true,
+        lod: recipe.lod,
+        style,
+      });
+      assembly.addPart({
+        partId: 'tabletop-steampunk-pipe',
+        parentId: 'tabletop',
+        label: 'Burnished Copper Apron Steam Pipe',
+        materialSlot: 'copper',
+        material: createSteampunkMaterial('burnished-copper'),
+        mesh: pipeMesh,
+      });
+
+      const gaugeEnabled = isComponentInstanceEnabled(recipe, 'pressure-gauge', true);
+      if (gaugeEnabled) {
+        const configuredGaugeR = readComponentParamNumber(
+          recipe,
+          'pressure-gauge',
+          'radiusMeters',
+          Math.min(0.036, Math.max(0.022, p.topThicknessMeters * 0.9)),
+        );
+        const gauge = buildAnalogDialComponent({
+          radiusMeters: Math.max(0.018, Math.min(0.06, configuredGaugeR)),
+          includeStem: false,
+          lod: recipe.lod,
+          style,
+        });
+        const gaugeX = p.widthMeters * 0.5 - Math.min(p.legInsetMeters, 0.1) + 0.004;
+        assembly.addPart({
+          partId: 'tabletop-steampunk-gauge-housing',
+          parentId: 'tabletop',
+          label: 'Brass Apron Pressure Gauge Housing',
+          materialSlot: 'hardware',
+          material: hardwareMaterial,
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(gauge.housingMesh, 0, Math.PI * 0.5, 0),
+            gaugeX,
+            pipeY,
+            pipeZ * 0.4,
+          ),
+        });
+        assembly.addPart({
+          partId: 'tabletop-steampunk-gauge-dial',
+          parentId: 'tabletop',
+          label: 'Brass Apron Pressure Gauge Dial',
+          materialSlot: 'gauge',
+          material: createSteampunkMaterial('gauge-dial'),
+          mesh: translateMesh(
+            rotateMeshEulerXYZ(gauge.dialMesh, 0, Math.PI * 0.5, 0),
+            gaugeX,
+            pipeY,
+            pipeZ * 0.4,
+          ),
+        });
+      }
+    }
+  }
+
   // Modular base structure attached to the tabletop underside socket.
   buildTableBase({
     assembly,
     params: p,
     lod: recipe.lod,
-    style: recipe.style,
+    style,
+    designStyle,
     seed: recipe.seed,
     legHeightMeters,
     structureMaterial,

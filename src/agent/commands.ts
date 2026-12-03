@@ -3,6 +3,7 @@ import {
   type CommandRegistry,
   type CommandResult,
 } from '../core/agent-api';
+import { composeEffectiveSchema } from '../core/parameters/compose-schema';
 import { generateNextDeterministicSeed } from '../core/random/prng';
 import { exportAssetToGlb } from '../export/asset-glb';
 import { exportAssetToObj } from '../export/asset-obj';
@@ -19,9 +20,42 @@ import {
   type AssetResult,
   type Diagnostic,
   type ParameterRecord,
+  type ParameterValue,
 } from '../model/assets/contract';
+import type { ParameterGroupId } from '../model/assets/parameter-schema';
+import {
+  mapLegacyStyleToDimensions,
+  migrateRecipePayloadToV2,
+} from '../model/assets/recipe-migrations';
 import { isPlainObject } from '../model/assets/validation';
 import { PROP_CATALOG, PROP_CATEGORIES } from '../model/catalog';
+import { ASSET_CONDITIONS } from '../model/conditions/contract';
+import {
+  applyArchetypeSyncToParameters,
+  findArchetypeDescriptor,
+  inferStructuralArchetype,
+  listArchetypesForFamily,
+} from '../model/design-styles/archetypes';
+import {
+  findSharedComponentDescriptor,
+  SHARED_COMPONENT_CATALOG,
+} from '../model/design-styles/components-catalog';
+import type {
+  ComponentInstanceDescriptor,
+  DesignAvailability,
+  DesignStyleId,
+  MaterialSlotOverride,
+} from '../model/design-styles/contract';
+import {
+  DESIGN_STYLES,
+  evaluateDesignCompatibility,
+  getDesignFamilyProfile,
+  getDesignStyleDescriptor,
+  isValidDesignStyleId,
+  resolveDefaultComponentInstances,
+  resolveDefaultComponentParameters,
+  resolveDefaultDesignParameters,
+} from '../model/design-styles/registry';
 import { TABLE_GENERATOR_ID } from '../model/families/furniture/table';
 import { findPreset, listPresetsForFamily } from '../model/presets';
 import {
@@ -41,6 +75,7 @@ import type { StudioSessionSnapshot } from '../model/studio';
 import type {
   AssetExportOutput,
   ExportFormat,
+  SessionResetScope,
 } from './protocol';
 
 const MAX_HISTORY_ENTRIES = 60;
@@ -54,12 +89,86 @@ export interface StudioAgentInstance {
   subscribe(listener: SessionChangeListener): () => void;
 }
 
+interface DesignSessionMemoryEntry {
+  readonly designParameters: ParameterRecord;
+  readonly componentInstances: readonly ComponentInstanceDescriptor[];
+  readonly componentParameters: Readonly<Record<string, ParameterRecord>>;
+  readonly materialOverrides: Readonly<Record<string, MaterialSlotOverride>>;
+  readonly structuralArchetype: string;
+}
+
 function ok<T>(command: string, data: T, diagnostics: readonly Diagnostic[] = []): CommandResult<T> {
   return { ok: true, command, data, diagnostics };
 }
 
 function fail(command: string, diagnostics: readonly Diagnostic[]): CommandResult<null> {
   return { ok: false, command, data: null, diagnostics };
+}
+
+function mergeComponentParametersMap(
+  base: Readonly<Record<string, ParameterRecord>> | undefined,
+  patch: unknown,
+): Readonly<Record<string, ParameterRecord>> {
+  const result: Record<string, ParameterRecord> = {};
+  if (base) {
+    for (const [id, block] of Object.entries(base)) {
+      result[id] = { ...block };
+    }
+  }
+  if (!isPlainObject(patch)) {
+    return result;
+  }
+  for (const [id, rawBlock] of Object.entries(patch)) {
+    if (!isPlainObject(rawBlock)) continue;
+    const mergedBlock: Record<string, ParameterValue> = {
+      ...(result[id] ?? {}),
+    };
+    for (const [key, val] of Object.entries(rawBlock)) {
+      if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+        mergedBlock[key] = val;
+      }
+    }
+    result[id] = mergedBlock;
+  }
+  return result;
+}
+
+function mergeMaterialOverridesMap(
+  base: Readonly<Record<string, MaterialSlotOverride>> | undefined,
+  patch: unknown,
+): Readonly<Record<string, MaterialSlotOverride>> {
+  const result: Record<string, MaterialSlotOverride> = {};
+  if (base) {
+    for (const [slot, entry] of Object.entries(base)) {
+      result[slot] = { ...entry };
+    }
+  }
+  if (!isPlainObject(patch)) {
+    return result;
+  }
+  for (const [slot, rawEntry] of Object.entries(patch)) {
+    if (rawEntry === null) {
+      delete result[slot];
+      continue;
+    }
+    if (!isPlainObject(rawEntry)) continue;
+    const prev = result[slot] ?? {};
+    const finishRaw = rawEntry['finish'];
+    const validFinish =
+      finishRaw === 'matte' || finishRaw === 'satin' || finishRaw === 'gloss' || finishRaw === 'raw'
+        ? finishRaw
+        : undefined;
+    result[slot] = {
+      ...prev,
+      ...(typeof rawEntry['baseColor'] === 'string' ? { baseColor: rawEntry['baseColor'] } : {}),
+      ...(typeof rawEntry['roughness'] === 'number' ? { roughness: rawEntry['roughness'] } : {}),
+      ...(typeof rawEntry['metalness'] === 'number' ? { metalness: rawEntry['metalness'] } : {}),
+      ...(validFinish !== undefined ? { finish: validFinish } : {}),
+      ...(typeof rawEntry['wear'] === 'number' ? { wear: rawEntry['wear'] } : {}),
+      ...(typeof rawEntry['rust'] === 'number' ? { rust: rawEntry['rust'] } : {}),
+    };
+  }
+  return result;
 }
 
 export function createStudioAgent(
@@ -85,6 +194,21 @@ export function createStudioAgent(
   const undoStack: AssetRecipe[] = [];
   const redoStack: AssetRecipe[] = [];
   const listeners = new Set<SessionChangeListener>();
+  // Remembers design-specific overrides across transactional design switches within the session
+  const designSessionMemory = new Map<string, DesignSessionMemoryEntry>();
+
+  const getMemoryKey = (familyId: string, designStyle: DesignStyleId): string =>
+    `${familyId}::${designStyle}`;
+
+  const saveCurrentDesignMemory = (): void => {
+    designSessionMemory.set(getMemoryKey(currentRecipe.generatorId, currentRecipe.designStyle), {
+      designParameters: { ...(currentRecipe.designParameters ?? {}) },
+      componentInstances: (currentRecipe.componentInstances ?? []).map((inst) => ({ ...inst })),
+      componentParameters: mergeComponentParametersMap(currentRecipe.componentParameters, undefined),
+      materialOverrides: mergeMaterialOverridesMap(currentRecipe.materialOverrides, undefined),
+      structuralArchetype: currentRecipe.structuralArchetype,
+    });
+  };
 
   const getSnapshot = (): StudioSessionSnapshot => ({
     revision,
@@ -111,6 +235,7 @@ export function createStudioAgent(
   const commitRecipe = (
     rawCandidate: unknown,
     recordUndo: boolean,
+    extraDiagnostics: readonly Diagnostic[] = [],
   ): { readonly ok: boolean; readonly result: AssetResult | null; readonly diagnostics: readonly Diagnostic[] } => {
     if (!isPlainObject(rawCandidate)) {
       return {
@@ -151,7 +276,8 @@ export function createStudioAgent(
       return { ok: false, result: null, diagnostics: validation.diagnostics };
     }
 
-    const generated = family.generate(validation.normalizedRecipe, validation.diagnostics);
+    const mergedPriorDiagnostics = [...extraDiagnostics, ...validation.diagnostics];
+    const generated = family.generate(validation.normalizedRecipe, mergedPriorDiagnostics);
     const hasGenError = generated.diagnostics.some((d) => d.severity === 'error');
     if (hasGenError) {
       lastDiagnostics = generated.diagnostics;
@@ -184,23 +310,475 @@ export function createStudioAgent(
 
   registry.register({
     name: 'catalog.list',
-    summary: 'List all prop categories, implemented and planned families, artistic styles, and shared material presets.',
+    summary:
+      'List all prop categories, implemented and planned families, artistic styles, design styles, asset conditions, shared components, and material presets.',
     inputSchema: { description: 'No input required.', fields: [] },
     execute: () =>
       ok('catalog.list', {
         categories: PROP_CATEGORIES,
         families: PROP_CATALOG,
         styles: ARTISTIC_STYLES,
+        designs: DESIGN_STYLES,
+        conditions: ASSET_CONDITIONS,
+        components: SHARED_COMPONENT_CATALOG,
         materials: MATERIAL_PRESETS,
       }),
   });
 
   registry.register({
-    name: 'family.describe',
-    summary: 'Describe a registered prop family including its declarative parameter schema, defaults, and presets.',
+    name: 'design.list',
+    summary: 'List all 35 canonical design styles (neutral + 34 designs) with availability and optional family compatibility.',
     inputSchema: {
-      description: 'Specify familyId to describe.',
-      fields: [{ name: 'familyId', type: 'string', required: true, description: 'Canonical generatorId (e.g. furniture.table).' }],
+      description: 'Optional familyId and availability filters.',
+      fields: [
+        { name: 'familyId', type: 'string', required: false, description: 'Optional canonical family ID to attach compatibility info.' },
+        { name: 'availability', type: 'string', required: false, description: 'Optional filter: implemented | experimental | planned | unsupported.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const inputObj = isPlainObject(rawInput) ? rawInput : {};
+      const familyId = typeof inputObj['familyId'] === 'string' ? inputObj['familyId'] : undefined;
+      if (familyId && !generators.hasFamily(familyId)) {
+        return fail('design.list', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'familyId',
+            message: `A família "${familyId}" não existe no catálogo.`,
+            hint: 'Informe uma família implementada (ex.: furniture.chair) ou omita familyId.',
+          },
+        ]);
+      }
+      const availabilityFilter =
+        typeof inputObj['availability'] === 'string'
+          ? (inputObj['availability'] as DesignAvailability)
+          : undefined;
+
+      const filtered = availabilityFilter
+        ? DESIGN_STYLES.filter((entry) => entry.availability === availabilityFilter)
+        : DESIGN_STYLES;
+
+      const designs = filtered.map((entry) => ({
+        ...entry,
+        ...(familyId ? { compatibility: evaluateDesignCompatibility(familyId, entry.id) } : {}),
+      }));
+
+      return ok('design.list', {
+        totalCount: designs.length,
+        designs,
+      });
+    },
+  });
+
+  registry.register({
+    name: 'design.describe',
+    summary: 'Return full contract details for a specific design style and optional compatibility report for a family.',
+    inputSchema: {
+      description: 'Specify designStyle and optional familyId.',
+      fields: [
+        { name: 'designStyle', type: 'string', required: true, description: 'Canonical DesignStyleId (e.g. atompunk, steampunk, neutral).' },
+        { name: 'familyId', type: 'string', required: false, description: 'Optional familyId for compatibility evaluation.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const rawDesign = isPlainObject(rawInput) ? rawInput['designStyle'] : undefined;
+      if (!isValidDesignStyleId(rawDesign)) {
+        return fail('design.describe', [
+          {
+            code: 'DESIGN_STYLE_UNKNOWN',
+            severity: 'error',
+            path: 'designStyle',
+            message: `O estilo de design "${String(rawDesign)}" não existe no catálogo oficial.`,
+            hint: 'Use design.list para consultar os identificadores válidos (ex.: neutral, atompunk, steampunk).',
+          },
+        ]);
+      }
+      const descriptor = getDesignStyleDescriptor(rawDesign);
+      const familyId =
+        isPlainObject(rawInput) && typeof rawInput['familyId'] === 'string'
+          ? rawInput['familyId']
+          : undefined;
+      if (familyId && !generators.hasFamily(familyId)) {
+        return fail('design.describe', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'familyId',
+            message: `A família "${familyId}" não existe no catálogo.`,
+            hint: 'Informe uma família válida ou omita familyId.',
+          },
+        ]);
+      }
+      return ok('design.describe', {
+        descriptor,
+        ...(familyId ? { compatibility: evaluateDesignCompatibility(familyId, rawDesign) } : {}),
+      });
+    },
+  });
+
+  registry.register({
+    name: 'design.compatibility',
+    summary: 'Evaluate availability, conceptual compatibility, supported archetypes, and fallback suggestions for a (familyId, designStyle) pair.',
+    inputSchema: {
+      description: 'Specify familyId and designStyle.',
+      fields: [
+        { name: 'familyId', type: 'string', required: true, description: 'Canonical generatorId.' },
+        { name: 'designStyle', type: 'string', required: true, description: 'Canonical DesignStyleId.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const familyId = isPlainObject(rawInput) ? rawInput['familyId'] : undefined;
+      const designStyle = isPlainObject(rawInput) ? rawInput['designStyle'] : undefined;
+      if (typeof familyId !== 'string' || !generators.hasFamily(familyId)) {
+        return fail('design.compatibility', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'familyId',
+            message: `A família "${String(familyId)}" não está registrada no estúdio.`,
+            hint: 'Use catalog.list para ver as famílias implementadas.',
+          },
+        ]);
+      }
+      if (!isValidDesignStyleId(designStyle)) {
+        return fail('design.compatibility', [
+          {
+            code: 'DESIGN_STYLE_UNKNOWN',
+            severity: 'error',
+            path: 'designStyle',
+            message: `O estilo de design "${String(designStyle)}" não é reconhecido.`,
+            hint: 'Use design.list para listar os 35 designs registrados.',
+          },
+        ]);
+      }
+      return ok('design.compatibility', evaluateDesignCompatibility(familyId, designStyle));
+    },
+  });
+
+  registry.register({
+    name: 'archetype.list',
+    summary: 'List structural archetypes available for a prop family, optionally filtered by designStyle.',
+    inputSchema: {
+      description: 'Optional familyId and designStyle.',
+      fields: [
+        { name: 'familyId', type: 'string', required: false, description: 'Defaults to active family.' },
+        { name: 'designStyle', type: 'string', required: false, description: 'Optional designStyle filter.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const inputObj = isPlainObject(rawInput) ? rawInput : {};
+      const familyId =
+        typeof inputObj['familyId'] === 'string' ? inputObj['familyId'] : currentRecipe.generatorId;
+      if (!generators.hasFamily(familyId)) {
+        return fail('archetype.list', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'familyId',
+            message: `A família "${familyId}" não está registrada.`,
+            hint: 'Informe uma família válida ou omita familyId para usar a família ativa.',
+          },
+        ]);
+      }
+      const rawDesign = inputObj['designStyle'];
+      if (rawDesign !== undefined && !isValidDesignStyleId(rawDesign)) {
+        return fail('archetype.list', [
+          {
+            code: 'DESIGN_STYLE_UNKNOWN',
+            severity: 'error',
+            path: 'designStyle',
+            message: `O design "${String(rawDesign)}" não existe.`,
+            hint: 'Use neutral, atompunk ou steampunk.',
+          },
+        ]);
+      }
+      const designFilter = isValidDesignStyleId(rawDesign) ? rawDesign : undefined;
+      return ok('archetype.list', {
+        familyId,
+        ...(designFilter ? { designStyle: designFilter } : {}),
+        archetypes: listArchetypesForFamily(familyId, designFilter),
+      });
+    },
+  });
+
+  registry.register({
+    name: 'component.list',
+    summary: 'List the reusable shared component catalog and the component instances currently attached to the active recipe.',
+    inputSchema: { description: 'No input required.', fields: [] },
+    execute: () =>
+      ok('component.list', {
+        catalog: SHARED_COMPONENT_CATALOG,
+        activeInstances: currentRecipe.componentInstances ?? [],
+        componentParameters: currentRecipe.componentParameters ?? {},
+      }),
+  });
+
+  registry.register({
+    name: 'component.describe',
+    summary: 'Describe a shared reusable component type, its declarative parameter schema, and compatible sockets.',
+    inputSchema: {
+      description: 'Component type identifier.',
+      fields: [{ name: 'type', type: 'string', required: true, description: 'Shared component type (e.g. gear, tube, valve, analog-dial, light-strip, perimeter-trim, pedestal-support).' }],
+    },
+    execute: (rawInput) => {
+      const rawType = isPlainObject(rawInput) ? rawInput['type'] : undefined;
+      const descriptor = typeof rawType === 'string' ? findSharedComponentDescriptor(rawType) : undefined;
+      if (!descriptor) {
+        return fail('component.describe', [
+          {
+            code: 'COMPONENT_TYPE_UNKNOWN',
+            severity: 'error',
+            path: 'type',
+            message: `O componente compartilhado "${String(rawType)}" não existe no catálogo.`,
+            hint: 'Use component.list para listar os componentes reutilizáveis disponíveis.',
+          },
+        ]);
+      }
+      return ok('component.describe', descriptor);
+    },
+  });
+
+  registry.register({
+    name: 'component.attach',
+    summary: 'Attach a new reusable component instance to the active recipe transactionally.',
+    inputSchema: {
+      description: 'Instance ID, shared component type, attachment socket ID, and optional initial parameters.',
+      fields: [
+        { name: 'id', type: 'string', required: true, description: 'Unique instance identifier on this recipe.' },
+        { name: 'type', type: 'string', required: true, description: 'Shared component type ID.' },
+        { name: 'attachmentId', type: 'string', required: true, description: 'Target internal socket or anchor ID.' },
+        { name: 'enabled', type: 'boolean', required: false, description: 'Initial enabled state (default true).' },
+        { name: 'parameters', type: 'object', required: false, description: 'Optional parameter overrides for the component.' },
+      ],
+    },
+    execute: (rawInput) => {
+      if (!isPlainObject(rawInput)) {
+        return fail('component.attach', [
+          {
+            code: 'COMPONENT_ATTACH_INVALID_INPUT',
+            severity: 'error',
+            path: '$',
+            message: 'Informe um objeto com id, type e attachmentId para acoplar um componente.',
+            hint: 'Exemplo: { id: "extra-gear", type: "gear", attachmentId: "side-panel" }.',
+          },
+        ]);
+      }
+      const id = typeof rawInput['id'] === 'string' ? rawInput['id'].trim() : '';
+      const type = typeof rawInput['type'] === 'string' ? rawInput['type'].trim() : '';
+      const attachmentId =
+        typeof rawInput['attachmentId'] === 'string' ? rawInput['attachmentId'].trim() : '';
+
+      if (id.length === 0 || attachmentId.length === 0) {
+        return fail('component.attach', [
+          {
+            code: 'COMPONENT_ATTACH_MISSING_FIELDS',
+            severity: 'error',
+            path: id.length === 0 ? 'id' : 'attachmentId',
+            message: 'Os campos "id" e "attachmentId" são obrigatórios para acoplar um componente.',
+            hint: 'Escolha um identificador único e um ponto de encaixe válido da peça.',
+          },
+        ]);
+      }
+      const descriptor = findSharedComponentDescriptor(type);
+      if (!descriptor) {
+        return fail('component.attach', [
+          {
+            code: 'COMPONENT_TYPE_UNKNOWN',
+            severity: 'error',
+            path: 'type',
+            message: `O tipo de componente "${type}" não está registrado na biblioteca compartilhada.`,
+            hint: 'Use component.list para ver os tipos suportados (gear, tube, valve, analog-dial, light-strip, perimeter-trim, pedestal-support).',
+          },
+        ]);
+      }
+
+      const existing = currentRecipe.componentInstances ?? [];
+      if (existing.some((inst) => inst.id === id)) {
+        return fail('component.attach', [
+          {
+            code: 'COMPONENT_DUPLICATE_ID',
+            severity: 'error',
+            path: 'id',
+            message: `Já existe um componente com o identificador "${id}" nesta receita.`,
+            hint: 'Escolha outro "id" ou use component.toggle / recipe.patch para editar o componente existente.',
+          },
+        ]);
+      }
+
+      const defaults: Record<string, ParameterValue> = {};
+      for (const def of descriptor.schema) {
+        defaults[def.key] = def.defaultValue;
+      }
+      const userParams = isPlainObject(rawInput['parameters']) ? rawInput['parameters'] : {};
+      for (const [k, v] of Object.entries(userParams)) {
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+          defaults[k] = v;
+        }
+      }
+
+      const nextInstances: readonly ComponentInstanceDescriptor[] = [
+        ...existing,
+        {
+          id,
+          type: descriptor.type,
+          version: descriptor.version,
+          attachmentId,
+          enabled: typeof rawInput['enabled'] === 'boolean' ? rawInput['enabled'] : true,
+          isRequired: false,
+        },
+      ];
+      const nextCompParams = mergeComponentParametersMap(currentRecipe.componentParameters, {
+        [id]: defaults,
+      });
+
+      const outcome = commitRecipe(
+        {
+          ...currentRecipe,
+          componentInstances: nextInstances,
+          componentParameters: nextCompParams,
+        },
+        true,
+      );
+      return outcome.ok && outcome.result
+        ? ok('component.attach', outcome.result, outcome.diagnostics)
+        : fail('component.attach', outcome.diagnostics);
+    },
+  });
+
+  registry.register({
+    name: 'component.remove',
+    summary: 'Remove an optional component instance from the active recipe transactionally.',
+    inputSchema: {
+      description: 'Target instanceId to remove.',
+      fields: [{ name: 'instanceId', type: 'string', required: true, description: 'Instance ID to remove.' }],
+    },
+    execute: (rawInput) => {
+      const instanceId =
+        isPlainObject(rawInput) && typeof rawInput['instanceId'] === 'string'
+          ? rawInput['instanceId'].trim()
+          : '';
+      const existing = currentRecipe.componentInstances ?? [];
+      const found = existing.find((inst) => inst.id === instanceId);
+      if (!found) {
+        return fail('component.remove', [
+          {
+            code: 'COMPONENT_INSTANCE_NOT_FOUND',
+            severity: 'error',
+            path: 'instanceId',
+            message: `O componente "${instanceId}" não foi encontrado na receita atual.`,
+            hint: 'Use component.list para ver os módulos ativos deste modelo.',
+          },
+        ]);
+      }
+      if (found.isRequired) {
+        return fail('component.remove', [
+          {
+            code: 'COMPONENT_REQUIRED_CANNOT_REMOVE',
+            severity: 'error',
+            path: `componentInstances.${instanceId}`,
+            message: `O componente "${instanceId}" é obrigatório para o design atual e não pode ser removido.`,
+            hint: 'Ajuste os parâmetros do componente ou troque o estilo de design se desejar outra arquitetura.',
+          },
+        ]);
+      }
+
+      const nextInstances = existing.filter((inst) => inst.id !== instanceId);
+      const nextCompParams: Record<string, ParameterRecord> = {};
+      if (currentRecipe.componentParameters) {
+        for (const [k, v] of Object.entries(currentRecipe.componentParameters)) {
+          if (k !== instanceId) {
+            nextCompParams[k] = { ...v };
+          }
+        }
+      }
+
+      const outcome = commitRecipe(
+        {
+          ...currentRecipe,
+          componentInstances: nextInstances,
+          componentParameters: nextCompParams,
+        },
+        true,
+      );
+      return outcome.ok && outcome.result
+        ? ok('component.remove', outcome.result, outcome.diagnostics)
+        : fail('component.remove', outcome.diagnostics);
+    },
+  });
+
+  registry.register({
+    name: 'component.toggle',
+    summary: 'Enable or disable an optional component instance on the active recipe without deleting its saved parameters.',
+    inputSchema: {
+      description: 'Instance ID and optional explicit enabled boolean.',
+      fields: [
+        { name: 'instanceId', type: 'string', required: true, description: 'Component instance ID.' },
+        { name: 'enabled', type: 'boolean', required: false, description: 'Explicit boolean; toggles when omitted.' },
+      ],
+    },
+    execute: (rawInput) => {
+      const instanceId =
+        isPlainObject(rawInput) && typeof rawInput['instanceId'] === 'string'
+          ? rawInput['instanceId'].trim()
+          : '';
+      const existing = currentRecipe.componentInstances ?? [];
+      const found = existing.find((inst) => inst.id === instanceId);
+      if (!found) {
+        return fail('component.toggle', [
+          {
+            code: 'COMPONENT_INSTANCE_NOT_FOUND',
+            severity: 'error',
+            path: 'instanceId',
+            message: `O módulo "${instanceId}" não existe na receita atual.`,
+            hint: 'Use component.list para conferir os módulos disponíveis para o design ativo.',
+          },
+        ]);
+      }
+
+      const nextEnabled =
+        isPlainObject(rawInput) && typeof rawInput['enabled'] === 'boolean'
+          ? rawInput['enabled']
+          : !found.enabled;
+
+      if (!nextEnabled && found.isRequired) {
+        return fail('component.toggle', [
+          {
+            code: 'COMPONENT_REQUIRED_CANNOT_DISABLE',
+            severity: 'error',
+            path: `componentInstances.${instanceId}`,
+            message: `O módulo "${instanceId}" é estruturalmente obrigatório e não pode ser desativado.`,
+            hint: 'Você pode personalizar os parâmetros dele ou trocar o estilo de design.',
+          },
+        ]);
+      }
+
+      const nextInstances = existing.map((inst) =>
+        inst.id === instanceId ? { ...inst, enabled: nextEnabled } : inst,
+      );
+
+      const outcome = commitRecipe(
+        {
+          ...currentRecipe,
+          componentInstances: nextInstances,
+        },
+        true,
+      );
+      return outcome.ok && outcome.result
+        ? ok('component.toggle', outcome.result, outcome.diagnostics)
+        : fail('component.toggle', outcome.diagnostics);
+    },
+  });
+
+  registry.register({
+    name: 'family.describe',
+    summary:
+      'Describe a registered prop family including its base schema, JSON-serializable effective schema, archetypes, design compatibility, active components, and presets.',
+    inputSchema: {
+      description: 'Specify familyId and optional recipe context.',
+      fields: [
+        { name: 'familyId', type: 'string', required: true, description: 'Canonical generatorId (e.g. furniture.table).' },
+        { name: 'recipe', type: 'object', required: false, description: 'Optional AssetRecipe to compose effectiveSchema against.' },
+      ],
     },
     execute: (rawInput) => {
       const familyId = isPlainObject(rawInput) ? rawInput['familyId'] : undefined;
@@ -215,14 +793,46 @@ export function createStudioAgent(
           { code: 'FAMILY_NOT_FOUND', severity: 'error', path: 'familyId', message: `Family "${familyId}" is not registered.` },
         ]);
       }
-      return ok('family.describe', {
-        id: family.id,
-        version: family.version,
-        name: family.name,
-        schema: family.schema,
-        defaultParameters: family.defaultParameters,
-        presets: listPresetsForFamily(family.id),
-      });
+
+      let contextRecipe: AssetRecipe =
+        currentRecipe.generatorId === family.id ? currentRecipe : family.createDefaultRecipe(0);
+      if (isPlainObject(rawInput) && isPlainObject(rawInput['recipe'])) {
+        const validated = family.validateRecipe(rawInput['recipe']);
+        if (validated.isValid && validated.normalizedRecipe) {
+          contextRecipe = validated.normalizedRecipe;
+        }
+      }
+
+      const presets = listPresetsForFamily(family.id);
+      const activePreset = contextRecipe.presetId
+        ? presets.find((p) => p.id === contextRecipe.presetId)
+        : undefined;
+      const composed = composeEffectiveSchema(
+        contextRecipe,
+        family.schema,
+        family.defaultParameters,
+        activePreset?.parameters,
+      );
+
+      return ok(
+        'family.describe',
+        {
+          id: family.id,
+          version: family.version,
+          name: family.name,
+          schema: family.schema,
+          effectiveSchema: composed.entries,
+          defaultParameters: family.defaultParameters,
+          archetypes: listArchetypesForFamily(family.id, contextRecipe.designStyle),
+          allArchetypes: listArchetypesForFamily(family.id),
+          designStyles: DESIGN_STYLES.map((design) =>
+            evaluateDesignCompatibility(family.id, design.id),
+          ),
+          activeComponents: contextRecipe.componentInstances ?? [],
+          presets,
+        },
+        composed.diagnostics,
+      );
     },
   });
 
@@ -234,9 +844,10 @@ export function createStudioAgent(
       fields: [{ name: 'familyId', type: 'string', required: false, description: 'Filter presets by family ID.' }],
     },
     execute: (rawInput) => {
-      const requestedFamily = isPlainObject(rawInput) && typeof rawInput['familyId'] === 'string'
-        ? rawInput['familyId']
-        : currentRecipe.generatorId;
+      const requestedFamily =
+        isPlainObject(rawInput) && typeof rawInput['familyId'] === 'string'
+          ? rawInput['familyId']
+          : currentRecipe.generatorId;
       if (!generators.hasFamily(requestedFamily)) {
         return fail('preset.list', [
           { code: 'FAMILY_NOT_FOUND', severity: 'error', path: 'familyId', message: `Unknown family "${requestedFamily}".` },
@@ -251,7 +862,7 @@ export function createStudioAgent(
 
   registry.register({
     name: 'preset.apply',
-    summary: 'Apply a named preset recipe to the active or specified family and regenerate the asset.',
+    summary: 'Apply a named preset recipe (V2) to the active or specified family and regenerate the asset.',
     inputSchema: {
       description: 'Target presetId and optional familyId.',
       fields: [
@@ -286,15 +897,36 @@ export function createStudioAgent(
       }
 
       const base = family.createDefaultRecipe(currentRecipe.lod, preset.seed);
+      const mergedParams = {
+        ...family.defaultParameters,
+        ...preset.parameters,
+      } as ParameterRecord;
+      const designDesc = getDesignStyleDescriptor(preset.designStyle);
+      const structuralArchetype =
+        preset.structuralArchetype ??
+        inferStructuralArchetype(familyId, mergedParams, preset.designStyle);
+
       const nextRecipe: AssetRecipe = {
         ...base,
-        style: preset.style,
+        designStyle: preset.designStyle,
+        designStyleVersion: designDesc.version,
+        artisticStyle: preset.artisticStyle,
+        structuralArchetype,
+        condition: preset.condition ?? 'factory-new',
         presetId: preset.id,
         lockedParameters: [],
-        parameters: {
-          ...family.defaultParameters,
-          ...preset.parameters,
-        } as ParameterRecord,
+        parameters: mergedParams,
+        designParameters: {
+          ...resolveDefaultDesignParameters(preset.designStyle),
+          ...(preset.designParameters ?? {}),
+        },
+        componentInstances:
+          preset.componentInstances ?? resolveDefaultComponentInstances(preset.designStyle, familyId),
+        componentParameters: mergeComponentParametersMap(
+          resolveDefaultComponentParameters(preset.designStyle, familyId),
+          preset.componentParameters,
+        ),
+        materialOverrides: preset.materialOverrides ? { ...preset.materialOverrides } : {},
       };
 
       const outcome = commitRecipe(nextRecipe, true);
@@ -366,16 +998,286 @@ export function createStudioAgent(
   });
 
   registry.register({
-    name: 'recipe.patch',
-    summary: 'Patch seed, style, LOD, locks, or parameters of the active recipe transactionally.',
+    name: 'recipe.migrate',
+    summary: 'Deterministically migrate a Recipe V1 (or partial V2) payload to canonical Recipe V2 without mutating session state.',
     inputSchema: {
-      description: 'Partial recipe update object.',
+      description: 'Pass a raw recipe payload to migrate.',
+      fields: [{ name: 'recipe', type: 'object', required: true, description: 'Raw V1 or V2 recipe object.' }],
+    },
+    execute: (rawInput) => {
+      const rawCandidate = isPlainObject(rawInput) && 'recipe' in rawInput ? rawInput['recipe'] : rawInput;
+      const migration = migrateRecipePayloadToV2(rawCandidate);
+      if (!migration.ok || !migration.migratedPayload) {
+        return fail('recipe.migrate', migration.diagnostics);
+      }
+
+      const generatorId = migration.migratedPayload['generatorId'];
+      const family = typeof generatorId === 'string' ? generators.getFamily(generatorId) : undefined;
+      if (family) {
+        const validation = family.validateRecipe(migration.migratedPayload);
+        if (!validation.isValid || !validation.normalizedRecipe) {
+          return fail('recipe.migrate', [...migration.diagnostics, ...validation.diagnostics]);
+        }
+        return ok<unknown>(
+          'recipe.migrate',
+          {
+            migratedFromVersion: migration.migratedFromVersion,
+            recipe: validation.normalizedRecipe,
+            notes: migration.notes,
+          },
+          [...migration.diagnostics, ...validation.diagnostics],
+        );
+      }
+
+      return ok<unknown>(
+        'recipe.migrate',
+        {
+          migratedFromVersion: migration.migratedFromVersion,
+          recipe: migration.migratedPayload,
+          notes: migration.notes,
+        },
+        migration.diagnostics,
+      );
+    },
+  });
+
+  registry.register({
+    name: 'recipe.resolve',
+    summary:
+      'Pure dry-run resolution: validate, compose effective schema, and compute assembly plan without mutating studio session state.',
+    inputSchema: {
+      description: 'Optional recipe object; defaults to active session recipe.',
+      fields: [{ name: 'recipe', type: 'object', required: false, description: 'Optional candidate recipe.' }],
+    },
+    execute: (rawInput) => {
+      const candidate =
+        isPlainObject(rawInput) && rawInput['recipe'] !== undefined
+          ? rawInput['recipe']
+          : currentRecipe;
+
+      if (!isPlainObject(candidate)) {
+        return fail('recipe.resolve', [
+          {
+            code: 'RECIPE_NOT_OBJECT',
+            severity: 'error',
+            path: '$',
+            message: 'A receita fornecida para resolução não é um objeto válido.',
+            hint: 'Forneça um objeto AssetRecipe completo ou omita o parâmetro para inspecionar a receita ativa.',
+          },
+        ]);
+      }
+
+      const familyId = candidate['generatorId'];
+      const family = typeof familyId === 'string' ? generators.getFamily(familyId) : undefined;
+      if (!family) {
+        return fail('recipe.resolve', [
+          {
+            code: 'FAMILY_NOT_FOUND',
+            severity: 'error',
+            path: 'generatorId',
+            message: `A família "${String(familyId)}" não está registrada no estúdio.`,
+            hint: 'Use catalog.list para ver as famílias suportadas.',
+          },
+        ]);
+      }
+
+      const validation = family.validateRecipe(candidate);
+      if (!validation.isValid || !validation.normalizedRecipe) {
+        return fail('recipe.resolve', validation.diagnostics);
+      }
+
+      const generated = family.generate(validation.normalizedRecipe, validation.diagnostics);
+      const activePreset = generated.recipe.presetId
+        ? findPreset(family.id, generated.recipe.presetId)
+        : undefined;
+      const composed = composeEffectiveSchema(
+        generated.recipe,
+        family.schema,
+        family.defaultParameters,
+        activePreset?.parameters,
+      );
+
+      return ok(
+        'recipe.resolve',
+        {
+          recipe: generated.recipe,
+          effectiveSchema: composed.entries,
+          assemblyPlan: generated.metadata.assemblyPlan,
+          generationContext: generated.metadata.generationContext,
+          internalSockets: generated.metadata.internalSockets ?? [],
+          metrics: generated.metrics,
+        },
+        [...generated.diagnostics, ...composed.diagnostics],
+      );
+    },
+  });
+
+  registry.register({
+    name: 'recipe.switchDesign',
+    summary:
+      'Transactionally switch the active recipe to another designStyle while preserving shared dimensions, locks, artisticStyle, condition, and per-design session memory.',
+    inputSchema: {
+      description: 'Target designStyle and optional preserveOverrides / structuralArchetype.',
+      fields: [
+        { name: 'designStyle', type: 'string', required: true, description: 'Canonical DesignStyleId (e.g. neutral, atompunk, steampunk).' },
+        { name: 'preserveOverrides', type: 'boolean', required: false, description: 'Restore previous session overrides for the target design when available (default true).' },
+        { name: 'structuralArchetype', type: 'string', required: false, description: 'Optional target structural archetype override.' },
+      ],
+    },
+    execute: (rawInput) => {
+      if (!isPlainObject(rawInput) || typeof rawInput['designStyle'] !== 'string') {
+        return fail('recipe.switchDesign', [
+          {
+            code: 'DESIGN_SWITCH_MISSING_ID',
+            severity: 'error',
+            path: 'designStyle',
+            message: 'Informe o estilo de design de destino em "designStyle".',
+            hint: 'Exemplos disponíveis: neutral, atompunk, steampunk.',
+          },
+        ]);
+      }
+
+      const targetDesignRaw = rawInput['designStyle'];
+      if (!isValidDesignStyleId(targetDesignRaw)) {
+        return fail('recipe.switchDesign', [
+          {
+            code: 'DESIGN_STYLE_UNKNOWN',
+            severity: 'error',
+            path: 'designStyle',
+            message: `O estilo de design "${targetDesignRaw}" não existe no catálogo oficial.`,
+            hint: 'Use design.list para consultar os estilos válidos (implementados: neutral, atompunk, steampunk).',
+          },
+        ]);
+      }
+
+      const familyId = currentRecipe.generatorId;
+      const compat = evaluateDesignCompatibility(familyId, targetDesignRaw);
+      if (!compat.isGeneratable) {
+        const diag: Diagnostic = {
+          code: 'DESIGN_STYLE_NOT_IMPLEMENTED',
+          severity: 'error',
+          path: 'designStyle',
+          message: compat.reason,
+          hint: `Escolha um design implementado para esta família: ${compat.suggestedAlternativeDesigns.join(', ')}.`,
+        };
+        lastDiagnostics = [diag];
+        emitChange();
+        return fail('recipe.switchDesign', [diag]);
+      }
+
+      if (targetDesignRaw === currentRecipe.designStyle) {
+        return ok('recipe.switchDesign', lastValidResult, []);
+      }
+
+      // Persist overrides of the outgoing design in session memory for lossless round-trip switching
+      saveCurrentDesignMemory();
+
+      const preserveOverrides = rawInput['preserveOverrides'] !== false;
+      const remembered = preserveOverrides
+        ? designSessionMemory.get(getMemoryKey(familyId, targetDesignRaw))
+        : undefined;
+
+      const targetDescriptor = getDesignStyleDescriptor(targetDesignRaw);
+      const lockedSet = new Set(currentRecipe.lockedParameters);
+      const infoDiagnostics: Diagnostic[] = [];
+
+      const requestedArchetype =
+        typeof rawInput['structuralArchetype'] === 'string' &&
+        rawInput['structuralArchetype'].trim().length > 0
+          ? rawInput['structuralArchetype'].trim()
+          : undefined;
+
+      let nextArchetype =
+        requestedArchetype ?? remembered?.structuralArchetype ?? currentRecipe.structuralArchetype;
+
+      let nextParameters: ParameterRecord = { ...currentRecipe.parameters };
+
+      if (
+        compat.supportedArchetypes.length > 0 &&
+        !compat.supportedArchetypes.includes(nextArchetype)
+      ) {
+        const previousArchetype = nextArchetype;
+        nextArchetype = compat.defaultArchetype;
+        nextParameters = applyArchetypeSyncToParameters(
+          familyId,
+          nextArchetype,
+          nextParameters,
+          lockedSet,
+        );
+        infoDiagnostics.push({
+          code: 'DESIGN_ARCHETYPE_ADAPTED',
+          severity: 'info',
+          path: 'structuralArchetype',
+          message: `Arquétipo estrutural ajustado de "${previousArchetype}" para "${nextArchetype}" para manter compatibilidade com ${targetDescriptor.label}.`,
+          hint: 'Você pode selecionar outro arquétipo compatível na aba Geometria.',
+        });
+      } else if (requestedArchetype || (remembered && remembered.structuralArchetype !== currentRecipe.structuralArchetype)) {
+        nextParameters = applyArchetypeSyncToParameters(
+          familyId,
+          nextArchetype,
+          nextParameters,
+          lockedSet,
+        );
+      }
+
+      const nextDesignParameters = remembered
+        ? { ...resolveDefaultDesignParameters(targetDesignRaw), ...remembered.designParameters }
+        : resolveDefaultDesignParameters(targetDesignRaw);
+
+      const nextComponentInstances = remembered
+        ? remembered.componentInstances.map((inst) => ({ ...inst }))
+        : resolveDefaultComponentInstances(targetDesignRaw, familyId);
+
+      const nextComponentParameters = remembered
+        ? mergeComponentParametersMap(
+            resolveDefaultComponentParameters(targetDesignRaw, familyId),
+            remembered.componentParameters,
+          )
+        : resolveDefaultComponentParameters(targetDesignRaw, familyId);
+
+      const nextMaterialOverrides = remembered
+        ? mergeMaterialOverridesMap(remembered.materialOverrides, undefined)
+        : mergeMaterialOverridesMap(currentRecipe.materialOverrides, undefined);
+
+      const candidate: AssetRecipe = {
+        ...currentRecipe,
+        designStyle: targetDesignRaw,
+        designStyleVersion: targetDescriptor.version,
+        structuralArchetype: nextArchetype,
+        parameters: nextParameters,
+        designParameters: nextDesignParameters,
+        componentInstances: nextComponentInstances,
+        componentParameters: nextComponentParameters,
+        materialOverrides: nextMaterialOverrides,
+      };
+
+      const outcome = commitRecipe(candidate, true, infoDiagnostics);
+      return outcome.ok && outcome.result
+        ? ok('recipe.switchDesign', outcome.result, outcome.diagnostics)
+        : fail('recipe.switchDesign', outcome.diagnostics);
+    },
+  });
+
+  registry.register({
+    name: 'recipe.patch',
+    summary:
+      'Patch seed, artisticStyle, designStyle, structuralArchetype, condition, LOD, locks, parameters, designParameters, components, or materialOverrides transactionally.',
+    inputSchema: {
+      description: 'Partial V2 recipe update object.',
       fields: [
         { name: 'seed', type: 'string', required: false, description: 'New seed string.' },
-        { name: 'style', type: 'string', required: false, description: 'Official artistic style ID.' },
+        { name: 'artisticStyle', type: 'string', required: false, description: 'Official artistic representation style ID.' },
+        { name: 'designStyle', type: 'string', required: false, description: 'Official design style ID.' },
+        { name: 'structuralArchetype', type: 'string', required: false, description: 'Structural archetype ID for the active family.' },
+        { name: 'condition', type: 'string', required: false, description: 'Asset conservation condition ID.' },
+        { name: 'style', type: 'string', required: false, description: 'Deprecated V1 alias mapped deterministically when artisticStyle is omitted.' },
         { name: 'lod', type: 'number', required: false, description: 'LOD 0, 1, or 2.' },
         { name: 'lockedParameters', type: 'array', required: false, description: 'Parameter keys locked from randomization.' },
-        { name: 'parameters', type: 'object', required: false, description: 'Partial parameter overrides.' },
+        { name: 'parameters', type: 'object', required: false, description: 'Partial family parameter overrides.' },
+        { name: 'designParameters', type: 'object', required: false, description: 'Partial design-specific parameter overrides.' },
+        { name: 'componentInstances', type: 'array', required: false, description: 'Updated component instance list.' },
+        { name: 'componentParameters', type: 'object', required: false, description: 'Partial component parameter overrides keyed by instanceId.' },
+        { name: 'materialOverrides', type: 'object', required: false, description: 'Per-slot material overrides.' },
       ],
     },
     execute: (rawInput) => {
@@ -384,33 +1286,109 @@ export function createStudioAgent(
           { code: 'PATCH_INVALID_INPUT', severity: 'error', path: '$', message: 'Patch input must be an object.' },
         ]);
       }
+
+      const family = generators.getFamily(currentRecipe.generatorId);
+      const lockedList = Array.isArray(rawInput['lockedParameters'])
+        ? (rawInput['lockedParameters'].filter((k): k is string => typeof k === 'string'))
+        : currentRecipe.lockedParameters;
+      const lockedSet = new Set(lockedList);
+
       const patchParams = isPlainObject(rawInput['parameters']) ? rawInput['parameters'] : {};
-      const mergedParams: Record<string, unknown> = {
+      let mergedParams: Record<string, unknown> = {
         ...currentRecipe.parameters,
         ...patchParams,
       };
 
-      // Convenience symmetric coupling when user explicitly switches to round/square via single parameter patch
-      if (
-        currentRecipe.generatorId === TABLE_GENERATOR_ID &&
-        (patchParams['topShape'] === 'round' || patchParams['topShape'] === 'square') &&
-        patchParams['depthMeters'] === undefined &&
-        patchParams['widthMeters'] === undefined
-      ) {
-        const w = typeof mergedParams['widthMeters'] === 'number' ? mergedParams['widthMeters'] : 0.85;
-        const d = typeof mergedParams['depthMeters'] === 'number' ? mergedParams['depthMeters'] : 0.85;
-        const synced = Math.min(1.55, Math.max(0.45, Math.min(w, d)));
-        mergedParams['widthMeters'] = synced;
-        mergedParams['depthMeters'] = synced;
+      // Delegate family-specific parameter coupling/normalization cleanly to the family descriptor
+      if (family?.normalizePatch) {
+        const typedMerged: Record<string, ParameterValue> = {};
+        for (const [k, v] of Object.entries(mergedParams)) {
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            typedMerged[k] = v;
+          }
+        }
+        const typedPatch: Partial<Record<string, ParameterValue>> = {};
+        for (const [k, v] of Object.entries(patchParams)) {
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            typedPatch[k] = v;
+          }
+        }
+        family.normalizePatch(typedMerged, typedPatch, lockedSet);
+        mergedParams = { ...mergedParams, ...typedMerged };
       }
+
+      let nextArtisticStyle: unknown = currentRecipe.artisticStyle;
+      let nextDesignStyle: unknown = currentRecipe.designStyle;
+      let nextDesignVersion = currentRecipe.designStyleVersion;
+
+      if (rawInput['artisticStyle'] !== undefined) {
+        nextArtisticStyle = rawInput['artisticStyle'];
+      } else if (rawInput['style'] !== undefined) {
+        const mapped = mapLegacyStyleToDimensions(rawInput['style']);
+        if (mapped.ok) {
+          nextArtisticStyle = mapped.artisticStyle;
+          if (rawInput['designStyle'] === undefined && mapped.wasLegacyDesignAlias) {
+            nextDesignStyle = mapped.designStyle;
+          }
+        } else {
+          nextArtisticStyle = rawInput['style'];
+        }
+      }
+
+      if (rawInput['designStyle'] !== undefined) {
+        nextDesignStyle = rawInput['designStyle'];
+      }
+      if (isValidDesignStyleId(nextDesignStyle)) {
+        nextDesignVersion = getDesignStyleDescriptor(nextDesignStyle).version;
+      }
+
+      let nextArchetype = currentRecipe.structuralArchetype;
+      if (typeof rawInput['structuralArchetype'] === 'string') {
+        nextArchetype = rawInput['structuralArchetype'];
+        if (findArchetypeDescriptor(currentRecipe.generatorId, nextArchetype)) {
+          const synced = applyArchetypeSyncToParameters(
+            currentRecipe.generatorId,
+            nextArchetype,
+            mergedParams as ParameterRecord,
+            lockedSet,
+          );
+          mergedParams = { ...synced };
+        }
+      }
+
+      const nextDesignParams = isPlainObject(rawInput['designParameters'])
+        ? { ...(currentRecipe.designParameters ?? {}), ...rawInput['designParameters'] }
+        : currentRecipe.designParameters;
+
+      const nextComponentInstances = Array.isArray(rawInput['componentInstances'])
+        ? rawInput['componentInstances']
+        : currentRecipe.componentInstances;
+
+      const nextComponentParameters =
+        rawInput['componentParameters'] !== undefined
+          ? mergeComponentParametersMap(currentRecipe.componentParameters, rawInput['componentParameters'])
+          : currentRecipe.componentParameters;
+
+      const nextMaterialOverrides =
+        rawInput['materialOverrides'] !== undefined
+          ? mergeMaterialOverridesMap(currentRecipe.materialOverrides, rawInput['materialOverrides'])
+          : currentRecipe.materialOverrides;
 
       const candidate = {
         ...currentRecipe,
         ...(rawInput['seed'] !== undefined ? { seed: rawInput['seed'] } : {}),
-        ...(rawInput['style'] !== undefined ? { style: rawInput['style'] } : {}),
+        artisticStyle: nextArtisticStyle,
+        designStyle: nextDesignStyle,
+        designStyleVersion: nextDesignVersion,
+        structuralArchetype: nextArchetype,
+        ...(rawInput['condition'] !== undefined ? { condition: rawInput['condition'] } : {}),
         ...(rawInput['lod'] !== undefined ? { lod: rawInput['lod'] } : {}),
         ...(rawInput['lockedParameters'] !== undefined ? { lockedParameters: rawInput['lockedParameters'] } : {}),
         parameters: mergedParams,
+        ...(nextDesignParams !== undefined ? { designParameters: nextDesignParams } : {}),
+        ...(nextComponentInstances !== undefined ? { componentInstances: nextComponentInstances } : {}),
+        ...(nextComponentParameters !== undefined ? { componentParameters: nextComponentParameters } : {}),
+        ...(nextMaterialOverrides !== undefined ? { materialOverrides: nextMaterialOverrides } : {}),
       };
 
       const outcome = commitRecipe(candidate, true);
@@ -472,7 +1450,7 @@ export function createStudioAgent(
 
   registry.register({
     name: 'recipe.import',
-    summary: 'Parse, validate, and apply a versioned JSON recipe string without destroying the last valid scene on failure.',
+    summary: 'Parse, migrate (if V1), validate, and apply a versioned JSON recipe string without destroying the last valid scene on failure.',
     inputSchema: {
       description: 'JSON string containing a versioned AssetRecipe.',
       fields: [{ name: 'json', type: 'string', required: true, description: 'Raw JSON recipe text (max 1 MiB).' }],
@@ -525,12 +1503,15 @@ export function createStudioAgent(
 
   registry.register({
     name: 'asset.inspect',
-    summary: 'Inspect the last valid generated asset without requiring WebGL or screenshots.',
+    summary: 'Inspect the last valid generated asset including internalSockets, assemblyPlan, and generationContext without requiring WebGL or screenshots.',
     inputSchema: { description: 'No input required.', fields: [] },
     execute: () =>
       ok('asset.inspect', {
         recipe: lastValidResult.recipe,
         metadata: lastValidResult.metadata,
+        internalSockets: lastValidResult.metadata.internalSockets ?? [],
+        assemblyPlan: lastValidResult.metadata.assemblyPlan,
+        generationContext: lastValidResult.metadata.generationContext,
         metrics: lastValidResult.metrics,
         diagnostics: lastValidResult.diagnostics,
         parts: lastValidResult.parts.map((part) => ({
@@ -735,27 +1716,152 @@ export function createStudioAgent(
 
   registry.register({
     name: 'session.resetParameters',
-    summary: 'Reset all unlocked parameters of the active family back to schema defaults (or active preset defaults).',
-    inputSchema: { description: 'No input required.', fields: [] },
-    execute: () => {
+    summary: 'Reset unlocked parameters by scope: all (default), group, design, or materials.',
+    inputSchema: {
+      description: 'Optional reset scope and group.',
+      fields: [
+        { name: 'scope', type: 'string', required: false, description: 'One of: all, group, design, materials.' },
+        { name: 'group', type: 'string', required: false, description: 'Parameter group ID when scope is "group".' },
+      ],
+    },
+    execute: (rawInput) => {
       const family = generators.getFamily(currentRecipe.generatorId);
       if (!family) {
         return fail('session.resetParameters', [
           { code: 'FAMILY_NOT_FOUND', severity: 'error', path: 'generatorId', message: 'Active family missing.' },
         ]);
       }
+      const inputObj = isPlainObject(rawInput) ? rawInput : {};
+      const scopeRaw = inputObj['scope'];
+      const scope: SessionResetScope =
+        scopeRaw === 'all' || scopeRaw === 'group' || scopeRaw === 'design' || scopeRaw === 'materials'
+          ? scopeRaw
+          : 'all';
+
+      if (scopeRaw !== undefined && scopeRaw !== scope) {
+        return fail('session.resetParameters', [
+          {
+            code: 'RESET_INVALID_SCOPE',
+            severity: 'error',
+            path: 'scope',
+            message: `O escopo de restauração "${String(scopeRaw)}" não é suportado.`,
+            hint: 'Use "all", "group", "design" ou "materials".',
+          },
+        ]);
+      }
+
       const preset = currentRecipe.presetId ? findPreset(family.id, currentRecipe.presetId) : undefined;
-      const resetTarget: Record<string, unknown> = {
+      const lockedSet = new Set(currentRecipe.lockedParameters);
+
+      if (scope === 'design') {
+        designSessionMemory.delete(getMemoryKey(family.id, currentRecipe.designStyle));
+        const profile = getDesignFamilyProfile(currentRecipe.designStyle, family.id);
+        const targetArchetype = profile?.defaultArchetype ?? currentRecipe.structuralArchetype;
+        const syncedParams = applyArchetypeSyncToParameters(
+          family.id,
+          targetArchetype,
+          currentRecipe.parameters,
+          lockedSet,
+        );
+        const outcome = commitRecipe(
+          {
+            ...currentRecipe,
+            structuralArchetype: targetArchetype,
+            parameters: syncedParams,
+            designParameters: resolveDefaultDesignParameters(currentRecipe.designStyle),
+            componentInstances: resolveDefaultComponentInstances(currentRecipe.designStyle, family.id),
+            componentParameters: resolveDefaultComponentParameters(currentRecipe.designStyle, family.id),
+          },
+          true,
+        );
+        return outcome.ok && outcome.result
+          ? ok('session.resetParameters', outcome.result, outcome.diagnostics)
+          : fail('session.resetParameters', outcome.diagnostics);
+      }
+
+      const baseTarget: Record<string, unknown> = {
         ...family.defaultParameters,
         ...(preset ? preset.parameters : {}),
       };
-      const lockedSet = new Set(currentRecipe.lockedParameters);
+
+      if (scope === 'materials') {
+        const nextParams: Record<string, unknown> = { ...currentRecipe.parameters };
+        for (const def of family.schema) {
+          if (
+            (def.group === 'materials' || def.group === 'appearance' || def.group === 'wear') &&
+            !lockedSet.has(def.key)
+          ) {
+            nextParams[def.key] = baseTarget[def.key] ?? def.defaultValue;
+          }
+        }
+        const outcome = commitRecipe(
+          {
+            ...currentRecipe,
+            condition: 'factory-new',
+            parameters: nextParams,
+            materialOverrides: {},
+          },
+          true,
+        );
+        return outcome.ok && outcome.result
+          ? ok('session.resetParameters', outcome.result, outcome.diagnostics)
+          : fail('session.resetParameters', outcome.diagnostics);
+      }
+
+      if (scope === 'group') {
+        const targetGroup =
+          typeof inputObj['group'] === 'string' ? (inputObj['group'] as ParameterGroupId) : undefined;
+        if (!targetGroup) {
+          return fail('session.resetParameters', [
+            {
+              code: 'RESET_MISSING_GROUP',
+              severity: 'error',
+              path: 'group',
+              message: 'Informe o nome do grupo ("group") ao usar scope="group".',
+              hint: 'Exemplos: geometry, structure, materials, appearance, wear, detail.',
+            },
+          ]);
+        }
+        const nextParams: Record<string, unknown> = { ...currentRecipe.parameters };
+        for (const def of family.schema) {
+          if (def.group === targetGroup && !lockedSet.has(def.key)) {
+            nextParams[def.key] = baseTarget[def.key] ?? def.defaultValue;
+          }
+        }
+        const outcome = commitRecipe({ ...currentRecipe, parameters: nextParams }, true);
+        return outcome.ok && outcome.result
+          ? ok('session.resetParameters', outcome.result, outcome.diagnostics)
+          : fail('session.resetParameters', outcome.diagnostics);
+      }
+
+      // scope === 'all'
+      const resetTarget: Record<string, unknown> = { ...baseTarget };
       for (const lockedKey of lockedSet) {
         if (lockedKey in currentRecipe.parameters) {
           resetTarget[lockedKey] = currentRecipe.parameters[lockedKey];
         }
       }
-      const outcome = commitRecipe({ ...currentRecipe, parameters: resetTarget }, true);
+      designSessionMemory.delete(getMemoryKey(family.id, currentRecipe.designStyle));
+      const outcome = commitRecipe(
+        {
+          ...currentRecipe,
+          condition: preset?.condition ?? 'factory-new',
+          parameters: resetTarget,
+          designParameters: {
+            ...resolveDefaultDesignParameters(currentRecipe.designStyle),
+            ...(preset?.designParameters ?? {}),
+          },
+          componentInstances:
+            preset?.componentInstances ??
+            resolveDefaultComponentInstances(currentRecipe.designStyle, family.id),
+          componentParameters: mergeComponentParametersMap(
+            resolveDefaultComponentParameters(currentRecipe.designStyle, family.id),
+            preset?.componentParameters,
+          ),
+          materialOverrides: preset?.materialOverrides ? { ...preset.materialOverrides } : {},
+        },
+        true,
+      );
       return outcome.ok && outcome.result
         ? ok('session.resetParameters', outcome.result, outcome.diagnostics)
         : fail('session.resetParameters', outcome.diagnostics);
@@ -801,7 +1907,7 @@ export function createStudioAgent(
 
   registry.register({
     name: 'preset.save',
-    summary: 'Serialize the active prop configuration (including monitor arm and multi-display setup) into a named JSON preset and store it in the session library.',
+    summary: 'Serialize the active prop configuration into a named JSON preset and store it in the session library.',
     inputSchema: {
       description: 'Provide a name and optional description to save the active setup.',
       fields: [

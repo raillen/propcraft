@@ -15,7 +15,14 @@ import type {
   PartMaterialSpec,
   VectorTuple,
 } from '../../model/assets/contract';
+import type { DesignStyleId } from '../../model/design-styles/contract';
 import { resolveCurveSegments } from './bevel';
+import {
+  applyConditionToMaterial,
+  applyMaterialSlotOverride,
+  mergeDesignRoleWithUserOverrides,
+  type MaterialHarmonizeOptions,
+} from './material-resolver';
 import { buildExtrudedPanelMesh } from './panel';
 import { buildRevolutionSurfaceMesh } from './revolution';
 
@@ -51,6 +58,10 @@ export function createRetroFuturistMaterial(
         rust: 0.0,
         colorVariation: 0.03,
         finish: 'satin',
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.24,
+        bumpScaleFactor: 0.14,
+        envMapIntensity: 1.05,
       };
     case 'orange-accent':
       return {
@@ -64,6 +75,10 @@ export function createRetroFuturistMaterial(
         rust: 0.0,
         colorVariation: 0.04,
         finish: 'satin',
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.24,
+        bumpScaleFactor: 0.14,
+        envMapIntensity: 1.05,
       };
     case 'orange-fabric':
       return {
@@ -77,6 +92,7 @@ export function createRetroFuturistMaterial(
         rust: 0.0,
         colorVariation: 0.07,
         finish: 'matte',
+        bumpScaleFactor: 0.55,
       };
     case 'chrome-trim':
       return {
@@ -90,6 +106,8 @@ export function createRetroFuturistMaterial(
         rust: 0.0,
         colorVariation: 0.02,
         finish: 'gloss',
+        bumpScaleFactor: 0.14,
+        envMapIntensity: 1.2,
       };
     case 'aqua-glass':
       return {
@@ -104,6 +122,8 @@ export function createRetroFuturistMaterial(
         colorVariation: 0.02,
         finish: 'gloss',
         opacity: 0.54,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.1,
       };
     case 'amber-glow':
       return {
@@ -152,14 +172,23 @@ export function createRetroFuturistMaterial(
 }
 
 export function harmonizeRetroFuturistMaterial(
-  style: ArtisticStyleId,
+  designStyle: DesignStyleId,
   role: RetroFuturistMaterialRole,
   baseMaterial: PartMaterialSpec,
+  options?: MaterialHarmonizeOptions,
 ): PartMaterialSpec {
-  if (style !== 'retro-futurist') {
-    return baseMaterial;
+  if (designStyle !== 'atompunk') {
+    let resolved = baseMaterial;
+    if (options?.condition) {
+      resolved = applyConditionToMaterial(resolved, options.condition);
+    }
+    if (options?.slotOverride) {
+      resolved = applyMaterialSlotOverride(resolved, options.slotOverride);
+    }
+    return resolved;
   }
-  return createRetroFuturistMaterial(role, baseMaterial);
+  const roleMaterial = createRetroFuturistMaterial(role, baseMaterial);
+  return mergeDesignRoleWithUserOverrides(roleMaterial, baseMaterial, options);
 }
 
 export interface PillPanelOptions {
@@ -228,12 +257,13 @@ export interface ChromePerimeterBezelOptions {
   readonly trimDepthMeters: number; // extrusion depth perpendicular to frame plane
   readonly cornerRadiusMeters: number;
   readonly orientation: 'xy' | 'xz';
+  readonly profile?: 'rounded' | 'flat' | 'beveled';
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
 }
 
 /**
- * Builds a continuous closed chrome perimeter bezel loop with zero miter gaps or Z-fighting.
+ * Builds a continuous closed perimeter bezel loop with zero miter gaps or Z-fighting.
  * - orientation='xz': sits in XZ plane from y=0..trimDepthMeters centered at (0, _, 0).
  * - orientation='xy': stands upright in XY plane from z=0..trimDepthMeters centered at (0, 0, _).
  */
@@ -250,6 +280,7 @@ export function buildChromePerimeterBezelMesh(
     lod,
     style,
   } = options;
+  const profileKind = options.profile ?? 'rounded';
   const cornerSegs = Math.max(1, Math.round(resolveCurveSegments(4, lod, style, 1)));
   const loop = buildRoundedRectPathPointsXZ(
     widthMeters,
@@ -262,22 +293,39 @@ export function buildChromePerimeterBezelMesh(
     return finalizeMesh(createMeshBuilder());
   }
 
-  // Sweep a 4-vertex chamfered rectangular profile around the outer perimeter loop.
-  // Outer border protrudes outward by +0.35*trimThickness and inward by -0.65*trimThickness.
   const outOff = trimThicknessMeters * 0.35;
   const inOff = -trimThicknessMeters * 0.65;
   const y0 = 0;
   const y1 = trimDepthMeters;
+  const yMid = trimDepthMeters * 0.5;
+  const bevelOff = trimThicknessMeters * 0.14;
 
-  // Profile corners in (radialOffset, yHeight) CCW around cross-section looking along tangent:
-  // outer-bottom -> outer-top -> inner-top -> inner-bottom
-  const prof: readonly { rOff: number; y: number; nr: number; ny: number }[] = [
-    { rOff: outOff, y: y0, nr: 0.707, ny: -0.707 },
-    { rOff: outOff, y: y1, nr: 0.707, ny: 0.707 },
-    { rOff: inOff, y: y1, nr: -0.707, ny: 0.707 },
-    { rOff: inOff, y: y0, nr: -0.707, ny: -0.707 },
-  ];
+  const prof: readonly { rOff: number; y: number; nr: number; ny: number }[] =
+    profileKind === 'rounded'
+      ? [
+          { rOff: outOff * 0.72, y: y0, nr: 0.45, ny: -0.89 },
+          { rOff: outOff * 1.15, y: yMid, nr: 1.0, ny: 0 },
+          { rOff: outOff * 0.72, y: y1, nr: 0.45, ny: 0.89 },
+          { rOff: inOff, y: y1, nr: -0.707, ny: 0.707 },
+          { rOff: inOff, y: y0, nr: -0.707, ny: -0.707 },
+        ]
+      : profileKind === 'beveled'
+        ? [
+            { rOff: outOff - bevelOff, y: y0, nr: 0.55, ny: -0.83 },
+            { rOff: outOff, y: y0 + trimDepthMeters * 0.25, nr: 0.92, ny: -0.38 },
+            { rOff: outOff, y: y1 - trimDepthMeters * 0.25, nr: 0.92, ny: 0.38 },
+            { rOff: outOff - bevelOff, y: y1, nr: 0.55, ny: 0.83 },
+            { rOff: inOff, y: y1, nr: -0.707, ny: 0.707 },
+            { rOff: inOff, y: y0, nr: -0.707, ny: -0.707 },
+          ]
+        : [
+            { rOff: outOff, y: y0, nr: 0.707, ny: -0.707 },
+            { rOff: outOff, y: y1, nr: 0.707, ny: 0.707 },
+            { rOff: inOff, y: y1, nr: -0.707, ny: 0.707 },
+            { rOff: inOff, y: y0, nr: -0.707, ny: -0.707 },
+          ];
 
+  const profCount = prof.length;
   const b = createMeshBuilder();
   const rings: number[][] = [];
   for (let i = 0; i <= n; i += 1) {
@@ -285,14 +333,14 @@ export function buildChromePerimeterBezelMesh(
     if (!pt) continue;
     const u = i / n;
     const row: number[] = [];
-    for (let j = 0; j <= 4; j += 1) {
-      const p = prof[j % 4];
+    for (let j = 0; j <= profCount; j += 1) {
+      const p = prof[j % profCount];
       if (!p) continue;
       const vx = pt.x + pt.nx * p.rOff;
       const vz = pt.z + pt.nz * p.rOff;
       const vnx = pt.nx * p.nr;
       const vnz = pt.nz * p.nr;
-      row.push(pushVertex(b, vx, p.y, vz, vnx, p.ny, vnz, u * 4, j / 4));
+      row.push(pushVertex(b, vx, p.y, vz, vnx, p.ny, vnz, u * 4, j / profCount));
     }
     rings.push(row);
   }
@@ -301,15 +349,12 @@ export function buildChromePerimeterBezelMesh(
     const r0 = rings[i];
     const r1 = rings[i + 1];
     if (!r0 || !r1) continue;
-    for (let j = 0; j < 4; j += 1) {
+    for (let j = 0; j < profCount; j += 1) {
       const a = r0[j];
       const d = r0[j + 1];
       const c = r1[j + 1];
       const e = r1[j];
       if (a !== undefined && d !== undefined && c !== undefined && e !== undefined) {
-        // Loop winds CCW in XZ (+cos, -sin), so tangent points CCW; moving outward (outer-bottom -> outer-top -> inner-top)
-        // Cross product (i->i+1) x (j->j+1):
-        // At (+X, 0) moving -Z (tang=(0,0,-1)), outer->top (+Y): (0,0,-1) x (0,1,0) = (+1,0,0) OUTWARD!
         pushQuad(b, a, e, c, d);
       }
     }
@@ -465,6 +510,7 @@ export interface SpunTrumpetBaseOptions {
   readonly waistRadiusMeters: number;
   readonly topRadiusMeters: number;
   readonly heightMeters: number;
+  readonly flareRatio?: number;
   readonly yBottomMeters?: number;
   readonly lod: AssetLod;
   readonly style: ArtisticStyleId;
@@ -475,21 +521,23 @@ export interface SpunTrumpetBaseOptions {
  */
 export function buildSpunTrumpetBaseMesh(options: SpunTrumpetBaseOptions): MeshData {
   const {
-    bottomRadiusMeters: rBot,
+    bottomRadiusMeters: rBotBase,
     waistRadiusMeters: rWaist,
     topRadiusMeters: rTop,
     heightMeters: h,
     lod,
     style,
   } = options;
+  const flareRatio = Math.max(0.25, Math.min(1.0, options.flareRatio ?? 0.85));
+  const rBot = rWaist + (rBotBase - rWaist) * (0.55 + flareRatio * 0.53);
   const y0 = options.yBottomMeters ?? 0;
   const radialSegments = Math.max(10, Math.round(resolveCurveSegments(24, lod, style, 10)));
   const raw = buildRevolutionSurfaceMesh({
     profile: [
       { y: 0, radius: rBot },
       { y: Math.min(0.012, h * 0.08), radius: rBot * 0.985 },
-      { y: h * 0.16, radius: rBot * 0.72 },
-      { y: h * 0.36, radius: rBot * 0.38 },
+      { y: h * 0.16, radius: rBot * (0.64 + flareRatio * 0.1) },
+      { y: h * 0.36, radius: Math.max(rWaist * 0.95, rBot * (0.34 + flareRatio * 0.06)) },
       { y: h * 0.62, radius: rWaist * 1.05 },
       { y: h * 0.84, radius: rWaist },
       { y: h * 0.95, radius: (rWaist + rTop) * 0.52 },

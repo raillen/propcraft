@@ -1,0 +1,680 @@
+import type { ParameterRecord, ParameterValue } from '../assets/contract';
+import { listArchetypesForFamily } from './archetypes';
+import { findSharedComponentDescriptor } from './components-catalog';
+import type {
+  ComponentInstanceDescriptor,
+  ConceptualCompatibilityCode,
+  DesignAvailability,
+  DesignCompatibilityReport,
+  DesignComponentBinding,
+  DesignFamilyProfile,
+  DesignPriorityTier,
+  DesignStyleDescriptor,
+  DesignStyleId,
+} from './contract';
+
+export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
+  'furniture.table',
+  'containers.barrel',
+  'furniture.chair',
+  'containers.crate',
+  'containers.bottle',
+  'furniture.shelf',
+  'furniture.cabinet',
+  'street.park-bench',
+  'street.street-bin',
+  'street.street-light',
+  'appliances.refrigerator',
+  'electronics.monitor',
+] as const;
+
+function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
+  const result: Record<string, ConceptualCompatibilityCode> = {};
+  for (const familyId of ALL_IMPLEMENTED_FAMILY_IDS) {
+    result[familyId] = code;
+  }
+  return result;
+}
+
+function buildMatrixFromTuple(
+  // Order: chair, table, shelf, cabinet, monitor, refrigerator, barrel, bottle, crate, park-bench, street-bin, street-light
+  codes: readonly [
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+    ConceptualCompatibilityCode,
+  ],
+): Readonly<Record<string, ConceptualCompatibilityCode>> {
+  return {
+    'furniture.chair': codes[0],
+    'furniture.table': codes[1],
+    'furniture.shelf': codes[2],
+    'furniture.cabinet': codes[3],
+    'electronics.monitor': codes[4],
+    'appliances.refrigerator': codes[5],
+    'containers.barrel': codes[6],
+    'containers.bottle': codes[7],
+    'containers.crate': codes[8],
+    'street.park-bench': codes[9],
+    'street.street-bin': codes[10],
+    'street.street-light': codes[11],
+  };
+}
+
+function buildNeutralFamilyProfiles(): readonly DesignFamilyProfile[] {
+  return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
+    const archetypes = listArchetypesForFamily(familyId, 'neutral');
+    const supported = archetypes.map((entry) => entry.id);
+    const defaultArchetype = supported[0] ?? 'default';
+    return {
+      familyId,
+      availability: 'implemented',
+      conceptualCompatibility: 'C',
+      supportedArchetypes: supported,
+      defaultArchetype,
+      parameterDefaults: {},
+      optionalComponentTypes: [],
+      requiredComponentTypes: [],
+      componentBindings: [],
+    };
+  });
+}
+
+function buildAtompunkBindingsForFamily(familyId: string): readonly DesignComponentBinding[] {
+  switch (familyId) {
+    case 'furniture.chair':
+      return [
+        {
+          instanceId: 'seat-perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso perimetral do assento',
+          attachmentId: 'seat-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.012, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'pedestal',
+          componentType: 'pedestal-support',
+          version: 1,
+          label: 'Base trompete Space-Age',
+          attachmentId: 'seat-bottom',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { flareRatio: 0.85 },
+        },
+      ];
+    case 'electronics.monitor':
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar frontais',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+        {
+          instanceId: 'bezel-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada da carcaça',
+          attachmentId: 'screen-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.014, depthMeters: 0.008, profile: 'rounded' },
+        },
+      ];
+    case 'street.street-light':
+      return [
+        {
+          instanceId: 'head-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Anel orbital do cabeçote',
+          attachmentId: 'head-rim',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.016, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'beacon-strip',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Aletas emissivas do poste',
+          attachmentId: 'pole-collar',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.table':
+    case 'furniture.cabinet':
+    case 'furniture.shelf':
+    case 'street.park-bench':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso perimetral contínuo',
+          attachmentId: 'body-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.012, depthMeters: 0.008, profile: 'rounded' },
+        },
+      ];
+    default:
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicador luminoso âmbar',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+  }
+}
+
+function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
+  const defaultArchetypeMap: Readonly<Record<string, string>> = {
+    'furniture.chair': 'capsule',
+    'furniture.table': 'pedestal',
+    'furniture.shelf': 'panel',
+    'furniture.cabinet': 'molded-console',
+    'electronics.monitor': 'retro-futurist',
+    'appliances.refrigerator': 'duplex',
+    'containers.barrel': 'capsule',
+    'containers.bottle': 'rounded',
+    'containers.crate': 'plastic',
+    'street.park-bench': 'metal',
+    'street.street-bin': 'cylindrical',
+    'street.street-light': 'globe',
+  };
+
+  return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
+    const archetypes = listArchetypesForFamily(familyId, 'atompunk');
+    const supported = archetypes.map((entry) => entry.id);
+    const bindings = buildAtompunkBindingsForFamily(familyId);
+    return {
+      familyId,
+      availability: 'implemented',
+      conceptualCompatibility: 'C',
+      supportedArchetypes: supported,
+      defaultArchetype: defaultArchetypeMap[familyId] ?? supported[0] ?? 'default',
+      parameterDefaults: {},
+      optionalComponentTypes: bindings.filter((b) => !b.isRequired).map((b) => b.componentType),
+      requiredComponentTypes: bindings.filter((b) => b.isRequired).map((b) => b.componentType),
+      componentBindings: bindings,
+    };
+  });
+}
+
+function buildSteampunkBindingsForFamily(familyId: string): readonly DesignComponentBinding[] {
+  switch (familyId) {
+    case 'furniture.chair':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens laterais de latão',
+          attachmentId: 'seat-flanks',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 14, pitchRadiusMeters: 0.065, thicknessMeters: 0.016 },
+        },
+      ];
+    case 'electronics.monitor':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de calibração',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.036 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação traseira de cobre',
+          attachmentId: 'rear-housing',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.012 },
+        },
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens do mecanismo diferencial',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 14, pitchRadiusMeters: 0.055, thicknessMeters: 0.014 },
+        },
+      ];
+    case 'street.street-light':
+      return [
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação de gás / vapor',
+          attachmentId: 'pole-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.016 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de coluna',
+          attachmentId: 'pole-collar',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.048 },
+        },
+      ];
+    case 'containers.barrel':
+    case 'appliances.refrigerator':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de pressão',
+          attachmentId: 'front-body',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.046 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Válvula de alívio rubi',
+          attachmentId: 'side-port',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.06, spokeCount: 5 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação externa de cobre',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.014 },
+        },
+      ];
+    default:
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens de latão',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 14, pitchRadiusMeters: 0.06, thicknessMeters: 0.014 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Mostrador analógico',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.04 },
+        },
+      ];
+  }
+}
+
+function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
+  const defaultArchetypeMap: Readonly<Record<string, string>> = {
+    'furniture.chair': 'four-legs',
+    'furniture.table': 'trestle',
+    'furniture.shelf': 'industrial',
+    'furniture.cabinet': 'victorian-case',
+    'electronics.monitor': 'crt',
+    'appliances.refrigerator': 'duplex',
+    'containers.barrel': 'capsule',
+    'containers.bottle': 'flask',
+    'containers.crate': 'wood',
+    'street.park-bench': 'metal',
+    'street.street-bin': 'cylindrical',
+    'street.street-light': 'lantern',
+  };
+
+  const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);
+
+  return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
+    const archetypes = listArchetypesForFamily(familyId, 'steampunk');
+    const supported = archetypes.map((entry) => entry.id);
+    const bindings = buildSteampunkBindingsForFamily(familyId);
+    return {
+      familyId,
+      availability: 'implemented',
+      conceptualCompatibility: matrix[familyId] ?? 'C',
+      supportedArchetypes: supported,
+      defaultArchetype: defaultArchetypeMap[familyId] ?? supported[0] ?? 'default',
+      parameterDefaults: {},
+      optionalComponentTypes: bindings.filter((b) => !b.isRequired).map((b) => b.componentType),
+      requiredComponentTypes: bindings.filter((b) => b.isRequired).map((b) => b.componentType),
+      componentBindings: bindings,
+    };
+  });
+}
+
+function buildPlannedDesign(
+  catalogNumber: number,
+  id: DesignStyleId,
+  label: string,
+  description: string,
+  priority: DesignPriorityTier,
+  referenceSheet: string,
+  defaultPalette: readonly [string, string, string, string],
+  conceptualMatrix: Readonly<Record<string, ConceptualCompatibilityCode>>,
+): DesignStyleDescriptor {
+  const compatibleFamilyIds = ALL_IMPLEMENTED_FAMILY_IDS.filter(
+    (familyId) => conceptualMatrix[familyId] !== 'N',
+  );
+  const familyProfiles: DesignFamilyProfile[] = ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
+    const code = conceptualMatrix[familyId] ?? 'C';
+    return {
+      familyId,
+      availability: code === 'N' ? 'unsupported' : 'planned',
+      conceptualCompatibility: code,
+      supportedArchetypes: [],
+      defaultArchetype: listArchetypesForFamily(familyId)[0]?.id ?? 'default',
+      parameterDefaults: {},
+      optionalComponentTypes: [],
+      requiredComponentTypes: [],
+      componentBindings: [],
+      notes:
+        code === 'N'
+          ? 'Combinação não recomendada pelo contrato conceitual do estilo.'
+          : 'Perfil planejado no roadmap de expansão; ainda sem gerador verificado.',
+    };
+  });
+
+  return {
+    id,
+    version: 1,
+    catalogNumber,
+    label,
+    description,
+    priority,
+    availability: 'planned',
+    referenceSheet,
+    defaultPalette,
+    compatibleFamilyIds,
+    conceptualMatrix,
+    familyProfiles,
+  };
+}
+
+export const DESIGN_STYLES: readonly DesignStyleDescriptor[] = [
+  {
+    id: 'neutral',
+    version: 1,
+    catalogNumber: 0,
+    label: 'Neutro (Base)',
+    description:
+      'Identidade estrutural neutra e versátil, controlada diretamente pelos parâmetros da família sem linguagem temática imposta.',
+    priority: 'P0',
+    availability: 'implemented',
+    defaultPalette: ['#c9a273', '#475569', '#94a3b8', '#0f6858'],
+    compatibleFamilyIds: ALL_IMPLEMENTED_FAMILY_IDS,
+    conceptualMatrix: buildUniformMatrix('C'),
+    familyProfiles: buildNeutralFamilyProfiles(),
+  },
+  {
+    id: 'atompunk',
+    version: 1,
+    catalogNumber: 1,
+    label: 'Atompunk / Space Age',
+    description:
+      'Cápsulas ovais, pés trompete, esmalte creme acetinado, acentos laranja queimado, friso contínuo cromado, vidro aqua e aletas âmbar.',
+    priority: 'P1',
+    availability: 'implemented',
+    referenceSheet: '01_atompunk_space_age.png',
+    defaultPalette: ['#e6dac4', '#ccd3da', '#ca4b16', '#88c2bd'],
+    compositionSelector: {
+      key: 'streamlineProfile',
+      label: 'Perfil aerodinâmico',
+      description: 'Define a proporção de curvatura e afunilamento da silhueta Space-Age.',
+      defaultValue: 'soft-capsule',
+      choices: [
+        {
+          value: 'soft-capsule',
+          label: 'Cápsula suave',
+          description: 'Corpo arredondado contínuo equilibrado.',
+        },
+        {
+          value: 'teardrop',
+          label: 'Gota (Teardrop)',
+          description: 'Silhueta afilada com base trompete pronunciada.',
+        },
+        {
+          value: 'flattened-oval',
+          label: 'Oval achatado',
+          description: 'Perfil elíptico horizontal de perfil mais baixo.',
+        },
+      ],
+    },
+    compatibleFamilyIds: ALL_IMPLEMENTED_FAMILY_IDS,
+    conceptualMatrix: buildUniformMatrix('C'),
+    familyProfiles: buildAtompunkFamilyProfiles(),
+  },
+  {
+    id: 'steampunk',
+    version: 1,
+    catalogNumber: 2,
+    label: 'Steampunk',
+    description:
+      'Volumes vitorianos em mogno, latão envelhecido, cobre patinado, couro conhaque, engrenagens dentadas, manômetros, válvulas e tubos de vapor.',
+    priority: 'P1',
+    availability: 'implemented',
+    referenceSheet: '02_steampunk.png',
+    defaultPalette: ['#522c19', '#c49844', '#9e4d27', '#ffa23c'],
+    compositionSelector: {
+      key: 'mechanismTheme',
+      label: 'Tema mecânico',
+      description: 'Escolhe o equilíbrio entre tubulações de vapor, oficina de ferro e salão vitoriano.',
+      defaultValue: 'steam',
+      choices: [
+        {
+          value: 'steam',
+          label: 'Vapor e caldeira',
+          description: 'Tubulações de cobre, válvulas rubi e manômetros aparentes.',
+        },
+        {
+          value: 'workshop',
+          label: 'Oficina mecânica',
+          description: 'Ênfase em engrenagens de latão e ferragens de ferro fundido.',
+        },
+        {
+          value: 'salon',
+          label: 'Salão vitoriano',
+          description: 'Mogno torneado, couro e detalhes de latão mais discretos.',
+        },
+      ],
+    },
+    compatibleFamilyIds: ALL_IMPLEMENTED_FAMILY_IDS,
+    conceptualMatrix: buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']),
+    familyProfiles: buildSteampunkFamilyProfiles(),
+  },
+  // Remaining 32 canonical designs from PropCraft_Contratos_34_Estilos_de_Design.md (honestly marked planned)
+  buildPlannedDesign(3, 'cyberpunk', 'Cyberpunk', 'Painéis angulares modulares, cabos conectados, grades técnicas e indicadores emissivos.', 'P1', '03_cyberpunk.png', ['#1e242d', '#334155', '#06b6d4', '#f43f5e'], buildUniformMatrix('C')),
+  buildPlannedDesign(4, 'solarpunk', 'Solarpunk', 'Formas orgânicas funcionais, madeira, bambu, fibras trançadas e módulos solares integrados.', 'P1', '04_solarpunk.png', ['#d8c39e', '#4d7c59', '#b87a4b', '#38bdf8'], buildUniformMatrix('C')),
+  buildPlannedDesign(5, 'dieselpunk', 'Dieselpunk', 'Aço pesado, volumes industriais 1920–1940, rebites, chapas chanfradas e válvulas.', 'P2', '05_dieselpunk.png', ['#4b5563', '#27272a', '#b45309', '#d97706'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'C', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(6, 'cassette-futurism', 'Cassette Futurism', 'Carcaças analógicas 1970–1980, painéis rebaixados, teclas físicas, CRT e cabos.', 'P1', '06_cassette_futurism.png', ['#d6cec0', '#3f3f46', '#ea580c', '#22c55e'], buildUniformMatrix('C')),
+  buildPlannedDesign(7, 'biopunk', 'Biopunk', 'Membranas orgânicas fictícias, estruturas biomecânicas ramificadas e vasos translúcidos.', 'P3', '07_biopunk.png', ['#3b4d3f', '#6b4c4c', '#84cc16', '#f59e0b'], buildMatrixFromTuple(['A', 'A', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'A', 'A', 'C'])),
+  buildPlannedDesign(8, 'clockpunk', 'Clockpunk', 'Mecanismos renascentistas em madeira e bronze, engrenagens de precisão, eixos e molas.', 'P3', '08_clockpunk.png', ['#6b4423', '#b8860b', '#8b5a2b', '#e5c158'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'N', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(9, 'clean-futurism', 'Clean Futurism', 'Superfícies contínuas imaculadas, vidro curvo, alumínio escovado e faixas de luz discretas.', 'P1', '09_clean_futurism.png', ['#f1f5f9', '#cbd5e1', '#94a3b8', '#fde68a'], buildUniformMatrix('C')),
+  buildPlannedDesign(10, 'industrial-sci-fi', 'Industrial Sci-Fi / Used Future', 'Equipamento utilitário espacial, chapas segmentadas, travas, alças e sinalização técnica.', 'P1', '10_industrial_scifi_used_future.png', ['#9ca3af', '#374151', '#d97706', '#eab308'], buildUniformMatrix('C')),
+  buildPlannedDesign(11, 'y2k-futurism', 'Y2K Futurism', 'Volumes fluidos prateados, acrílico translúcido colorido, botões ergonômicos e lentes.', 'P2', '11_y2k_futurism.png', ['#d4d8e2', '#9ca3af', '#38bdf8', '#c084fc'], buildUniformMatrix('C')),
+  buildPlannedDesign(12, 'scrap-punk', 'Scrap Punk / Pós-apocalíptico', 'Peças reaproveitadas, chapas remendadas, assimetria funcional e amarrações.', 'P2', '12_scrap_punk_post_apocalyptic.png', ['#7c5a44', '#4b5563', '#b45309', '#9ca3af'], buildUniformMatrix('C')),
+  buildPlannedDesign(13, 'art-deco', 'Art Déco', 'Simetria rigorosa, perfis escalonados, mármore, latão dourado e motivos radiais.', 'P1', '13_art_deco.png', ['#1f2937', '#d4af37', '#ebe7df', '#0f766e'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'C', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(14, 'art-nouveau', 'Art Nouveau', 'Curvas sinuosas orgânicas, motivos florais, madeira esculpida e vitrais coloridos.', 'P3', '14_art_nouveau.png', ['#5c4033', '#3f6212', '#c08444', '#67b7a4'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(15, 'brutalism', 'Brutalismo', 'Volumes monolíticos em concreto aparente, recortes geométricos austeros e painéis espessos.', 'P2', '15_brutalism.png', ['#8c8f94', '#52565c', '#2e3136', '#c26d3a'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'A', 'A', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(16, 'bauhaus', 'Bauhaus', 'Tubos metálicos dobrados, geometria funcional pura e acentos em cores primárias.', 'P2', '16_bauhaus.png', ['#e5e7eb', '#d1d5db', '#dc2626', '#2563eb'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(17, 'mid-century-modern', 'Mid-Century Modern', 'Pés palito inclinados, madeira nogueira quente, linhas limpas e estofamento sóbrio.', 'P2', '17_mid_century_modern.png', ['#8a5a38', '#4a3525', '#c87f32', '#3d7068'], buildUniformMatrix('C')),
+  buildPlannedDesign(18, 'memphis-design', 'Memphis Design', 'Assimetria lúdica, geometrias empilhadas, laminados gráficos e cores vibrantes.', 'P2', '18_memphis_design.png', ['#facc15', '#ec4899', '#06b6d4', '#1f2937'], buildUniformMatrix('C')),
+  buildPlannedDesign(19, 'scandinavian', 'Escandinavo', 'Madeira clara natural, linhas acolhedoras, tecidos neutros e ergonomia funcional.', 'P2', '19_scandinavian.png', ['#d6b892', '#e7e5e4', '#9ca3af', '#57737a'], buildUniformMatrix('C')),
+  buildPlannedDesign(20, 'japandi', 'Japandi', 'Proporções baixas serenas, ripas de carvalho/bambu, linho natural e encaixes aparentes.', 'P3', '20_japandi.png', ['#c8a87e', '#e5dfd3', '#78716c', '#3f3f46'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'C', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(21, 'baroque-rococo', 'Barroco / Rococó', 'Entalhes dourados exuberantes, pés cabriolé curvos, conchas e veludo capitonê.', 'P3', '21_baroque_rococo.png', ['#d4af37', '#7f1d1d', '#f5efe6', '#5b3a29'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'A', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(22, 'gothic', 'Gótico', 'Arcos ogivais, madeira escura entalhada, ferro forjado pontiagudo e vitrais profundos.', 'P3', '22_gothic.png', ['#2e2522', '#3f3f46', '#7f1d1d', '#a16207'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'N', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(23, 'industrial', 'Industrial', 'Aço estrutural, chapas rebitadas, tubos galvanizados e madeira bruta de oficina.', 'P1', '23_industrial.png', ['#4b5563', '#6b4f3a', '#374151', '#b45309'], buildUniformMatrix('C')),
+  buildPlannedDesign(24, 'rustic-farmhouse', 'Rústico / Farmhouse', 'Madeira maciça artesanal, fibras trançadas, ferro escurecido e cerâmica fosca.', 'P2', '24_rustic_farmhouse.png', ['#9c7550', '#e5dfd5', '#44403c', '#84654d'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'C', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(25, 'brazilian-modernism', 'Modernismo Brasileiro', 'Madeira tropical escura (jacarandá), palhinha trançada, couro caramelo e curvas esculturais.', 'P2', '25_modernismo_brasileiro.png', ['#6b361e', '#a85f32', '#d4a66a', '#c9b79c'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(26, 'medieval', 'Medieval', 'Tábuas pesadas, aduelas, ferro forjado batido, couro espesso e ferragens utilitárias.', 'P1', '26_medieval.png', ['#6f4e37', '#3f3f46', '#7c3f23', '#a89f91'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'N', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(27, 'high-fantasy', 'High Fantasy', 'Artefatos ornamentados em ouro e madeira nobre, engastes de cristais e relevos rúnicos.', 'P2', '27_high_fantasy.png', ['#c8a24b', '#4c3222', '#2563eb', '#38bdf8'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(28, 'elven', 'Élfico', 'Linhas fluidas assimétricas, madeira clara encurvada, motivos foliares e prata acetinada.', 'P3', '28_elfico.png', ['#d8ccb8', '#cbd5e1', '#4d7c59', '#e5c158'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'A', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(29, 'dwarven', 'Anão / Dwarven', 'Pedra talhada maciça, bronze pesado, chanfros geométricos angulares e entalhes profundos.', 'P3', '29_anao_dwarven.png', ['#6b7280', '#a1743a', '#4b5563', '#f59e0b'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(30, 'dark-fantasy', 'Dark Fantasy', 'Silhuetas austeras e pontiagudas, ferro escurecido, pedra gasta e acentos sombrios.', 'P3', '30_dark_fantasy.png', ['#27272a', '#44403c', '#7f1d1d', '#a855f7'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(31, 'fairy-fantasy', 'Fairy Fantasy', 'Formas botânicas lúdicas, raízes retorcidas, cogumelos, pétalas e fibras naturais.', 'P3', '31_fairy_fantasy.png', ['#7c5840', '#4d7c59', '#f472b6', '#fde047'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'N', 'A', 'C', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(32, 'ancient-mythological', 'Mitológico / Civilizações Antigas', 'Pedra talhada, colunas caneladas, cerâmica terracota, bronze patinado e baixos-relevos.', 'P3', '32_mitologico_civilizacoes_antigas.png', ['#d6c7ae', '#a97142', '#9a4f38', '#4f7a6c'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'N', 'A', 'C', 'C', 'C', 'C', 'A', 'C'])),
+  buildPlannedDesign(33, 'magipunk', 'Magipunk / Arcanepunk', 'Engenharia arcana híbrida com latão, condutores de energia, runas e cristais energéticos.', 'P2', '33_magipunk_arcanepunk.png', ['#334155', '#c49844', '#38bdf8', '#a855f7'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C'])),
+  buildPlannedDesign(34, 'aquatic-atlantean', 'Aquático / Atlante', 'Conchas, madrepérola, coral ramificado, bronze marinho oxidado e vidro azul-turquesa.', 'P3', '34_aquatico_atlante.png', ['#3d7a80', '#d6d2c4', '#4d8b7f', '#22d3ee'], buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'A', 'C'])),
+] as const;
+
+export function isValidDesignStyleId(value: unknown): value is DesignStyleId {
+  return typeof value === 'string' && DESIGN_STYLES.some((entry) => entry.id === value);
+}
+
+export function getDesignStyleDescriptor(designId: DesignStyleId): DesignStyleDescriptor {
+  const found = DESIGN_STYLES.find((entry) => entry.id === designId);
+  if (!found) {
+    throw new Error(`Unknown design style: ${designId}`);
+  }
+  return found;
+}
+
+export function getDesignFamilyProfile(
+  designId: DesignStyleId,
+  familyId: string,
+): DesignFamilyProfile | undefined {
+  const descriptor = getDesignStyleDescriptor(designId);
+  return descriptor.familyProfiles.find((profile) => profile.familyId === familyId);
+}
+
+export function listImplementedDesignStyles(): readonly DesignStyleDescriptor[] {
+  return DESIGN_STYLES.filter((entry) => entry.availability === 'implemented');
+}
+
+export function evaluateDesignCompatibility(
+  familyId: string,
+  designId: DesignStyleId,
+): DesignCompatibilityReport {
+  const descriptor = getDesignStyleDescriptor(designId);
+  const profile = descriptor.familyProfiles.find((entry) => entry.familyId === familyId);
+  const conceptual = descriptor.conceptualMatrix[familyId] ?? 'C';
+  const availability: DesignAvailability = profile?.availability ?? descriptor.availability;
+  const isGeneratable = availability === 'implemented' || availability === 'experimental';
+  const suggested = listImplementedDesignStyles()
+    .map((entry) => entry.id)
+    .filter((id) => id !== designId);
+
+  let reason: string;
+  if (isGeneratable) {
+    reason =
+      conceptual === 'A'
+        ? `Implementado com adaptação estrutural dedicada para "${familyId}".`
+        : `Design "${descriptor.label}" totalmente implementado para "${familyId}".`;
+  } else if (availability === 'unsupported' || conceptual === 'N') {
+    reason = `O design "${descriptor.label}" não é recomendado para "${familyId}" no contrato conceitual.`;
+  } else {
+    reason = `O design "${descriptor.label}" ainda está planejado no catálogo e não possui gerador ativo para "${familyId}".`;
+  }
+
+  return {
+    familyId,
+    designStyle: designId,
+    availability,
+    conceptualCompatibility: conceptual,
+    isGeneratable,
+    supportedArchetypes: profile?.supportedArchetypes ?? [],
+    defaultArchetype: profile?.defaultArchetype ?? 'default',
+    reason,
+    suggestedAlternativeDesigns: suggested,
+  };
+}
+
+export function resolveDefaultDesignParameters(designId: DesignStyleId): ParameterRecord {
+  const descriptor = getDesignStyleDescriptor(designId);
+  if (!descriptor.compositionSelector) {
+    return {};
+  }
+  return {
+    [descriptor.compositionSelector.key]: descriptor.compositionSelector.defaultValue,
+  };
+}
+
+export function resolveDefaultComponentInstances(
+  designId: DesignStyleId,
+  familyId: string,
+): readonly ComponentInstanceDescriptor[] {
+  const profile = getDesignFamilyProfile(designId, familyId);
+  if (!profile) return [];
+  return profile.componentBindings.map((binding) => ({
+    id: binding.instanceId,
+    type: binding.componentType,
+    version: binding.version,
+    attachmentId: binding.attachmentId,
+    enabled: binding.defaultEnabled,
+    isRequired: binding.isRequired,
+  }));
+}
+
+export function resolveDefaultComponentParameters(
+  designId: DesignStyleId,
+  familyId: string,
+): Readonly<Record<string, ParameterRecord>> {
+  const profile = getDesignFamilyProfile(designId, familyId);
+  if (!profile) return {};
+  const map: Record<string, ParameterRecord> = {};
+  for (const binding of profile.componentBindings) {
+    const schemaDef = findSharedComponentDescriptor(binding.componentType);
+    const merged: Record<string, ParameterValue> = {};
+    if (schemaDef) {
+      for (const def of schemaDef.schema) {
+        merged[def.key] = def.defaultValue;
+      }
+    }
+    if (binding.defaultParameters) {
+      for (const [k, v] of Object.entries(binding.defaultParameters)) {
+        merged[k] = v;
+      }
+    }
+    map[binding.instanceId] = merged;
+  }
+  return map;
+}

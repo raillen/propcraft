@@ -14,13 +14,26 @@ import {
   type VectorTuple,
 } from '../../../model/assets/contract';
 import {
+  BARREL_DEFAULT_PARAMETERS,
   BARREL_GENERATOR_ID,
   BARREL_GENERATOR_VERSION,
   sampleBarrelRadius,
   type BarrelParameters,
 } from '../../../model/families/containers/barrel';
+import {
+  buildAnalogDialComponent,
+  buildLightStripComponent,
+  buildTubeComponent,
+  buildValveComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
 import {
   buildAnnularRimMesh,
@@ -30,11 +43,14 @@ import {
   type RadialProfilePoint,
 } from '../../shared/revolution';
 import {
-  buildAmberLightClusterMesh,
   buildChromeBallPullMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 
 function buildCirclePolygon(radiusMeters: number, yMeters: number, steps = 16): readonly VectorTuple[] {
   const pts: VectorTuple[] = [];
@@ -141,7 +157,12 @@ export function generateBarrelAsset(
   const bodyPreset = getMaterialPresetDescriptor(p.bodyMaterial);
   const bandPreset = getMaterialPresetDescriptor(p.bandMaterial);
 
-  const isRetro = recipe.style === 'retro-futurist';
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const isCapsuleArchetype = recipe.structuralArchetype === 'capsule' || recipe.structuralArchetype === 'metal-drum';
 
   const baseBodyMaterial: PartMaterialSpec = {
     preset: p.bodyMaterial,
@@ -162,48 +183,105 @@ export function generateBarrelAsset(
     tintSeed: bodyFinishRng.seedInt,
   };
 
-  const bodyMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'cream-shell',
-    baseBodyMaterial,
+  const shellOverride = resolveDesignSlotOverride(recipe, 'shell');
+  const lidOverride = resolveDesignSlotOverride(recipe, 'lid');
+  const bandOverride = resolveDesignSlotOverride(recipe, 'bands');
+
+  const bodyMaterial: PartMaterialSpec = harmonizeSteampunkMaterial(
+    designStyle,
+    'burnished-copper',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', baseBodyMaterial, {
+      defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bodyColor,
+      defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: BARREL_DEFAULT_PARAMETERS.bodyRoughness,
+      ...(isSteampunk ? {} : { condition, ...(shellOverride ? { slotOverride: shellOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bodyColor,
+          defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: BARREL_DEFAULT_PARAMETERS.bodyRoughness,
+          condition,
+          ...(shellOverride ? { slotOverride: shellOverride } : {}),
+        }
+      : undefined,
   );
-  const lidMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'orange-accent',
-    baseBodyMaterial,
+  const lidMaterial: PartMaterialSpec = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', baseBodyMaterial, {
+      defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bodyColor,
+      defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+      defaultRoughness: BARREL_DEFAULT_PARAMETERS.bodyRoughness,
+      ...(isSteampunk ? {} : { condition, ...(lidOverride ? { slotOverride: lidOverride } : {}) }),
+    }),
+    isSteampunk
+      ? {
+          defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bodyColor,
+          defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: BARREL_DEFAULT_PARAMETERS.bodyRoughness,
+          condition,
+          ...(lidOverride ? { slotOverride: lidOverride } : {}),
+        }
+      : undefined,
   );
 
-  const interiorMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'dark-recess',
-    {
-      ...baseBodyMaterial,
-      roughness: Math.min(0.95, baseBodyMaterial.roughness + 0.12),
-      wear: Math.min(1, p.wearRatio + 0.2),
-      tintSeed: bodyFinishRng.seedInt ^ 0x55aa33,
-    },
+  const interiorMaterial: PartMaterialSpec = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'dark-recess',
+      {
+        ...baseBodyMaterial,
+        roughness: Math.min(0.95, baseBodyMaterial.roughness + 0.12),
+        wear: Math.min(1, p.wearRatio + 0.2),
+        tintSeed: bodyFinishRng.seedInt ^ 0x55aa33,
+      },
+      isSteampunk ? undefined : { condition },
+    ),
+    isSteampunk ? { condition } : undefined,
   );
 
-  const bandMaterial: PartMaterialSpec = harmonizeRetroFuturistMaterial(
-    recipe.style,
-    'chrome-trim',
-    {
-      preset: p.bandMaterial,
-      baseColor: p.bandColor,
-      roughness: p.bandRoughness,
-      metalness: p.bandMetalness > 0 ? p.bandMetalness : bandPreset.defaultMetalness,
-      textureScale: p.textureScale,
-      wear: p.wearRatio,
-      rust: p.rustRatio,
-      colorVariation: p.colorVariation * 0.35,
-      finish: p.variant === 'fantasy' ? 'satin' : p.finish,
-      grainDirection: 'horizontal',
-      tintSeed: bandFinishRng.seedInt,
-    },
+  const bandMaterial: PartMaterialSpec = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(
+      designStyle,
+      'chrome-trim',
+      {
+        preset: p.bandMaterial,
+        baseColor: p.bandColor,
+        roughness: p.bandRoughness,
+        metalness: p.bandMetalness > 0 ? p.bandMetalness : bandPreset.defaultMetalness,
+        textureScale: p.textureScale,
+        wear: p.wearRatio,
+        rust: p.rustRatio,
+        colorVariation: p.colorVariation * 0.35,
+        finish: p.variant === 'fantasy' ? 'satin' : p.finish,
+        grainDirection: 'horizontal',
+        tintSeed: bandFinishRng.seedInt,
+      },
+      {
+        defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bandColor,
+        defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+        defaultRoughness: BARREL_DEFAULT_PARAMETERS.bandRoughness,
+        ...(isSteampunk ? {} : { condition, ...(bandOverride ? { slotOverride: bandOverride } : {}) }),
+      },
+    ),
+    isSteampunk
+      ? {
+          defaultBaseColor: BARREL_DEFAULT_PARAMETERS.bandColor,
+          defaultWear: BARREL_DEFAULT_PARAMETERS.wearRatio,
+          defaultRoughness: BARREL_DEFAULT_PARAMETERS.bandRoughness,
+          condition,
+          ...(bandOverride ? { slotOverride: bandOverride } : {}),
+        }
+      : undefined,
   );
 
   const styleBulgeBoost =
-    recipe.style === 'cartoon-cozy' ? 1.04 : recipe.style === 'stylized-hq' ? 1.02 : 1.0;
+    style === 'cartoon-cozy' ? 1.04 : style === 'stylized-hq' ? 1.02 : 1.0;
   const effectiveBulge = Math.min(1.45, p.bulgeRatio * styleBulgeBoost);
 
   const radiusAtY = (yMeters: number): number =>
@@ -213,7 +291,7 @@ export function generateBarrelAsset(
       profileCurve: p.profileCurve,
     });
 
-  const isPs1 = recipe.style === 'retro-ps1';
+  const isPs1 = style === 'retro-ps1';
   const verticalSamples = isPs1
     ? recipe.lod === 0
       ? 6
@@ -226,12 +304,12 @@ export function generateBarrelAsset(
         ? 11
         : 7;
   const radialSegments = isPs1
-    ? resolveCurveSegments(p.variant === 'metal' ? 28 : 26, recipe.lod, recipe.style, 8)
-    : p.variant === 'metal' || isRetro
-      ? resolveCurveSegments(36, recipe.lod, recipe.style, 14)
+    ? resolveCurveSegments(p.variant === 'metal' ? 28 : 26, recipe.lod, style, 8)
+    : p.variant === 'metal' || isCapsuleArchetype || isRetro || isSteampunk
+      ? resolveCurveSegments(36, recipe.lod, style, 14)
       : Math.max(
           p.staveCount,
-          resolveCurveSegments(Math.max(24, p.staveCount * 2), recipe.lod, recipe.style, 12),
+          resolveCurveSegments(Math.max(24, p.staveCount * 2), recipe.lod, style, 12),
         );
 
   const outerProfile: RadialProfilePoint[] = [];
@@ -241,12 +319,13 @@ export function generateBarrelAsset(
     outerProfile.push({ y, radius: radiusAtY(y) });
   }
 
-  // 1. Primary outer body: 3D coopered staves for wood/fantasy on LOD0/1 (non-PS1, non-retro); smooth revolved shell for metal, retro-futurist, LOD2 & PS1.
-  if (p.variant !== 'metal' && recipe.lod < 2 && !isPs1 && !isRetro) {
+  // 1. Primary outer body: coopered staves decided by structural archetype & variant (not designStyle alone).
+  const useSmoothShell = p.variant === 'metal' || isCapsuleArchetype || recipe.lod >= 2 || isPs1;
+  if (!useSmoothShell) {
     const cosmeticJitterScale =
-      recipe.style === 'cartoon-cozy'
+      style === 'cartoon-cozy'
         ? 0.0042
-        : recipe.style === 'stylized-hq'
+        : style === 'stylized-hq'
           ? 0.0028
           : 0.0014;
     const radiusJitterPerStave: number[] = [];
@@ -256,14 +335,14 @@ export function generateBarrelAsset(
 
     const grooveDepth = Math.min(
       p.wallThicknessMeters * 0.35,
-      Math.max(0.0006, p.staveGapMeters * (recipe.style === 'cartoon-cozy' ? 2.1 : 1.4)),
+      Math.max(0.0006, p.staveGapMeters * (style === 'cartoon-cozy' ? 2.1 : 1.4)),
     );
 
     const stavesMesh = buildCoopedStavesMesh({
       profile: outerProfile,
       staveCount: p.staveCount,
       grooveDepthMeters: grooveDepth,
-      grooveWidthRatio: recipe.style === 'cartoon-cozy' ? 0.14 : 0.09,
+      grooveWidthRatio: style === 'cartoon-cozy' ? 0.14 : 0.09,
       radiusJitterPerStave,
     });
 
@@ -288,7 +367,13 @@ export function generateBarrelAsset(
     assembly.addPart({
       partId: 'shell',
       parentId: null,
-      label: isRetro ? 'Space-Age Capsule Shell' : p.variant === 'metal' ? 'Drum Shell' : 'Simplified Barrel Shell',
+      label: isRetro
+        ? 'Space-Age Capsule Shell'
+        : isSteampunk
+          ? 'Riveted Copper Boiler Shell'
+          : p.variant === 'metal'
+            ? 'Drum Shell'
+            : 'Simplified Barrel Shell',
       materialSlot: 'shell',
       material: bodyMaterial,
       mesh: shellMesh,
@@ -370,7 +455,7 @@ export function generateBarrelAsset(
             shape: 'round',
             bevelMeters: 0.002,
             lod: recipe.lod,
-            style: recipe.style,
+            style,
             yBottomMeters: capY,
           }),
           innerTopRadius * 0.42,
@@ -385,7 +470,7 @@ export function generateBarrelAsset(
             shape: 'round',
             bevelMeters: 0.0015,
             lod: recipe.lod,
-            style: recipe.style,
+            style,
             yBottomMeters: capY,
           }),
           -innerTopRadius * 0.42,
@@ -402,7 +487,7 @@ export function generateBarrelAsset(
             shape: 'round',
             bevelMeters: 0.002,
             lod: recipe.lod,
-            style: recipe.style,
+            style,
             yBottomMeters: capY,
           }),
           innerTopRadius * 0.36,
@@ -463,7 +548,7 @@ export function generateBarrelAsset(
         shape: 'round',
         bevelMeters: Math.min(0.004, lidThickness * 0.25),
         lod: recipe.lod,
-        style: recipe.style,
+        style,
         yBottomMeters: lidTopY,
       });
 
@@ -474,7 +559,7 @@ export function generateBarrelAsset(
         shape: 'round',
         bevelMeters: 0.002,
         lod: recipe.lod,
-        style: recipe.style,
+        style,
         yBottomMeters: lidTopY - seatDepth,
       });
 
@@ -491,7 +576,7 @@ export function generateBarrelAsset(
           cornerRadiusMeters: handleDepth * 0.3,
           bevelMeters: 0.002,
           lod: recipe.lod,
-          style: recipe.style,
+          style,
           yBottomMeters: lidTopY + lidThickness,
         });
         lidMeshes.push(handleBar);
@@ -512,7 +597,7 @@ export function generateBarrelAsset(
           ballRadiusMeters: Math.max(0.012, Math.min(0.022, topRadius * 0.095)),
           stemLengthMeters: Math.max(0.01, lidThickness * 0.65),
           lod: recipe.lod,
-          style: recipe.style,
+          style,
         });
         // Rotate -PI/2 around X so knob protrudes upward (+Y) from lid top surface
         const uprightKnob = translateMesh(
@@ -537,7 +622,7 @@ export function generateBarrelAsset(
   // 4. Contoured metal bands/hoops following the exact local barrel curve r(y)!
   const bandElevations = computeBandElevations(p.bandCount, p.heightMeters, p.bandWidthMeters);
   const bandVerticalSamples = isPs1 ? 2 : recipe.lod === 0 ? 4 : recipe.lod === 1 ? 3 : 2;
-  const bandStyleBoost = recipe.style === 'cartoon-cozy' ? 1.25 : recipe.style === 'stylized-hq' ? 1.12 : 1.0;
+  const bandStyleBoost = style === 'cartoon-cozy' ? 1.25 : style === 'stylized-hq' ? 1.12 : 1.0;
 
   for (let i = 0; i < bandElevations.length; i += 1) {
     const yCenter = bandElevations[i];
@@ -559,9 +644,9 @@ export function generateBarrelAsset(
       recipe.lod === 0 &&
       !isPs1 &&
       !isRetro &&
-      (p.variant === 'fantasy' || (p.variant === 'wood' && recipe.style !== 'realistic-pbr'))
+      (isSteampunk || p.variant === 'fantasy' || (p.variant === 'wood' && style !== 'realistic-pbr'))
     ) {
-      const rivetCount = p.variant === 'fantasy' ? 12 : 8;
+      const rivetCount = isSteampunk || p.variant === 'fantasy' ? 12 : 8;
       bandParts.push(
         buildFantasyRivetsForBand(
           yCenter,
@@ -576,7 +661,7 @@ export function generateBarrelAsset(
     assembly.addPart({
       partId: `band-${bandIndexStr}`,
       parentId: null,
-      label: isRetro ? `Chrome Band ${i + 1}` : `Metal Band ${i + 1}`,
+      label: isRetro ? `Chrome Band ${i + 1}` : isSteampunk ? `Riveted Brass Hoop ${i + 1}` : `Metal Band ${i + 1}`,
       materialSlot: 'bands',
       material: bandMaterial,
       mesh: mergeMeshes(bandParts),
@@ -584,14 +669,41 @@ export function generateBarrelAsset(
     });
   }
 
-  // 4b. Retro-Futurist pressurized 3-slot warm-amber capsule level gauge louvers (LOD0/1)
-  if (isRetro && recipe.lod < 2 && p.heightMeters >= 0.32 && bottomRadius >= 0.14) {
+  // Internal sockets for modular components
+  assembly.addInternalSocket({
+    id: 'front-panel',
+    ownerPartId: useSmoothShell ? 'shell' : 'staves',
+    socketType: 'surface',
+    position: [0, p.heightMeters * 0.54, radiusAtY(p.heightMeters * 0.54)],
+    normal: [0, 0, 1],
+    tangent: [1, 0, 0],
+    usableRadiusMeters: Math.min(bottomRadius * 0.6, p.heightMeters * 0.18),
+    compatibleTags: ['light-strip', 'analog-dial'],
+    isRequired: false,
+  });
+  assembly.addInternalSocket({
+    id: 'body-flank',
+    ownerPartId: useSmoothShell ? 'shell' : 'staves',
+    socketType: 'surface',
+    position: [radiusAtY(p.heightMeters * 0.5), p.heightMeters * 0.5, 0],
+    normal: [1, 0, 0],
+    tangent: [0, 1, 0],
+    usableRadiusMeters: bottomRadius * 0.5,
+    compatibleTags: ['tube', 'valve'],
+    isRequired: false,
+  });
+
+  // 4b. Atompunk pressurized warm-amber capsule level gauge louvers (LOD0/1)
+  const statusLightsEnabled = isComponentInstanceEnabled(recipe, 'status-lights', isRetro);
+  if (isRetro && statusLightsEnabled && recipe.lod < 2 && p.heightMeters >= 0.32 && bottomRadius >= 0.14) {
+    const segmentCount = Math.max(1, Math.min(8, Math.round(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3))));
+    const emissionStrength = readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45);
+    const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
     const slotLen = Math.max(0.042, Math.min(0.085, p.heightMeters * 0.12));
     const slotWidth = Math.max(0.007, Math.min(0.011, bottomRadius * 0.042));
     const slotDepth = Math.max(0.008, Math.min(0.012, bottomRadius * 0.046));
     const clearanceHalfY = slotLen * 0.62 + p.bandWidthMeters * 0.65;
 
-    // Pick center height if clear of hoops; otherwise shift cleanly to upper unobstructed quadrant
     let gaugeY = p.heightMeters * 0.5;
     if (bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY)) {
       gaugeY = p.heightMeters * 0.68;
@@ -602,16 +714,16 @@ export function generateBarrelAsset(
 
     if (!bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY * 0.85)) {
       const rGauge = radiusAtY(gaugeY);
-      const amber = buildAmberLightClusterMesh({
+      const amber = buildLightStripComponent({
         orientation: 'vertical',
-        slotCount: 3,
+        slotCount: segmentCount,
         slotLengthMeters: slotLen,
         slotWidthMeters: slotWidth,
         slotDepthMeters: slotDepth,
         spacingMeters: slotWidth * 1.9,
         withChromeSurround: false,
         lod: recipe.lod,
-        style: recipe.style,
+        style,
       });
 
       const zFront = rGauge - 0.0025;
@@ -652,6 +764,8 @@ export function generateBarrelAsset(
         label: 'Warm Amber Level Lights',
         materialSlot: 'amber-glow',
         material: createRetroFuturistMaterial('amber-glow', {
+          baseColor: glowColor,
+          emissiveIntensity: emissionStrength,
           tintSeed: bodyFinishRng.seedInt ^ 0x4c2e,
         }),
         mesh: mergeMeshes(glows),
@@ -668,6 +782,128 @@ export function generateBarrelAsset(
           pivot: [0, gaugeY, 0],
         });
       }
+    }
+  }
+
+  // 4c. Victorian Steampunk copper boiler fittings: pressure gauge, side steam bypass pipe & valve handwheel (LOD0/1)
+  if (isSteampunk && recipe.lod < 2 && p.heightMeters >= 0.3 && bottomRadius >= 0.12) {
+    const gaugeEnabled = isComponentInstanceEnabled(recipe, 'pressure-gauge', true);
+    const conduitEnabled = isComponentInstanceEnabled(recipe, 'steam-conduit', true);
+    const valveEnabled = isComponentInstanceEnabled(recipe, 'steam-valve', true);
+
+    if (gaugeEnabled) {
+      const configuredGaugeR = readComponentParamNumber(
+        recipe,
+        'pressure-gauge',
+        'radiusMeters',
+        Math.max(0.036, Math.min(0.078, bottomRadius * 0.28)),
+      );
+      const gaugeR = Math.max(0.02, Math.min(0.09, configuredGaugeR));
+      let gaugeY = p.heightMeters * 0.56;
+      const clearanceHalfY = gaugeR * 1.15 + p.bandWidthMeters * 0.6;
+      if (bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY)) {
+        gaugeY = p.heightMeters * 0.5;
+        if (bandElevations.some((by) => Math.abs(by - gaugeY) < clearanceHalfY)) {
+          gaugeY = p.heightMeters * 0.68;
+        }
+      }
+      const rFront = radiusAtY(gaugeY);
+      const gauge = buildAnalogDialComponent({
+        radiusMeters: gaugeR,
+        includeStem: true,
+        lod: recipe.lod,
+        style,
+      });
+      assembly.addPart({
+        partId: 'barrel-steampunk-gauge-housing',
+        parentId: null,
+        label: 'Victorian Brass Boiler Pressure Gauge Housing',
+        materialSlot: 'bands',
+        material: bandMaterial,
+        mesh: translateMesh(gauge.housingMesh, 0, gaugeY, rFront - 0.004),
+        pivot: [0, gaugeY, rFront],
+      });
+      assembly.addPart({
+        partId: 'barrel-steampunk-gauge-dial',
+        parentId: 'barrel-steampunk-gauge-housing',
+        label: 'Victorian Boiler Pressure Gauge Dial',
+        materialSlot: 'gauge',
+        material: createSteampunkMaterial('gauge-dial', { tintSeed: bodyFinishRng.seedInt ^ 0x41c }),
+        mesh: translateMesh(gauge.dialMesh, 0, gaugeY, rFront - 0.004),
+        pivot: [0, gaugeY, rFront],
+      });
+    }
+
+    const pipeY0 = p.heightMeters * 0.22;
+    const pipeY1 = p.heightMeters * 0.78;
+    const rPipeMax = Math.max(radiusAtY(pipeY0), radiusAtY(p.heightMeters * 0.5), radiusAtY(pipeY1));
+    const pipeOutX = rPipeMax + p.bandThicknessMeters + 0.024;
+
+    if (conduitEnabled) {
+      const configuredPipeR = readComponentParamNumber(
+        recipe,
+        'steam-conduit',
+        'outerRadiusMeters',
+        Math.max(0.008, Math.min(0.015, bottomRadius * 0.048)),
+      );
+      const pipeR = Math.max(0.006, Math.min(0.03, configuredPipeR));
+      const pipeMesh = buildTubeComponent({
+        points: [
+          [radiusAtY(pipeY0) - 0.005, pipeY0, 0],
+          [pipeOutX, pipeY0, 0],
+          [pipeOutX, pipeY1, 0],
+          [radiusAtY(pipeY1) - 0.005, pipeY1, 0],
+        ],
+        pipeRadiusMeters: pipeR,
+        addEndCollars: true,
+        lod: recipe.lod,
+        style,
+      });
+      assembly.addPart({
+        partId: 'barrel-steampunk-pipe',
+        parentId: null,
+        label: 'External Copper Boiler Steam Pipe',
+        materialSlot: 'shell',
+        material: bodyMaterial,
+        mesh: pipeMesh,
+        pivot: [pipeOutX, p.heightMeters * 0.5, 0],
+      });
+    }
+
+    if (valveEnabled) {
+      const configuredValveR = readComponentParamNumber(
+        recipe,
+        'steam-valve',
+        'wheelRadiusMeters',
+        Math.max(0.036, Math.min(0.068, bottomRadius * 0.24)),
+      );
+      const spokeCount = Math.max(3, Math.min(8, Math.round(readComponentParamNumber(recipe, 'steam-valve', 'spokeCount', 5))));
+      const valveR = Math.max(0.025, Math.min(0.09, configuredValveR));
+      const mountOnLid = p.topStyle === 'closed' || !conduitEnabled;
+      const valvePos: [number, number, number] = mountOnLid
+        ? [0, p.heightMeters + 0.022, 0]
+        : [pipeOutX + 0.014, p.heightMeters * 0.52, 0];
+      const valveOrientation = mountOnLid ? 'xz' : 'yz';
+      assembly.addPart({
+        partId: 'barrel-steampunk-valve',
+        parentId: mountOnLid ? (p.topStyle === 'closed' ? 'lid' : null) : 'barrel-steampunk-pipe',
+        label: 'Crimson Boiler Steam Valve Handwheel',
+        materialSlot: 'valve',
+        material: createSteampunkMaterial('valve-crimson', { tintSeed: bodyFinishRng.seedInt ^ 0x82b }),
+        mesh: translateMesh(
+          buildValveComponent({
+            radiusMeters: valveR,
+            spokeCount,
+            orientation: valveOrientation,
+            lod: recipe.lod,
+            style,
+          }),
+          valvePos[0],
+          valvePos[1],
+          valvePos[2],
+        ),
+        pivot: valvePos,
+      });
     }
   }
 

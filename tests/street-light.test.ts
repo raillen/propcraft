@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { STREET_LIGHT_FAMILY_DESCRIPTOR } from '../src/generators/registry';
 import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultStreetLightRecipe,
   STREET_LIGHT_DEFAULT_PARAMETERS,
@@ -15,12 +15,18 @@ import {
 
 function assertHealthyStreetLight(
   params: Partial<StreetLightParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateStreetLightAsset> {
   const base = createDefaultStreetLightRecipe(options.lod ?? 0, options.seed ?? 'light-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...STREET_LIGHT_DEFAULT_PARAMETERS,
       ...params,
@@ -79,11 +85,12 @@ describe('Prop Family: street.street-light', () => {
   });
 
   it('validates and generates all 7 official street-light presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_LIGHT_PRESETS.length, 7);
+    assert.equal(STREET_LIGHT_PRESETS.length, 8);
     assert.equal(STREET_LIGHT_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_LIGHT_PRESETS) {
       const asset = assertHealthyStreetLight(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(

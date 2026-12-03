@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { SHELF_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   createDefaultShelfRecipe,
   SHELF_DEFAULT_PARAMETERS,
@@ -14,12 +14,18 @@ import {
 
 function assertHealthyShelf(
   params: Partial<ShelfParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateShelfAsset> {
   const base = createDefaultShelfRecipe(options.lod ?? 0, options.seed ?? 'shelf-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...SHELF_DEFAULT_PARAMETERS,
       ...params,
@@ -105,11 +111,12 @@ describe('Prop Family: furniture.shelf', () => {
   });
 
   it('validates and generates all 7 official shelf presets within medium LOD0 triangle budgets', () => {
-    assert.equal(SHELF_PRESETS.length, 7);
+    assert.equal(SHELF_PRESETS.length, 8);
     assert.equal(SHELF_PRESETS[0]?.id, 'base-neutral');
     for (const preset of SHELF_PRESETS) {
       const asset = assertHealthyShelf(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(

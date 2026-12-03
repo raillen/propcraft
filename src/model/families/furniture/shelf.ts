@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -487,7 +488,8 @@ export interface ShelfPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<ShelfParameters>;
 }
@@ -497,7 +499,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Estante neutra limpa de 1 coluna e 4 níveis em acabamento fosco sem desgaste, pronta para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-base-neutral',
     parameters: {
       widthMeters: 0.85,
@@ -529,7 +532,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'classic-bookcase',
     name: 'Estante de Livros Clássica',
     description: 'Estante de carvalho claro 0.90 × 0.32 × 1.80 m com 5 níveis, fundo recuado e rodapé elevado.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-classic-bookcase',
     parameters: {
       widthMeters: 0.9,
@@ -561,7 +565,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'industrial-loft-rack',
     name: 'Estante Industrial Aberta',
     description: 'Rack industrial 1.40 × 0.50 × 2.10 m com montantes em aço forjado, tirantes em X e 5 prateleiras rústicas.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-industrial-loft',
     parameters: {
       widthMeters: 1.4,
@@ -593,7 +598,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'retail-display-shelf',
     name: 'Estante de Loja (2 Colunas)',
     description: 'Expositor modular 1.20 × 0.40 × 1.50 m em 2 colunas simétricas com acabamento branco acetinado e fundo.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-retail-display',
     parameters: {
       widthMeters: 1.2,
@@ -625,7 +631,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'library-wide-wall',
     name: 'Biblioteca 3 Colunas',
     description: 'Estante alta de nogueira escura 2.00 × 0.34 × 2.20 m com 3 colunas, 6 níveis e fundo estrutural.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-library-wide',
     parameters: {
       widthMeters: 2.0,
@@ -657,7 +664,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'warehouse-heavy-rack',
     name: 'Estante Metálica de Estoque',
     description: 'Rack industrial de 2 colunas em aço azul-ardósia com 4 níveis fundos para caixas e logística.',
-    style: 'stylized-hq',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
     seed: 'shelf-warehouse-rack',
     parameters: {
       widthMeters: 1.8,
@@ -689,7 +697,8 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
     id: 'retrofuturist-display',
     name: 'Estante Cápsula Retrofuturista',
     description: 'Estante expositora Space-Age de 1.30 m com 2 colunas, 4 níveis, pés cônicos cromados, acabamento creme/laranja e luzes âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'shelf-retrofuturist-display',
     parameters: {
       widthMeters: 1.3,
@@ -717,6 +726,39 @@ export const SHELF_PRESETS: readonly ShelfPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-apothecary',
+    name: 'Estante Boticário Steampunk',
+    description: 'Estante vitoriana de 1.28 m em mogno escuro com 2 colunas, 4 prateleiras, cantoneiras de latão rebitadas, pés torneados, engrenagens e tubo de cobre.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'shelf-steampunk-apothecary',
+    parameters: {
+      widthMeters: 1.28,
+      depthMeters: 0.36,
+      heightMeters: 1.66,
+      panelThicknessMeters: 0.024,
+      shelfCount: 4,
+      columnCount: 2,
+      hasBackPanel: true,
+      baseClearanceMeters: 0.08,
+      frameStyle: 'panel',
+      panelMaterial: 'wood-dark',
+      panelColor: '#4e2e1b',
+      frameMaterial: 'wood-dark',
+      frameColor: '#462817',
+      backingMaterial: 'wood-dark',
+      backingColor: '#3c2214',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#b58d3d',
+      panelRoughness: 0.45,
+      frameMetalness: 0.0,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.05,
+    },
+  },
 ];
 
 export function createDefaultShelfRecipe(
@@ -728,15 +770,14 @@ export function createDefaultShelfRecipe(
     ? ({ ...SHELF_DEFAULT_PARAMETERS, ...showcase.parameters } as ShelfParameters)
     : { ...SHELF_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: SHELF_GENERATOR_ID,
     generatorVersion: SHELF_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'classic-bookcase',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

@@ -1,0 +1,499 @@
+import type { ParameterRecord, ParameterValue } from '../assets/contract';
+import type { DesignStyleId, StructuralArchetypeDescriptor } from './contract';
+
+export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArchetypeDescriptor[]>> = {
+  'furniture.chair': [
+    {
+      id: 'four-legs',
+      familyId: 'furniture.chair',
+      label: 'Quatro pés',
+      description: 'Estrutura clássica com quatro pernas independentes e travessas opcionais.',
+      parameterSync: { baseStyle: 'four-legs' },
+    },
+    {
+      id: 'pedestal',
+      familyId: 'furniture.chair',
+      label: 'Pedestal / Tulipa',
+      description: 'Base central em pedestal ou trompete giratório com suporte radial.',
+      parameterSync: { baseStyle: 'pedestal' },
+    },
+    {
+      id: 'capsule',
+      familyId: 'furniture.chair',
+      label: 'Cápsula envolvente',
+      description: 'Concha curva contínua sobre base pedestal/trompete Space-Age.',
+      parameterSync: { baseStyle: 'pedestal', backStyle: 'curved-shell' },
+      supportedDesigns: ['neutral', 'atompunk'],
+    },
+    {
+      id: 'sled',
+      familyId: 'furniture.chair',
+      label: 'Tubular / Trenó',
+      description: 'Estrutura contínua em barra metálica tubular tipo trenó.',
+      parameterSync: { baseStyle: 'sled' },
+    },
+    {
+      id: 'monoblock-plastic',
+      familyId: 'furniture.chair',
+      label: 'Monobloco moldado',
+      description: 'Carcaça estrutural contínua em peça única moldada.',
+      parameterSync: { baseStyle: 'monoblock-plastic' },
+    },
+    {
+      id: 'folding-x',
+      familyId: 'furniture.chair',
+      label: 'Dobrável em X',
+      description: 'Pés cruzados articulados com travamento leve.',
+      parameterSync: { baseStyle: 'folding-x' },
+    },
+    {
+      id: 'rocking',
+      familyId: 'furniture.chair',
+      label: 'Balanço',
+      description: 'Arcos inferiores curvos para balanço contínuo.',
+      parameterSync: { baseStyle: 'rocking' },
+    },
+    {
+      id: 'beach-folding',
+      familyId: 'furniture.chair',
+      label: 'Praia dobrável',
+      description: 'Quadro tubular leve de alumínio com lona tencionada.',
+      parameterSync: { baseStyle: 'beach-folding' },
+    },
+  ],
+  'furniture.table': [
+    {
+      id: 'four-legs',
+      familyId: 'furniture.table',
+      label: 'Quatro pés',
+      description: 'Tampo apoiado por quatro pernas nos cantos com avental opcional.',
+      parameterSync: { baseStyle: 'four-legs' },
+    },
+    {
+      id: 'pedestal',
+      familyId: 'furniture.table',
+      label: 'Pedestal central',
+      description: 'Coluna central única com base circular ou trompete.',
+      parameterSync: { baseStyle: 'pedestal' },
+    },
+    {
+      id: 'trestle',
+      familyId: 'furniture.table',
+      label: 'Cavalete',
+      description: 'Suportes laterais unidos por travessa longitudinal.',
+      parameterSync: { baseStyle: 'trestle' },
+    },
+    {
+      id: 'bistro-claw',
+      familyId: 'furniture.table',
+      label: 'Bistrô / Garras',
+      description: 'Coluna central torneada com sapatas radiais em garras.',
+      parameterSync: { baseStyle: 'bistro-claw' },
+    },
+    {
+      id: 'hairpin',
+      familyId: 'furniture.table',
+      label: 'Grampo metálico',
+      description: 'Hastes duplas finas em aço dobrado.',
+      parameterSync: { baseStyle: 'hairpin' },
+    },
+    {
+      id: 'folding-x',
+      familyId: 'furniture.table',
+      label: 'Dobrável em X',
+      description: 'Suportes laterais cruzados portáteis.',
+      parameterSync: { baseStyle: 'folding-x' },
+    },
+    {
+      id: 'monoblock-plastic',
+      familyId: 'furniture.table',
+      label: 'Monobloco moldado',
+      description: 'Estrutura integrada de tampo e pés moldados.',
+      parameterSync: { baseStyle: 'monoblock-plastic' },
+    },
+  ],
+  'furniture.shelf': [
+    {
+      id: 'panel',
+      familyId: 'furniture.shelf',
+      label: 'Chapas / Nichos',
+      description: 'Laterais maciças com nichos modulares e fundo opcional.',
+      parameterSync: { frameStyle: 'panel' },
+    },
+    {
+      id: 'industrial',
+      familyId: 'furniture.shelf',
+      label: 'Estrutura metálica / Tubos',
+      description: 'Montantes metálicos aparentes com travamento em X.',
+      parameterSync: { frameStyle: 'industrial' },
+    },
+  ],
+  'furniture.cabinet': [
+    {
+      id: 'paneled-case',
+      familyId: 'furniture.cabinet',
+      label: 'Gabinete em painéis',
+      description: 'Carcaça modular com portas articuladas e gavetas deslizantes.',
+    },
+    {
+      id: 'molded-console',
+      familyId: 'furniture.cabinet',
+      label: 'Console moldado',
+      description: 'Carcaça arredondada com molduras contínuas e puxadores integrados.',
+      supportedDesigns: ['neutral', 'atompunk'],
+    },
+    {
+      id: 'victorian-case',
+      familyId: 'furniture.cabinet',
+      label: 'Gabinete relojoeiro',
+      description: 'Carcaça em madeira nobre com ferragens de latão e engrenagens.',
+      supportedDesigns: ['neutral', 'steampunk'],
+    },
+  ],
+  'electronics.monitor': [
+    {
+      id: 'lcd',
+      familyId: 'electronics.monitor',
+      label: 'Painel plano LCD',
+      description: 'Monitor plano contemporâneo de perfil fino.',
+      parameterSync: { displayType: 'lcd' },
+    },
+    {
+      id: 'ultra-thin',
+      familyId: 'electronics.monitor',
+      label: 'OLED ultrafino',
+      description: 'Chassi ultradelgado com moldura mínima.',
+      parameterSync: { displayType: 'ultra-thin' },
+    },
+    {
+      id: 'curved',
+      familyId: 'electronics.monitor',
+      label: 'Painel curvo',
+      description: 'Superfície cilíndrica panorâmica.',
+      parameterSync: { displayType: 'curved' },
+    },
+    {
+      id: 'crt',
+      familyId: 'electronics.monitor',
+      label: 'Tubo CRT clássico',
+      description: 'Carcaça profunda com tubo convexo e grade traseira.',
+      parameterSync: { displayType: 'crt' },
+    },
+    {
+      id: 'retro-terminal',
+      familyId: 'electronics.monitor',
+      label: 'Terminal fosforescente',
+      description: 'Terminal industrial de fósforo com console dedicado.',
+      parameterSync: { displayType: 'retro-terminal' },
+    },
+    {
+      id: 'retro-futurist',
+      familyId: 'electronics.monitor',
+      label: 'Cápsula CRT Space-Age',
+      description: 'Carcaça encapsulada estilo Space-Age/Atompunk com lente convexa.',
+      parameterSync: { displayType: 'retro-futurist' },
+    },
+    {
+      id: 'broadcast-pvm',
+      familyId: 'electronics.monitor',
+      label: 'Monitor de estúdio PVM',
+      description: 'Chassi técnico com alças frontais e mostradores de calibração.',
+      parameterSync: { displayType: 'broadcast-pvm' },
+    },
+  ],
+  'appliances.refrigerator': [
+    {
+      id: 'single',
+      familyId: 'appliances.refrigerator',
+      label: 'Porta única',
+      description: 'Gabinete compacto ou clássico de porta única.',
+      parameterSync: { layout: 'single' },
+    },
+    {
+      id: 'duplex',
+      familyId: 'appliances.refrigerator',
+      label: 'Duplex (2 portas)',
+      description: 'Compartimento refrigerado inferior e freezer superior.',
+      parameterSync: { layout: 'duplex' },
+    },
+    {
+      id: 'side-by-side',
+      familyId: 'appliances.refrigerator',
+      label: 'Side-by-Side',
+      description: 'Duas portas verticais paralelas com dispenser frontal opcional.',
+      parameterSync: { layout: 'side-by-side' },
+    },
+  ],
+  'containers.barrel': [
+    {
+      id: 'coopered-staves',
+      familyId: 'containers.barrel',
+      label: 'Aduelas de madeira',
+      description: 'Tonel cooperado em aduelas 3D individuais e aros metálicos.',
+      parameterSync: { variant: 'wood' },
+    },
+    {
+      id: 'metal-drum',
+      familyId: 'containers.barrel',
+      label: 'Tambor metálico',
+      description: 'Cilindro metálico contínuo com nervuras estruturais.',
+      parameterSync: { variant: 'metal' },
+    },
+    {
+      id: 'fantasy-cask',
+      familyId: 'containers.barrel',
+      label: 'Barril reforçado',
+      description: 'Aduelas reforçadas com rebites ornamentais.',
+      parameterSync: { variant: 'fantasy' },
+    },
+    {
+      id: 'capsule',
+      familyId: 'containers.barrel',
+      label: 'Cápsula / Caldeira lisa',
+      description: 'Casco contínuo revolucionado para reservatórios pressurizados ou Space-Age.',
+      supportedDesigns: ['neutral', 'atompunk', 'steampunk'],
+    },
+  ],
+  'containers.bottle': [
+    {
+      id: 'cylindrical',
+      familyId: 'containers.bottle',
+      label: 'Cilíndrica',
+      description: 'Corpo cilíndrico reto com ombro suave.',
+      parameterSync: { profile: 'cylindrical' },
+    },
+    {
+      id: 'rounded',
+      familyId: 'containers.bottle',
+      label: 'Arredondada',
+      description: 'Silhueta bulbosa orgânica.',
+      parameterSync: { profile: 'rounded' },
+    },
+    {
+      id: 'flask',
+      familyId: 'containers.bottle',
+      label: 'Frasco alquímico',
+      description: 'Base larga afunilando para gargalo esbelto.',
+      parameterSync: { profile: 'flask' },
+    },
+    {
+      id: 'wine',
+      familyId: 'containers.bottle',
+      label: 'Garrafa clássica (Bordeaux)',
+      description: 'Corpo alongado com ombros marcados e gargalo estreito.',
+      parameterSync: { profile: 'wine' },
+    },
+    {
+      id: 'jug',
+      familyId: 'containers.bottle',
+      label: 'Jarro com alça',
+      description: 'Recipiente com alça lateral curva varrida.',
+      parameterSync: { profile: 'jug' },
+    },
+  ],
+  'containers.crate': [
+    {
+      id: 'wood',
+      familyId: 'containers.crate',
+      label: 'Ripas de madeira',
+      description: 'Caixa estruturada em tábuas, postes internos e cantoneiras.',
+      parameterSync: { variant: 'wood' },
+    },
+    {
+      id: 'cardboard',
+      familyId: 'containers.crate',
+      label: 'Papelão ondulado',
+      description: 'Embalagem leve com abas dobráveis e fita.',
+      parameterSync: { variant: 'cardboard' },
+    },
+    {
+      id: 'plastic',
+      familyId: 'containers.crate',
+      label: 'Caixa moldada / Euro',
+      description: 'Contêiner moldado com colar de empilhamento e alças vazadas.',
+      parameterSync: { variant: 'plastic' },
+    },
+  ],
+  'street.park-bench': [
+    {
+      id: 'metal',
+      familyId: 'street.park-bench',
+      label: 'Laterais metálicas',
+      description: 'Pés fundidos ou tubulares metálicos com ripas de assento.',
+      parameterSync: { frameStyle: 'metal' },
+    },
+    {
+      id: 'wood',
+      familyId: 'street.park-bench',
+      label: 'Estrutura em madeira',
+      description: 'Apoios e travessas integralmente em madeira maciça.',
+      parameterSync: { frameStyle: 'wood' },
+    },
+    {
+      id: 'concrete',
+      familyId: 'street.park-bench',
+      label: 'Blocos de concreto',
+      description: 'Suportes monolíticos em concreto com assento ripado.',
+      parameterSync: { frameStyle: 'concrete' },
+    },
+  ],
+  'street.street-bin': [
+    {
+      id: 'cylindrical',
+      familyId: 'street.street-bin',
+      label: 'Cilíndrica / Cápsula',
+      description: 'Corpo circular com abertura superior ou lateral.',
+      parameterSync: { variant: 'cylindrical' },
+    },
+    {
+      id: 'rectangular',
+      familyId: 'street.street-bin',
+      label: 'Gabinete seletivo',
+      description: 'Módulo retangular para 1 a 3 bocas seletivas.',
+      parameterSync: { variant: 'rectangular' },
+    },
+    {
+      id: 'mounted',
+      familyId: 'street.street-bin',
+      label: 'Suspensa em poste',
+      description: 'Recipiente elevado fixado em coluna vertical.',
+      parameterSync: { variant: 'mounted' },
+    },
+  ],
+  'street.street-light': [
+    {
+      id: 'led',
+      familyId: 'street.street-light',
+      label: 'Cabeçote aerodinâmico / LED',
+      description: 'Luminária moderna ou cápsula com aletas de dissipação.',
+      parameterSync: { headStyle: 'led' },
+    },
+    {
+      id: 'lantern',
+      familyId: 'street.street-light',
+      label: 'Lanterna clássica',
+      description: 'Lanterna hexagonal envidraçada com coroa superior.',
+      parameterSync: { headStyle: 'lantern' },
+    },
+    {
+      id: 'globe',
+      familyId: 'street.street-light',
+      label: 'Globo opalino',
+      description: 'Difusor esférico contínuo sobre suporte radial.',
+      parameterSync: { headStyle: 'globe' },
+    },
+  ],
+};
+
+export function listArchetypesForFamily(
+  familyId: string,
+  designStyle?: DesignStyleId,
+): readonly StructuralArchetypeDescriptor[] {
+  const all = FAMILY_ARCHETYPES[familyId] ?? [];
+  if (!designStyle) {
+    return all;
+  }
+  return all.filter(
+    (entry) => !entry.supportedDesigns || entry.supportedDesigns.includes(designStyle),
+  );
+}
+
+export function findArchetypeDescriptor(
+  familyId: string,
+  archetypeId: string,
+): StructuralArchetypeDescriptor | undefined {
+  return (FAMILY_ARCHETYPES[familyId] ?? []).find((entry) => entry.id === archetypeId);
+}
+
+export function inferStructuralArchetype(
+  familyId: string,
+  parameters: ParameterRecord,
+  designStyle: DesignStyleId,
+): string {
+  const readStr = (key: string): string | undefined => {
+    const val = parameters[key];
+    return typeof val === 'string' ? val : undefined;
+  };
+
+  switch (familyId) {
+    case 'furniture.chair': {
+      const baseStyle = readStr('baseStyle') ?? 'four-legs';
+      const backStyle = readStr('backStyle');
+      if (designStyle === 'atompunk' && baseStyle === 'pedestal' && backStyle === 'curved-shell') {
+        return 'capsule';
+      }
+      return findArchetypeDescriptor(familyId, baseStyle)?.id ?? 'four-legs';
+    }
+    case 'furniture.table': {
+      const baseStyle = readStr('baseStyle') ?? 'four-legs';
+      return findArchetypeDescriptor(familyId, baseStyle)?.id ?? 'four-legs';
+    }
+    case 'furniture.shelf': {
+      const frameStyle = readStr('frameStyle') ?? 'panel';
+      return findArchetypeDescriptor(familyId, frameStyle)?.id ?? 'panel';
+    }
+    case 'furniture.cabinet': {
+      if (designStyle === 'atompunk') return 'molded-console';
+      if (designStyle === 'steampunk') return 'victorian-case';
+      return 'paneled-case';
+    }
+    case 'electronics.monitor': {
+      const displayType = readStr('displayType') ?? 'lcd';
+      return findArchetypeDescriptor(familyId, displayType)?.id ?? 'lcd';
+    }
+    case 'appliances.refrigerator': {
+      const layout = readStr('layout') ?? 'duplex';
+      return findArchetypeDescriptor(familyId, layout)?.id ?? 'duplex';
+    }
+    case 'containers.barrel': {
+      if (designStyle === 'atompunk' || designStyle === 'steampunk') {
+        return 'capsule';
+      }
+      const variant = readStr('variant') ?? 'wood';
+      if (variant === 'metal') return 'metal-drum';
+      if (variant === 'fantasy') return 'fantasy-cask';
+      return 'coopered-staves';
+    }
+    case 'containers.bottle': {
+      const profile = readStr('profile') ?? 'wine';
+      return findArchetypeDescriptor(familyId, profile)?.id ?? 'wine';
+    }
+    case 'containers.crate': {
+      const variant = readStr('variant') ?? 'wood';
+      return findArchetypeDescriptor(familyId, variant)?.id ?? 'wood';
+    }
+    case 'street.park-bench': {
+      const frameStyle = readStr('frameStyle') ?? 'metal';
+      return findArchetypeDescriptor(familyId, frameStyle)?.id ?? 'metal';
+    }
+    case 'street.street-bin': {
+      const variant = readStr('variant') ?? 'cylindrical';
+      return findArchetypeDescriptor(familyId, variant)?.id ?? 'cylindrical';
+    }
+    case 'street.street-light': {
+      const headStyle = readStr('headStyle') ?? 'led';
+      return findArchetypeDescriptor(familyId, headStyle)?.id ?? 'led';
+    }
+    default:
+      return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';
+  }
+}
+
+export function applyArchetypeSyncToParameters(
+  familyId: string,
+  archetypeId: string,
+  parameters: ParameterRecord,
+  lockedSet: ReadonlySet<string> = new Set(),
+): ParameterRecord {
+  const descriptor = findArchetypeDescriptor(familyId, archetypeId);
+  if (!descriptor?.parameterSync) {
+    return parameters;
+  }
+  const next: Record<string, ParameterValue> = { ...parameters };
+  for (const [key, value] of Object.entries(descriptor.parameterSync)) {
+    if (!lockedSet.has(key)) {
+      next[key] = value;
+    }
+  }
+  return next;
+}

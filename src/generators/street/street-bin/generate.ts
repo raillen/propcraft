@@ -17,12 +17,27 @@ import {
   type PartMaterialSpec,
 } from '../../../model/assets/contract';
 import {
+  STREET_BIN_DEFAULT_PARAMETERS,
   STREET_BIN_GENERATOR_ID,
   STREET_BIN_GENERATOR_VERSION,
   type StreetBinParameters,
 } from '../../../model/families/street/street-bin';
+import {
+  buildAnalogDialComponent,
+  buildGearComponent,
+  buildLightStripComponent,
+  buildPerimeterTrimComponent,
+  buildTubeComponent,
+  buildValveComponent,
+} from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  isComponentInstanceEnabled,
+  readComponentParamNumber,
+  readComponentParamString,
+  resolveDesignSlotOverride,
+} from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh } from '../../shared/panel';
 import {
   buildAnnularRimMesh,
@@ -31,11 +46,14 @@ import {
   type RadialProfilePoint,
 } from '../../shared/revolution';
 import {
-  buildAmberLightClusterMesh,
-  buildChromePerimeterBezelMesh,
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildRivetedCornerBracketsMesh,
+  createSteampunkMaterial,
+  harmonizeSteampunkMaterial,
+} from '../../shared/steampunk';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -101,7 +119,9 @@ export function generateStreetBinAsset(
   const startMs = performance.now();
   const p = recipe.parameters;
   const lod = recipe.lod;
-  const style = recipe.style;
+  const style = recipe.artisticStyle;
+  const designStyle = recipe.designStyle;
+  const condition = recipe.condition;
   const builder = createAssemblyBuilder();
 
   const rng = createComponentRng(
@@ -110,7 +130,13 @@ export function generateStreetBinAsset(
     STREET_BIN_GENERATOR_VERSION,
     'bin.main',
   );
-  const isRetro = style === 'retro-futurist';
+  const isRetro = designStyle === 'atompunk';
+  const isSteampunk = designStyle === 'steampunk';
+  const shellOverride = resolveDesignSlotOverride(recipe, 'shell');
+  const lidOverride = resolveDesignSlotOverride(recipe, 'lid');
+  const linerOverride = resolveDesignSlotOverride(recipe, 'liner');
+  const metalOverride = resolveDesignSlotOverride(recipe, 'metal');
+
   const baseShellMat = buildMaterialSpec(
     p.shellMaterial,
     p.shellColor,
@@ -120,7 +146,24 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const shellMat = harmonizeRetroFuturistMaterial(style, 'cream-shell', baseShellMat);
+  const shellMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'burnished-copper',
+    harmonizeRetroFuturistMaterial(designStyle, 'cream-shell', baseShellMat, {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.shellColor,
+      defaultRoughness: STREET_BIN_DEFAULT_PARAMETERS.shellRoughness,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && shellOverride ? { slotOverride: shellOverride } : {}),
+    }),
+    {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.shellColor,
+      defaultRoughness: STREET_BIN_DEFAULT_PARAMETERS.shellRoughness,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && shellOverride ? { slotOverride: shellOverride } : {}),
+    },
+  );
   const baseLidMat = buildMaterialSpec(
     p.lidMaterial,
     p.lidColor,
@@ -130,7 +173,22 @@ export function generateStreetBinAsset(
     'horizontal',
     rng.nextInt(1, 9999),
   );
-  const lidMat = harmonizeRetroFuturistMaterial(style, 'orange-accent', baseLidMat);
+  const lidMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'orange-accent', baseLidMat, {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.lidColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && lidOverride ? { slotOverride: lidOverride } : {}),
+    }),
+    {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.lidColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && lidOverride ? { slotOverride: lidOverride } : {}),
+    },
+  );
   const baseLinerMat = buildMaterialSpec(
     p.linerMaterial,
     p.linerColor,
@@ -140,7 +198,22 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const linerMat = harmonizeRetroFuturistMaterial(style, 'dark-recess', baseLinerMat);
+  const linerMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'cast-iron',
+    harmonizeRetroFuturistMaterial(designStyle, 'dark-recess', baseLinerMat, {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.linerColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && linerOverride ? { slotOverride: linerOverride } : {}),
+    }),
+    {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.linerColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && linerOverride ? { slotOverride: linerOverride } : {}),
+    },
+  );
   const baseMetalMat = buildMaterialSpec(
     p.metalMaterial,
     p.metalColor,
@@ -150,7 +223,22 @@ export function generateStreetBinAsset(
     'vertical',
     rng.nextInt(1, 9999),
   );
-  const metalMat = harmonizeRetroFuturistMaterial(style, 'chrome-trim', baseMetalMat);
+  const metalMat = harmonizeSteampunkMaterial(
+    designStyle,
+    'aged-brass',
+    harmonizeRetroFuturistMaterial(designStyle, 'chrome-trim', baseMetalMat, {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.metalColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(!isSteampunk ? { condition } : {}),
+      ...(!isSteampunk && metalOverride ? { slotOverride: metalOverride } : {}),
+    }),
+    {
+      defaultBaseColor: STREET_BIN_DEFAULT_PARAMETERS.metalColor,
+      defaultWear: STREET_BIN_DEFAULT_PARAMETERS.wearRatio,
+      ...(isSteampunk ? { condition } : {}),
+      ...(isSteampunk && metalOverride ? { slotOverride: metalOverride } : {}),
+    },
+  );
 
   const wall = p.wallThicknessMeters;
   const bevel = lod === 0 ? 0.004 : lod === 1 ? 0.002 : 0;
@@ -248,7 +336,7 @@ export function generateStreetBinAsset(
           bevelMeters: 0.0025,
         }),
       ];
-      if (isRetro) {
+      if (isRetro || isSteampunk) {
         bandMeshes.push(
           buildContouredBandMesh({
             yCenterMeters: plinthH * 0.52,
@@ -264,16 +352,29 @@ export function generateStreetBinAsset(
       builder.addPart({
         partId: 'trim-bands',
         parentId: 'shell',
-        label: isRetro ? 'Space-Age Chrome Trim Rings' : 'Reinforcement Bands',
+        label: isRetro
+          ? 'Space-Age Chrome Trim Rings'
+          : isSteampunk
+            ? 'Victorian Brass Boiler Bands'
+            : 'Reinforcement Bands',
         materialSlot: 'metal',
         material: metalMat,
         mesh: mergeMeshes(bandMeshes),
       });
 
-      if (isRetro) {
-        const cluster = buildAmberLightClusterMesh({
+      if (isRetro && isComponentInstanceEnabled(recipe, 'status-lights', true)) {
+        const slotCount = Math.round(
+          clamp(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3), 1, 6),
+        );
+        const glowStrength = clamp(
+          readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45),
+          0.2,
+          2.5,
+        );
+        const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
+        const cluster = buildLightStripComponent({
           orientation: 'vertical',
-          slotCount: 3,
+          slotCount,
           slotLengthMeters: clamp((bodyTopY - plinthH) * 0.24, 0.065, 0.14),
           slotWidthMeters: 0.011,
           slotDepthMeters: 0.01,
@@ -296,7 +397,11 @@ export function generateStreetBinAsset(
           parentId: 'shell',
           label: 'Front Amber Glow Louvers',
           materialSlot: 'emissive',
-          material: createRetroFuturistMaterial('amber-glow'),
+          material: {
+            ...createRetroFuturistMaterial('amber-glow'),
+            baseColor: glowColor,
+            emissiveIntensity: glowStrength,
+          },
           mesh: translateMesh(cluster.glowLensMesh, 0, louverY, louverZ),
         });
         if (cluster.bezelMesh) {
@@ -309,6 +414,81 @@ export function generateStreetBinAsset(
             mesh: translateMesh(cluster.bezelMesh, 0, louverY, louverZ),
           });
         }
+      }
+
+      if (isSteampunk) {
+        const gaugeY = plinthH + (bodyTopY - plinthH) * 0.5;
+        if (isComponentInstanceEnabled(recipe, 'pressure-gauge', true)) {
+          const defaultGaugeR = clamp(outerR * 0.28, 0.032, 0.068);
+          const gaugeR = clamp(
+            readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', defaultGaugeR),
+            0.02,
+            0.085,
+          );
+          const gauge = buildAnalogDialComponent({
+            radiusMeters: gaugeR,
+            includeStem: true,
+            lod,
+            style,
+          });
+          builder.addPart({
+            partId: 'bin-steampunk-gauge-housing',
+            parentId: 'shell',
+            label: 'Victorian Brass Pneumatic Gauge Housing',
+            materialSlot: 'metal',
+            material: metalMat,
+            mesh: translateMesh(gauge.housingMesh, 0, gaugeY, outerR - 0.004),
+          });
+          builder.addPart({
+            partId: 'bin-steampunk-gauge-dial',
+            parentId: 'bin-steampunk-gauge-housing',
+            label: 'Victorian Pneumatic Gauge Dial',
+            materialSlot: 'gauge',
+            material: createSteampunkMaterial('gauge-dial'),
+            mesh: translateMesh(gauge.dialMesh, 0, gaugeY, outerR - 0.004),
+          });
+        }
+
+        const pipeOutX = outerR + 0.024;
+        const pipeY0 = plinthH + (bodyTopY - plinthH) * 0.2;
+        const pipeY1 = plinthH + (bodyTopY - plinthH) * 0.8;
+        builder.addPart({
+          partId: 'bin-steampunk-pipe',
+          parentId: 'shell',
+          label: 'Burnished Copper Pneumatic Bypass Pipe',
+          materialSlot: 'shell',
+          material: shellMat,
+          mesh: buildTubeComponent({
+            points: [
+              [outerR - 0.004, pipeY0, 0],
+              [pipeOutX, pipeY0, 0],
+              [pipeOutX, pipeY1, 0],
+              [outerR - 0.004, pipeY1, 0],
+            ],
+            pipeRadiusMeters: 0.01,
+            addEndCollars: true,
+            lod,
+            style,
+          }),
+        });
+        builder.addPart({
+          partId: 'bin-steampunk-valve',
+          parentId: 'bin-steampunk-pipe',
+          label: 'Crimson Pneumatic Release Valve',
+          materialSlot: 'valve',
+          material: createSteampunkMaterial('valve-crimson'),
+          mesh: translateMesh(
+            buildValveComponent({
+              radiusMeters: clamp(outerR * 0.22, 0.032, 0.056),
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            pipeOutX + 0.014,
+            gaugeY,
+            0,
+          ),
+        });
       }
     }
 
@@ -645,7 +825,7 @@ export function generateStreetBinAsset(
 
     if (isRetro && lod < 2) {
       const frontBezel = translateMesh(
-        buildChromePerimeterBezelMesh({
+        buildPerimeterTrimComponent({
           widthMeters: p.widthMeters + 0.006,
           spanMeters: bodyH + 0.004,
           trimThicknessMeters: 0.013,
@@ -668,34 +848,139 @@ export function generateStreetBinAsset(
         mesh: frontBezel,
       });
 
-      const cluster = buildAmberLightClusterMesh({
-        orientation: 'vertical',
-        slotCount: 3,
-        slotLengthMeters: clamp(bodyH * 0.22, 0.055, 0.13),
-        slotWidthMeters: 0.01,
-        slotDepthMeters: 0.009,
-        withChromeSurround: lod === 0,
-        lod,
-        style,
-      });
-      const louverY = baseY + bodyH * (slots > 1 ? 0.44 : 0.54);
-      const louverZ = zOffset + halfD - 0.002;
+      if (isComponentInstanceEnabled(recipe, 'status-lights', true)) {
+        const slotCount = Math.round(
+          clamp(readComponentParamNumber(recipe, 'status-lights', 'segmentCount', 3), 1, 6),
+        );
+        const glowStrength = clamp(
+          readComponentParamNumber(recipe, 'status-lights', 'emissionStrength', 1.45),
+          0.2,
+          2.5,
+        );
+        const glowColor = readComponentParamString(recipe, 'status-lights', 'glowColor', '#ffb347');
+        const cluster = buildLightStripComponent({
+          orientation: 'vertical',
+          slotCount,
+          slotLengthMeters: clamp(bodyH * 0.22, 0.055, 0.13),
+          slotWidthMeters: 0.01,
+          slotDepthMeters: 0.009,
+          withChromeSurround: lod === 0,
+          lod,
+          style,
+        });
+        const louverY = baseY + bodyH * (slots > 1 ? 0.44 : 0.54);
+        const louverZ = zOffset + halfD - 0.002;
+        builder.addPart({
+          partId: 'bin-amber-recess',
+          parentId: 'shell',
+          label: 'Front Indicator Recess',
+          materialSlot: 'liner',
+          material: createRetroFuturistMaterial('dark-recess'),
+          mesh: translateMesh(cluster.darkPocketMesh, 0, louverY, louverZ),
+        });
+        builder.addPart({
+          partId: 'bin-amber-lights',
+          parentId: 'shell',
+          label: 'Front Amber Glow Louvers',
+          materialSlot: 'emissive',
+          material: {
+            ...createRetroFuturistMaterial('amber-glow'),
+            baseColor: glowColor,
+            emissiveIntensity: glowStrength,
+          },
+          mesh: translateMesh(cluster.glowLensMesh, 0, louverY, louverZ),
+        });
+      }
+    }
+
+    if (isSteampunk && lod < 2) {
+      const brassParts: MeshData[] = [
+        translateMesh(
+          buildRivetedCornerBracketsMesh({
+            widthMeters: p.widthMeters,
+            heightMeters: bodyH,
+            depthMeters: p.depthMeters,
+            yBottomMeters: baseY,
+            bracketLengthMeters: clamp(Math.min(p.widthMeters, bodyH) * 0.18, 0.04, 0.1),
+            thicknessMeters: 0.005,
+          }),
+          0,
+          0,
+          zOffset,
+        ),
+      ];
+      if (isComponentInstanceEnabled(recipe, 'side-gears', true)) {
+        const defaultGearR = clamp(Math.min(p.depthMeters * 0.2, bodyH * 0.12), 0.036, 0.068);
+        const gearR = clamp(
+          readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', defaultGearR),
+          0.024,
+          0.095,
+        );
+        const gearT = clamp(
+          readComponentParamNumber(recipe, 'side-gears', 'thicknessMeters', 0.01),
+          0.006,
+          0.022,
+        );
+        const teethCount = Math.round(
+          clamp(readComponentParamNumber(recipe, 'side-gears', 'toothCount', 10), 6, 36),
+        );
+        brassParts.push(
+          translateMesh(
+            buildGearComponent({
+              outerRadiusMeters: gearR,
+              thicknessMeters: gearT,
+              teethCount,
+              orientation: 'yz',
+              lod,
+              style,
+            }),
+            -halfW - 0.006,
+            baseY + bodyH * 0.56,
+            zOffset,
+          ),
+        );
+      }
       builder.addPart({
-        partId: 'bin-amber-recess',
+        partId: 'bin-steampunk-brass',
         parentId: 'shell',
-        label: 'Front Indicator Recess',
-        materialSlot: 'liner',
-        material: createRetroFuturistMaterial('dark-recess'),
-        mesh: translateMesh(cluster.darkPocketMesh, 0, louverY, louverZ),
+        label: 'Victorian Brass Corner Brackets & Gear',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: mergeMeshes(brassParts),
       });
-      builder.addPart({
-        partId: 'bin-amber-lights',
-        parentId: 'shell',
-        label: 'Front Amber Glow Louvers',
-        materialSlot: 'emissive',
-        material: createRetroFuturistMaterial('amber-glow'),
-        mesh: translateMesh(cluster.glowLensMesh, 0, louverY, louverZ),
-      });
+
+      if (isComponentInstanceEnabled(recipe, 'pressure-gauge', true)) {
+        const defaultGaugeR = clamp(Math.min(p.widthMeters * 0.14, bodyH * 0.14), 0.028, 0.062);
+        const gaugeR = clamp(
+          readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', defaultGaugeR),
+          0.02,
+          0.085,
+        );
+        const gaugeY = baseY + bodyH * (slots > 1 ? 0.44 : 0.54);
+        const gaugeZ = zOffset + halfD - 0.002;
+        const gauge = buildAnalogDialComponent({
+          radiusMeters: gaugeR,
+          includeStem: true,
+          lod,
+          style,
+        });
+        builder.addPart({
+          partId: 'bin-steampunk-gauge-housing',
+          parentId: 'shell',
+          label: 'Victorian Brass Pneumatic Gauge Housing',
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: translateMesh(gauge.housingMesh, 0, gaugeY, gaugeZ),
+        });
+        builder.addPart({
+          partId: 'bin-steampunk-gauge-dial',
+          parentId: 'bin-steampunk-gauge-housing',
+          label: 'Victorian Pneumatic Gauge Dial',
+          materialSlot: 'gauge',
+          material: createSteampunkMaterial('gauge-dial'),
+          mesh: translateMesh(gauge.dialMesh, 0, gaugeY, gaugeZ),
+        });
+      }
     }
 
     // Optional color-coded slot sorting bezels for 2–3 compartment recycling stations

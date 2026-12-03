@@ -197,8 +197,8 @@ describe('Architecture & Clean Code Gates', () => {
     assert.deepEqual(violations, [], `Clean code violations:\n${violations.join('\n')}`);
   });
 
-  it('exposes strictly the 8 official artistic styles (5 implemented, 3 planned) with zero Voxel or Faceted styles', () => {
-    assert.equal(ARTISTIC_STYLES.length, 8);
+  it('exposes strictly the 7 pure artistic styles (4 implemented, 3 planned) with zero Voxel, Faceted, or Design styles mixed in', () => {
+    assert.equal(ARTISTIC_STYLES.length, 7);
     const implemented = ARTISTIC_STYLES.filter((s) => s.isImplemented).map((s) => s.id);
     const planned = ARTISTIC_STYLES.filter((s) => !s.isImplemented).map((s) => s.id);
 
@@ -207,13 +207,14 @@ describe('Architecture & Clean Code Gates', () => {
       'stylized-hq',
       'cartoon-cozy',
       'retro-ps1',
-      'retro-futurist',
     ]);
     assert.deepEqual(planned, ['realistic-low-poly', 'hand-painted', 'toon-fantasy']);
 
     for (const style of ARTISTIC_STYLES) {
-      assert.ok(!/voxel|faceted/i.test(style.id), `Forbidden style id found: ${style.id}`);
+      const styleId: string = style.id;
+      assert.ok(!/voxel|faceted/i.test(styleId), `Forbidden style id found: ${styleId}`);
       assert.ok(!/voxel|faceted/i.test(style.label), `Forbidden style label found: ${style.label}`);
+      assert.ok(styleId !== 'retro-futurist' && styleId !== 'steampunk', `Design style leaked into artistic styles: ${styleId}`);
     }
   });
 

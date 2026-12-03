@@ -1,4 +1,5 @@
-import { RECIPE_SCHEMA_VERSION } from '../../../app-version';
+import { createCanonicalDefaultRecipe } from '../../assets/recipe-factory';
+import type { DesignStyleId } from '../../design-styles/contract';
 import type {
   ArtisticStyleId,
   AssetLod,
@@ -519,7 +520,8 @@ export interface StreetBinPresetDefinition {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly style: ArtisticStyleId;
+  readonly designStyle: DesignStyleId;
+  readonly artisticStyle: ArtisticStyleId;
   readonly seed: string;
   readonly parameters: Partial<StreetBinParameters>;
 }
@@ -529,7 +531,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'base-neutral',
     name: 'Modelo Base (Neutro)',
     description: 'Lixeira cilíndrica neutra aberta sem saco interno ou desgaste, pronta para personalizar.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-base-neutral',
     parameters: {
       heightMeters: 0.78,
@@ -562,7 +565,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'park-cylindrical',
     name: 'Lixeira de Praça Cilíndrica',
     description: 'Lixeira urbana cilíndrica verde-parque 0.85 m aberta com anéis metálicos, aro superior e saco interno.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-park-cylindrical',
     parameters: {
       heightMeters: 0.85,
@@ -595,7 +599,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'selective-recycling-3',
     name: 'Estação Seletiva (3 Seções)',
     description: 'Lixeira retangular modular de 0.90 m com 3 compartimentos independentes, divisórias reais e aros codificados.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-selective-3',
     parameters: {
       heightMeters: 0.88,
@@ -628,7 +633,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'pole-mounted-urban',
     name: 'Lixeira de Poste',
     description: 'Cesto urbano 0.32 × 0.30 m suspenso em poste metálico com abraçadeiras, cobertura anti-chuva e saco interno.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-pole-mounted',
     parameters: {
       heightMeters: 0.96,
@@ -661,7 +667,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'swing-hood-plaza',
     name: 'Lixeira com Cobertura Basculante',
     description: 'Lixeira cilíndrica de aço escovado com cúpula superior fechada e abertura lateral basculante.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-swing-hood',
     parameters: {
       heightMeters: 0.98,
@@ -694,7 +701,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'hinged-street-container',
     name: 'Lixeira com Tampa Articulada',
     description: 'Contêiner retangular robusto em polímero azul com tampa articulada aberta a 44° revelando cavidade e saco.',
-    style: 'realistic-pbr',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-hinged-container',
     parameters: {
       heightMeters: 0.86,
@@ -727,7 +735,8 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
     id: 'retrofuturist-pod',
     name: 'Lixeira Cápsula Retrofuturista',
     description: 'Lixeira urbana cilíndrica Space-Age de 0.96 m em cápsula creme com aros cromados largos, cúpula basculante laranja e indicador âmbar.',
-    style: 'retro-futurist',
+    designStyle: 'atompunk',
+    artisticStyle: 'realistic-pbr',
     seed: 'bin-retrofuturist-pod',
     parameters: {
       heightMeters: 0.96,
@@ -756,6 +765,40 @@ export const STREET_BIN_PRESETS: readonly StreetBinPresetDefinition[] = [
       colorVariation: 0.02,
     },
   },
+  {
+    id: 'steampunk-pneumatic-bin',
+    name: 'Lixeira Pneumática Steampunk',
+    description: 'Lixeira urbana cilíndrica vitoriana de 0.98 m em cobre polido com cintas e cúpula de latão, manômetro frontal, tubo de vapor e válvula rubi.',
+    designStyle: 'steampunk',
+    artisticStyle: 'realistic-pbr',
+    seed: 'bin-steampunk-pneumatic',
+    parameters: {
+      heightMeters: 0.98,
+      widthMeters: 0.44,
+      depthMeters: 0.44,
+      wallThicknessMeters: 0.015,
+      variant: 'cylindrical',
+      lidStyle: 'swing',
+      lidAngleDegrees: 0,
+      slotCount: 1,
+      mountHeightMeters: 0.2,
+      hasLiner: true,
+      shellMaterial: 'metal-painted',
+      shellColor: '#9c522d',
+      lidMaterial: 'metal-steel',
+      lidColor: '#c49844',
+      linerMaterial: 'plastic-molded',
+      linerColor: '#322d2a',
+      metalMaterial: 'metal-steel',
+      metalColor: '#b58d3d',
+      shellRoughness: 0.34,
+      metalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.16,
+      colorVariation: 0.05,
+    },
+  },
 ];
 
 export function createDefaultStreetBinRecipe(
@@ -767,15 +810,14 @@ export function createDefaultStreetBinRecipe(
     ? ({ ...STREET_BIN_DEFAULT_PARAMETERS, ...showcase.parameters } as StreetBinParameters)
     : { ...STREET_BIN_DEFAULT_PARAMETERS };
 
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
+  return createCanonicalDefaultRecipe({
     generatorId: STREET_BIN_GENERATOR_ID,
     generatorVersion: STREET_BIN_GENERATOR_VERSION,
     seed,
-    style: showcase?.style ?? 'realistic-pbr',
+    designStyle: showcase?.designStyle ?? 'neutral',
+    artisticStyle: showcase?.artisticStyle ?? 'realistic-pbr',
     lod,
     presetId: showcase?.id ?? 'park-cylindrical',
-    lockedParameters: [],
     parameters,
-  };
+  });
 }

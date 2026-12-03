@@ -15,6 +15,7 @@ import {
   buildThreeAssetGroup,
   disposeObjectHierarchy,
   renderAssetThumbnailDataUrl,
+  updateThreeAssetMaterialsInPlace,
   type BuiltAssetObject,
 } from '../adapters/mesh-adapter';
 import { createMaterialLibrary, type MaterialLibrary } from '../materials/material-library';
@@ -370,6 +371,23 @@ export function createStudioViewport(
 
   const rebuildAssetMesh = (): void => {
     if (!currentAsset) return;
+
+    // Fast path: when geometry signature is identical (e.g. material/color/wear/condition/wireframe edit),
+    // swap Three.js materials in place without disposing or rebuilding BufferGeometries.
+    if (
+      currentAssetObj &&
+      updateThreeAssetMaterialsInPlace(
+        currentAssetObj,
+        currentAsset,
+        materialLibrary,
+        currentSettings.showWireframe,
+        currentSettings.selectedPartId,
+      )
+    ) {
+      requestRender();
+      return;
+    }
+
     const previousObj = currentAssetObj;
     const nextObj = buildThreeAssetGroup(
       currentAsset,
@@ -502,7 +520,7 @@ export function createStudioViewport(
   return {
     setAsset(asset: AssetResult, reframe = false): void {
       const familyChanged = currentAsset?.recipe.generatorId !== asset.recipe.generatorId;
-      const nextPs1Mode = asset.recipe.style === 'retro-ps1';
+      const nextPs1Mode = asset.recipe.artisticStyle === 'retro-ps1';
       currentAsset = asset;
       if (nextPs1Mode !== isPs1RenderMode) {
         isPs1RenderMode = nextPs1Mode;

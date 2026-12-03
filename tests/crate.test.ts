@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
 import { CRATE_FAMILY_DESCRIPTOR } from '../src/generators/registry';
-import type { ArtisticStyleId, AssetLod } from '../src/model/assets/contract';
+import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/assets/contract';
 import {
   CRATE_DEFAULT_PARAMETERS,
   CRATE_PRESETS,
@@ -15,12 +15,18 @@ import {
 
 function assertHealthyCrate(
   params: Partial<CrateParameters>,
-  options: { readonly lod?: AssetLod; readonly style?: ArtisticStyleId; readonly seed?: string } = {},
+  options: {
+    readonly lod?: AssetLod;
+    readonly style?: ArtisticStyleId;
+    readonly designStyle?: DesignStyleId;
+    readonly seed?: string;
+  } = {},
 ): ReturnType<typeof generateCrateAsset> {
   const base = createDefaultCrateRecipe(options.lod ?? 0, options.seed ?? 'crate-test');
   const recipe = {
     ...base,
-    style: options.style ?? base.style,
+    artisticStyle: options.style ?? base.artisticStyle,
+    designStyle: options.designStyle ?? base.designStyle,
     parameters: {
       ...CRATE_DEFAULT_PARAMETERS,
       ...params,
@@ -144,11 +150,12 @@ describe('Prop Family 4: containers.crate', () => {
   });
 
   it('validates and generates all 10 official crate presets including Modelo Base (Neutro)', () => {
-    assert.equal(CRATE_PRESETS.length, 10);
+    assert.equal(CRATE_PRESETS.length, 11);
     assert.equal(CRATE_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CRATE_PRESETS) {
       const asset = assertHealthyCrate(preset.parameters, {
-        style: preset.style,
+        style: preset.artisticStyle,
+        designStyle: preset.designStyle,
         seed: preset.seed,
       });
       assert.ok(asset.parts.length >= 5, `Preset ${preset.id} should have bottom + 4 modular walls`);
