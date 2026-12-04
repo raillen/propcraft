@@ -33,6 +33,7 @@ export interface DeskLampParameters extends ParameterRecord {
   readonly shadeHeightMeters: number;
   readonly armReachMeters: number;
   readonly armAngleDegrees: number;
+  readonly upperArmAngleDegrees: number;
   readonly headTiltDegrees: number;
   readonly isLit: boolean;
   readonly emissiveStrength: number;
@@ -220,15 +221,31 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
   {
     key: 'armAngleDegrees',
     type: 'float',
-    label: 'Lower Arm Sweep',
-    description: 'Tilt angle of the lower articulated architect arm.',
+    label: 'Lower Joint Tilt',
+    description: 'Inclination angle of the lower articulated arm or banker stem joint from the base.',
     unit: '°',
-    min: -15,
+    min: -20,
     max: 45,
     step: 1,
     defaultValue: 22,
     group: 'geometry',
-    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect',
+    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect' || p['lampStyle'] === 'banker',
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    subSeedComponent: 'dimensions',
+  },
+  {
+    key: 'upperArmAngleDegrees',
+    type: 'float',
+    label: 'Upper Joint Tilt',
+    description: 'Inclination pitch of the upper arm joint extending from the elbow toward the lamp head.',
+    unit: '°',
+    min: -25,
+    max: 75,
+    step: 1,
+    defaultValue: 36,
+    group: 'geometry',
+    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect' || p['lampStyle'] === 'banker',
     affects: 'geometry',
     randomPolicy: 'triangular',
     subSeedComponent: 'dimensions',
@@ -236,8 +253,8 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
   {
     key: 'headTiltDegrees',
     type: 'float',
-    label: 'Head Tilt',
-    description: 'Downward aiming pitch of the lamp head toward the workspace.',
+    label: 'Head Joint Tilt',
+    description: 'Downward aiming pitch of the lamp head swivel joint toward the workspace.',
     unit: '°',
     min: -20,
     max: 65,
@@ -441,6 +458,7 @@ export const DESK_LAMP_DEFAULT_PARAMETERS: DeskLampParameters = {
   shadeHeightMeters: 0.15,
   armReachMeters: 0.22,
   armAngleDegrees: 22,
+  upperArmAngleDegrees: 36,
   headTiltDegrees: 28,
   isLit: true,
   emissiveStrength: 1.35,
@@ -486,6 +504,7 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       shadeHeightMeters: 0.16,
       armReachMeters: 0.0,
       armAngleDegrees: 0,
+      upperArmAngleDegrees: 36,
       headTiltDegrees: 0,
       isLit: true,
       emissiveStrength: 1.1,
@@ -520,6 +539,7 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       shadeHeightMeters: 0.15,
       armReachMeters: 0.22,
       armAngleDegrees: 22,
+      upperArmAngleDegrees: 36,
       headTiltDegrees: 28,
       isLit: true,
       emissiveStrength: 1.35,
@@ -617,6 +637,8 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       shadeRadiusMeters: 0.115,
       shadeHeightMeters: 0.09,
       armReachMeters: 0.09,
+      armAngleDegrees: 0,
+      upperArmAngleDegrees: 54,
       headTiltDegrees: 18,
       isLit: true,
       emissiveStrength: 1.45,
@@ -651,6 +673,7 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       shadeHeightMeters: 0.14,
       armReachMeters: 0.26,
       armAngleDegrees: 28,
+      upperArmAngleDegrees: 32,
       headTiltDegrees: 34,
       isLit: true,
       emissiveStrength: 1.5,
@@ -717,6 +740,7 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       shadeHeightMeters: 0.14,
       armReachMeters: 0.2,
       armAngleDegrees: 18,
+      upperArmAngleDegrees: 38,
       headTiltDegrees: 24,
       isLit: true,
       emissiveStrength: 1.65,
@@ -756,11 +780,54 @@ export function validateDeskLampSemantics(parameters: ParameterRecord): readonly
   const diagnostics: Diagnostic[] = [];
 
   const lampStyle = String(parameters['lampStyle']);
+  const baseShape = String(parameters['baseShape']);
   const height = Number(parameters['heightMeters']);
   const baseR = Number(parameters['baseRadiusMeters']);
   const shadeR = Number(parameters['shadeRadiusMeters']);
   const shadeH = Number(parameters['shadeHeightMeters']);
   const armReach = Number(parameters['armReachMeters']);
+
+  if (
+    baseShape === 'clamp' &&
+    (lampStyle === 'classic-shade' || lampStyle === 'mushroom-dome')
+  ) {
+    diagnostics.push({
+      code: 'DESK_LAMP_CLAMP_INCOMPATIBLE_STYLE',
+      severity: 'error',
+      path: 'parameters.baseShape',
+      relatedPaths: ['parameters.lampStyle'],
+      message:
+        'A base tipo grampo de prancheta não tem área de apoio suficiente para sustentar corpos largos de abajur clássico ou luminária cogumelo sem sobras ou elementos flutuantes.',
+      hint:
+        'Altere a Base para Disco Redondo ou Base Quadrada Escalonada, ou troque o estilo para Arquiteto Articulado ou Banqueiro.',
+    });
+  }
+
+  if (
+    (lampStyle === 'classic-shade' || lampStyle === 'mushroom-dome') &&
+    baseShape !== 'clamp' &&
+    baseR < 0.075
+  ) {
+    diagnostics.push({
+      code: 'DESK_LAMP_BASE_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.baseRadiusMeters',
+      relatedPaths: ['parameters.lampStyle', 'parameters.baseShape'],
+      message: `O raio da base (${(baseR * 100).toFixed(1)} cm) é estreito demais para acomodar o corpo da luminária e o interruptor/acessórios sem sobreposição.`,
+      hint: 'Aumente o Raio da Base para pelo menos 0.075 m (7,5 cm).',
+    });
+  }
+
+  if (baseShape === 'clamp' && baseR < 0.065) {
+    diagnostics.push({
+      code: 'DESK_LAMP_BASE_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.baseRadiusMeters',
+      relatedPaths: ['parameters.baseShape'],
+      message: `O grampo de mesa (raio ${(baseR * 100).toFixed(1)} cm) é pequeno demais para comportar a haste, o parafuso de aperto e o interruptor sem sobreposição.`,
+      hint: 'Aumente o Raio da Base para pelo menos 0.065 m (6,5 cm).',
+    });
+  }
 
   if (shadeH > height * 0.55) {
     diagnostics.push({
@@ -803,6 +870,18 @@ export function validateDeskLampSemantics(parameters: ParameterRecord): readonly
         relatedPaths: ['parameters.armReachMeters'],
         message: `A base (raio ${(baseR * 100).toFixed(1)} cm) é estreita demais para sustentar o braço projetado em ${(armReach * 100).toFixed(0)} cm sem tombar.`,
         hint: `Aumente o Raio da Base para pelo menos ${(armReach * 0.24).toFixed(3)} m ou reduza o Alcance do Braço.`,
+      });
+    }
+  } else if (lampStyle === 'banker' && baseShape !== 'clamp') {
+    const minBankerBaseR = Math.max(0.075, armReach * 0.24);
+    if (baseR < minBankerBaseR) {
+      diagnostics.push({
+        code: 'DESK_LAMP_BASE_UNSTABLE',
+        severity: 'error',
+        path: 'parameters.baseRadiusMeters',
+        relatedPaths: ['parameters.armReachMeters', 'parameters.baseShape'],
+        message: `A base (raio ${(baseR * 100).toFixed(1)} cm) é estreita demais para sustentar a luminária de banqueiro e seus controles sem sobreposição ou tombamento.`,
+        hint: `Aumente o Raio da Base para pelo menos ${minBankerBaseR.toFixed(3)} m ou reduza o Alcance do Braço.`,
       });
     }
   }

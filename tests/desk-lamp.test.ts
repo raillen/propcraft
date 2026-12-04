@@ -84,13 +84,51 @@ describe('Prop Family: lighting-decor.desk-lamp', () => {
 
     for (const lampStyle of lampStyles) {
       for (const baseShape of baseShapes) {
+        if (
+          baseShape === 'clamp' &&
+          (lampStyle === 'classic-shade' || lampStyle === 'mushroom-dome')
+        ) {
+          continue;
+        }
         assertHealthyDeskLamp({ lampStyle, baseShape });
       }
     }
 
     for (const shadeShape of shadeShapes) {
       assertHealthyDeskLamp({ shadeShape });
+      assertHealthyDeskLamp({ lampStyle: 'classic-shade', baseShape: 'round', shadeShape });
+      assertHealthyDeskLamp({ lampStyle: 'mushroom-dome', baseShape: 'round', shadeShape });
+      assertHealthyDeskLamp({ lampStyle: 'banker', baseShape: 'clamp', shadeShape });
     }
+
+    // Verify joint inclination customization visibly articulates upper/lower/head joints cleanly
+    const lowJoint = assertHealthyDeskLamp({
+      lampStyle: 'articulated-architect',
+      baseShape: 'clamp',
+      armAngleDegrees: 10,
+      upperArmAngleDegrees: -10,
+      headTiltDegrees: 15,
+    });
+    const highJoint = assertHealthyDeskLamp({
+      lampStyle: 'articulated-architect',
+      baseShape: 'clamp',
+      armAngleDegrees: 32,
+      upperArmAngleDegrees: 58,
+      headTiltDegrees: 42,
+    });
+    assert.ok(
+      highJoint.metadata.bounds.max[1] > lowJoint.metadata.bounds.max[1] + 0.05,
+      'Increasing upperArmAngleDegrees must raise the articulated lamp head cleanly',
+    );
+    const bankerTilted = assertHealthyDeskLamp({
+      lampStyle: 'banker',
+      shadeShape: 'banker-trough',
+      baseShape: 'clamp',
+      armAngleDegrees: 14,
+      upperArmAngleDegrees: 48,
+      headTiltDegrees: 30,
+    });
+    assert.ok(bankerTilted.parts.some((p) => p.partId === 'lamp-hardware'));
 
     const lit = assertHealthyDeskLamp({ isLit: true, emissiveStrength: 1.5 });
     const unlit = assertHealthyDeskLamp({ isLit: false });
@@ -167,6 +205,40 @@ describe('Prop Family: lighting-decor.desk-lamp', () => {
       baseRadiusMeters: 0.06,
     });
     assert.ok(baseUnstable.some((d) => d.code === 'DESK_LAMP_BASE_UNSTABLE'));
+
+    const clampClassic = validateDeskLampSemantics({
+      ...DESK_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'classic-shade',
+      baseShape: 'clamp',
+    });
+    const clampErr = clampClassic.find((d) => d.code === 'DESK_LAMP_CLAMP_INCOMPATIBLE_STYLE');
+    assert.ok(clampErr);
+    assert.equal(clampErr.path, 'parameters.baseShape');
+    assert.ok((clampErr.relatedPaths ?? []).includes('parameters.lampStyle'));
+    assert.ok(clampErr.hint && clampErr.hint.length > 5);
+
+    const clampMushroom = validateDeskLampSemantics({
+      ...DESK_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'mushroom-dome',
+      baseShape: 'clamp',
+    });
+    assert.ok(clampMushroom.some((d) => d.code === 'DESK_LAMP_CLAMP_INCOMPATIBLE_STYLE'));
+
+    const narrowClamp = validateDeskLampSemantics({
+      ...DESK_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'banker',
+      baseShape: 'clamp',
+      baseRadiusMeters: 0.055,
+    });
+    assert.ok(narrowClamp.some((d) => d.code === 'DESK_LAMP_BASE_TOO_NARROW'));
+
+    const narrowClassic = validateDeskLampSemantics({
+      ...DESK_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'classic-shade',
+      baseShape: 'round',
+      baseRadiusMeters: 0.06,
+    });
+    assert.ok(narrowClassic.some((d) => d.code === 'DESK_LAMP_BASE_TOO_NARROW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

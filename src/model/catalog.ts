@@ -4,12 +4,15 @@ import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/contai
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
 import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
+import { ARMCHAIR_GENERATOR_ID, ARMCHAIR_GENERATOR_VERSION } from './families/furniture/armchair';
 import { BED_GENERATOR_ID, BED_GENERATOR_VERSION } from './families/furniture/bed';
 import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
 import { DESK_GENERATOR_ID, DESK_GENERATOR_VERSION } from './families/furniture/desk';
+import { NIGHTSTAND_GENERATOR_ID, NIGHTSTAND_GENERATOR_VERSION } from './families/furniture/nightstand';
 import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furniture/shelf';
 import { SOFA_GENERATOR_ID, SOFA_GENERATOR_VERSION } from './families/furniture/sofa';
+import { STOOL_GENERATOR_ID, STOOL_GENERATOR_VERSION } from './families/furniture/stool';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
 import { DESK_LAMP_GENERATOR_ID, DESK_LAMP_GENERATOR_VERSION } from './families/lighting-decor/desk-lamp';
 import { FLOOR_LAMP_GENERATOR_ID, FLOOR_LAMP_GENERATOR_VERSION } from './families/lighting-decor/floor-lamp';
@@ -265,32 +268,62 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.stool',
+    id: STOOL_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Stool',
-    summary: 'Planned P1: bar, counter, and workshop stool with 3-4 legs or swivel pedestal, footrest ring, and round/saddle seat.',
-    generatorVersion: 1,
+    summary: 'Bar, counter, and workshop stool with 4-leg, 3-leg, swivel pedestal, and adjustable drafting screw bases, round/square/saddle/cushioned seats, footrest rings, and optional low backrest.',
+    generatorVersion: STOOL_GENERATOR_VERSION,
     budgetClass: 'simple',
-    engines: ['revolution', 'panel', 'assembly'],
-    status: 'planned',
+    engines: ['revolution', 'panel', 'sweep', 'assembly'],
+    status: 'implemented',
   },
   {
-    id: 'furniture.armchair',
+    id: ARMCHAIR_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Armchair',
-    summary: 'Planned P1: lounge, wingback, and club armchair with lofted seat/back cushions, sculpted arms, and tapered/bun feet.',
+    summary: 'Lounge armchair supporting classic club, tall reading wingback, molded mid-century shell, and curved modern tub silhouettes over tapered, sled, swivel pedestal, or bun-foot bases.',
+    generatorVersion: ARMCHAIR_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['loft', 'panel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: NIGHTSTAND_GENERATOR_ID,
+    categoryId: 'furniture',
+    name: 'Nightstand',
+    summary: 'Bedside nightstand with legged drawers, open cubby + drawer, modern recessed plinth, and wall-floating layouts, articulated top drawer box, rear backsplash lip, and 3 handle profiles.',
+    generatorVersion: NIGHTSTAND_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: 'furniture.dresser',
+    categoryId: 'furniture',
+    name: 'Dresser',
+    summary: 'Planned P1: multi-row bedroom dresser and chest of drawers with 3-8 articulated drawers, recessed plinth or legs, and beveled tabletop.',
     generatorVersion: 1,
     budgetClass: 'medium',
-    engines: ['loft', 'panel', 'assembly'],
+    engines: ['panel', 'bevel', 'assembly'],
     status: 'planned',
   },
   {
-    id: 'furniture.nightstand',
+    id: 'furniture.ottoman',
     categoryId: 'furniture',
-    name: 'Nightstand',
-    summary: 'Planned P1: bedside table with 1-3 sliding drawers, open cubby shelf, recessed plinth or legs, and top surface.',
+    name: 'Ottoman',
+    summary: 'Planned P1: upholstered round, square, or storage-chest ottoman with tufted top, piping, and wooden/metal feet.',
     generatorVersion: 1,
     budgetClass: 'simple',
+    engines: ['loft', 'revolution', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'furniture.counter',
+    categoryId: 'furniture',
+    name: 'Counter',
+    summary: 'Planned P1: modular kitchen, bar, and reception counter with overhang top, toe-kick plinth, rear shelving, and snap-ready sides.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],
     status: 'planned',
   },

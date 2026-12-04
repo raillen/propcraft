@@ -24,5 +24,8 @@ Fichas iniciais para as 12 famílias P0. Nenhuma é implementação; ranges e pr
 | [Cama](bed.md) | `furniture.bed` | Panel + Loft + Revolution + Assembly | complexo |
 | [Escrivaninha](desk.md) | `furniture.desk` | Panel + Bevel + Revolution + Assembly + Motion | médio |
 | [Luminária de piso](floor-lamp.md) | `lighting-decor.floor-lamp` | Revolution + Sweep + Panel + Assembly | simples |
+| [Banqueta](stool.md) | `furniture.stool` | Revolution + Panel + Assembly | simples |
+| [Poltrona](armchair.md) | `furniture.armchair` | Panel + Loft + Revolution + Assembly | médio |
+| [Criado-mudo](nightstand.md) | `furniture.nightstand` | Panel + Bevel + Revolution + Assembly + Motion | simples |
 
 Manter detalhes e limites aqui, não duplicar nas tabelas L2. Status pertence ao roadmap e registry. Revisar schema, compatibilidade e testes quando modificar contrato.

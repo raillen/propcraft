@@ -9,16 +9,20 @@ import { generateBarrelAsset } from '../src/generators/containers/barrel/generat
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
 import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateArmchairAsset } from '../src/generators/furniture/armchair/generate';
 import { generateBedAsset } from '../src/generators/furniture/bed/generate';
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { generateDeskAsset } from '../src/generators/furniture/desk/generate';
+import { generateNightstandAsset } from '../src/generators/furniture/nightstand/generate';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { generateSofaAsset } from '../src/generators/furniture/sofa/generate';
+import { generateStoolAsset } from '../src/generators/furniture/stool/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
 import { generateDeskLampAsset } from '../src/generators/lighting-decor/desk-lamp/generate';
 import { generateFloorLampAsset } from '../src/generators/lighting-decor/floor-lamp/generate';
 import {
+  ARMCHAIR_FAMILY_DESCRIPTOR,
   BARREL_FAMILY_DESCRIPTOR,
   BED_FAMILY_DESCRIPTOR,
   BOTTLE_FAMILY_DESCRIPTOR,
@@ -29,10 +33,12 @@ import {
   DESK_LAMP_FAMILY_DESCRIPTOR,
   FLOOR_LAMP_FAMILY_DESCRIPTOR,
   MONITOR_FAMILY_DESCRIPTOR,
+  NIGHTSTAND_FAMILY_DESCRIPTOR,
   PARK_BENCH_FAMILY_DESCRIPTOR,
   REFRIGERATOR_FAMILY_DESCRIPTOR,
   SHELF_FAMILY_DESCRIPTOR,
   SOFA_FAMILY_DESCRIPTOR,
+  STOOL_FAMILY_DESCRIPTOR,
   STOVE_FAMILY_DESCRIPTOR,
   STREET_BIN_FAMILY_DESCRIPTOR,
   STREET_LIGHT_FAMILY_DESCRIPTOR,
@@ -48,12 +54,15 @@ import { createDefaultBarrelRecipe } from '../src/model/families/containers/barr
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
 import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultArmchairRecipe } from '../src/model/families/furniture/armchair';
 import { createDefaultBedRecipe } from '../src/model/families/furniture/bed';
 import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
 import { createDefaultDeskRecipe } from '../src/model/families/furniture/desk';
+import { createDefaultNightstandRecipe } from '../src/model/families/furniture/nightstand';
 import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
 import { createDefaultSofaRecipe } from '../src/model/families/furniture/sofa';
+import { createDefaultStoolRecipe } from '../src/model/families/furniture/stool';
 import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
 import { createDefaultDeskLampRecipe } from '../src/model/families/lighting-decor/desk-lamp';
 import { createDefaultFloorLampRecipe } from '../src/model/families/lighting-decor/floor-lamp';
@@ -254,11 +263,38 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     maxLod2Triangles: 500,
     expectAmberGlow: true,
   },
+  {
+    id: 'furniture.stool',
+    generate: (lod, seed = 'retro-stool') => {
+      const base = createDefaultStoolRecipe(lod, seed);
+      return generateStoolAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'furniture.armchair',
+    generate: (lod, seed = 'retro-armchair') => {
+      const base = createDefaultArmchairRecipe(lod, seed);
+      return generateArmchairAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'furniture.nightstand',
+    generate: (lod, seed = 'retro-nightstand') => {
+      const base = createDefaultNightstandRecipe(lod, seed);
+      return generateNightstandAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
 ];
 
 describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', () => {
-  it('generates all 18 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
-    assert.equal(RETRO_FAMILY_CASES.length, 18);
+  it('generates all 21 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
+    assert.equal(RETRO_FAMILY_CASES.length, 21);
 
     for (const entry of RETRO_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -341,6 +377,9 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
       BED_FAMILY_DESCRIPTOR,
       DESK_FAMILY_DESCRIPTOR,
       FLOOR_LAMP_FAMILY_DESCRIPTOR,
+      STOOL_FAMILY_DESCRIPTOR,
+      ARMCHAIR_FAMILY_DESCRIPTOR,
+      NIGHTSTAND_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
       const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), designStyle: 'atompunk' as const };
@@ -407,8 +446,8 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
 
   it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 18);
-    assert.equal(ALL_PRESETS.length, 184);
+    assert.equal(implementedFamilies.length, 21);
+    assert.equal(ALL_PRESETS.length, 208);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

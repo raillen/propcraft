@@ -240,6 +240,9 @@ describe('Architecture & Clean Code Gates', () => {
       'furniture.bed',
       'furniture.desk',
       'lighting-decor.floor-lamp',
+      'furniture.stool',
+      'furniture.armchair',
+      'furniture.nightstand',
     ]);
     const plannedFamilies = PROP_CATALOG.filter((f) => f.status === 'planned');
     assert.ok(plannedFamilies.length >= 3, 'Catalog should clearly list planned future families');

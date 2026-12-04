@@ -26,6 +26,7 @@ export interface FloorLampParameters extends ParameterRecord {
   readonly shadeRadiusMeters: number;
   readonly shadeHeightMeters: number;
   readonly arcReachMeters: number;
+  readonly headTiltDegrees: number;
   readonly tripodSpreadMeters: number;
   readonly isLit: boolean;
   readonly emissiveStrength: number;
@@ -155,6 +156,22 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     affects: 'geometry',
     randomPolicy: 'triangular',
     dependencies: ['lampStyle', 'heightMeters'],
+    subSeedComponent: 'dimensions',
+  },
+  {
+    key: 'headTiltDegrees',
+    type: 'float',
+    label: 'Head Joint Tilt',
+    description: 'Swivel inclination angle of the hanging arc shade joint.',
+    unit: '°',
+    min: -35,
+    max: 45,
+    step: 1,
+    defaultValue: 0,
+    group: 'geometry',
+    visibleWhen: (p) => p['lampStyle'] === 'arc',
+    affects: 'geometry',
+    randomPolicy: 'triangular',
     subSeedComponent: 'dimensions',
   },
   {
@@ -439,6 +456,7 @@ export const FLOOR_LAMP_DEFAULT_PARAMETERS: FloorLampParameters = {
   shadeRadiusMeters: 0.18,
   shadeHeightMeters: 0.22,
   arcReachMeters: 0.62,
+  headTiltDegrees: 0,
   tripodSpreadMeters: 0.32,
   isLit: true,
   emissiveStrength: 1.35,

@@ -14,7 +14,8 @@ Luminária de piso autoportante apoiada em `Y = 0`, pivô base-centro, alcance f
 | `baseRadiusMeters` | float | `0.19` | `m`, `0.12..0.34`, passo `0.01` | `arcReachMeters`, `lampStyle` | triangular |
 | `shadeRadiusMeters` | float | `0.18` | `m`, `0.10..0.32`, passo `0.01` | `heightMeters` | triangular |
 | `shadeHeightMeters` | float | `0.24` | `m`, `0.12..0.42`, passo `0.02` | `heightMeters` | triangular |
-| `arcReachMeters` | float | `0.62` | `m`, `0.20..1.10`, passo `0.02` | `lampStyle === 'arc'` | triangular |
+| `arcReachMeters` | float | `0.62` | `m`, `0.25..1.10`, passo `0.02` | `lampStyle === 'arc'` | triangular |
+| `headTiltDegrees` | float | `0` | `°`, `-35..45`, passo `1` | `lampStyle === 'arc'` (articulação da cúpula) | triangular |
 | `tripodSpreadMeters` | float | `0.32` | `m`, `0.20..0.48`, passo `0.02` | `lampStyle === 'tripod'` | triangular |
 | `isLit` | bool | `true` | boolean | Sempre | weighted |
 | `emissiveStrength` | float | `1.35` | `0.2..2.5`, passo `0.05` | `isLit === true` | triangular |

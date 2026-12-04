@@ -671,4 +671,141 @@ export function repairDeskCandidate(
   }
 }
 
+export function repairStoolCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const style = typeof candidate['stoolStyle'] === 'string' ? candidate['stoolStyle'] : 'four-legs';
+  let seatH = typeof candidate['seatHeightMeters'] === 'number' ? candidate['seatHeightMeters'] : 0.72;
+  let seatD = typeof candidate['seatDiameterMeters'] === 'number' ? candidate['seatDiameterMeters'] : 0.36;
+  let seatT = typeof candidate['seatThicknessMeters'] === 'number' ? candidate['seatThicknessMeters'] : 0.04;
+  let footRatio =
+    typeof candidate['footrestHeightRatio'] === 'number' ? candidate['footrestHeightRatio'] : 0.32;
+
+  if (style === 'drafting-screw' && candidate['seatShape'] === 'saddle' && !lockedSet.has('seatShape')) {
+    candidate['seatShape'] = 'round';
+  }
+
+  if (seatT > seatH * 0.25) {
+    if (!lockedSet.has('seatThicknessMeters')) {
+      seatT = Math.max(0.025, Math.floor(seatH * 0.22 * 200) / 200);
+      candidate['seatThicknessMeters'] = seatT;
+    } else if (!lockedSet.has('seatHeightMeters')) {
+      seatH = Math.min(0.86, Math.ceil((seatT / 0.22) * 50) / 50);
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+
+  if (candidate['hasFootrest'] !== false) {
+    const legSpan = Math.max(0.24, seatH - seatT);
+    const minRatio = Math.min(0.44, Math.max(0.22, Math.ceil((0.095 / legSpan) * 50) / 50));
+    const maxRatio = Math.max(minRatio, Math.min(0.46, Math.floor(((legSpan - 0.17) / legSpan) * 50) / 50));
+    if ((footRatio < minRatio || footRatio > maxRatio) && !lockedSet.has('footrestHeightRatio')) {
+      footRatio = Math.max(minRatio, Math.min(maxRatio, footRatio));
+      candidate['footrestHeightRatio'] = footRatio;
+    }
+    if (legSpan - legSpan * footRatio < 0.16 && !lockedSet.has('seatHeightMeters')) {
+      seatH = Math.min(0.86, Math.max(seatH, 0.54));
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+
+  if (candidate['hasLowBack'] === true && seatD < 0.31) {
+    if (!lockedSet.has('seatDiameterMeters')) {
+      seatD = 0.34;
+      candidate['seatDiameterMeters'] = seatD;
+    } else if (!lockedSet.has('hasLowBack')) {
+      candidate['hasLowBack'] = false;
+    }
+  }
+}
+
+export function repairArmchairCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const style = typeof candidate['armchairStyle'] === 'string' ? candidate['armchairStyle'] : 'club';
+  const base = typeof candidate['baseStyle'] === 'string' ? candidate['baseStyle'] : 'tapered-wood';
+  let seatH = typeof candidate['seatHeightMeters'] === 'number' ? candidate['seatHeightMeters'] : 0.44;
+  let backH = typeof candidate['backHeightMeters'] === 'number' ? candidate['backHeightMeters'] : 0.86;
+  let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.16;
+
+  if (base === 'bun-feet' && legH > 0.14 && !lockedSet.has('legHeightMeters')) {
+    legH = 0.1;
+    candidate['legHeightMeters'] = legH;
+  }
+
+  if (seatH < legH + 0.15) {
+    if (!lockedSet.has('legHeightMeters')) {
+      legH = Math.max(0.06, Math.floor((seatH - 0.16) * 100) / 100);
+      candidate['legHeightMeters'] = legH;
+    } else if (!lockedSet.has('seatHeightMeters')) {
+      seatH = Math.min(0.5, Math.ceil((legH + 0.16) * 100) / 100);
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+
+  const minBackH = Math.max(seatH + 0.3, style === 'wingback' ? 0.96 : 0.74);
+  if (backH < minBackH) {
+    if (!lockedSet.has('backHeightMeters')) {
+      backH = Math.min(1.14, Math.ceil(minBackH * 50) / 50);
+      candidate['backHeightMeters'] = backH;
+    } else if (!lockedSet.has('seatHeightMeters')) {
+      seatH = Math.max(0.36, Math.floor((backH - 0.3) * 100) / 100);
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+}
+
+export function repairNightstandCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const style = typeof candidate['nightstandStyle'] === 'string' ? candidate['nightstandStyle'] : 'cubby-drawer';
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.56;
+  let legH =
+    style === 'wall-floating'
+      ? 0
+      : typeof candidate['legHeightMeters'] === 'number'
+        ? candidate['legHeightMeters']
+        : 0.16;
+  let drawers = typeof candidate['drawerCount'] === 'number' ? Math.round(candidate['drawerCount']) : 1;
+
+  if (style === 'wall-floating') {
+    if (height > 0.4 && !lockedSet.has('heightMeters')) {
+      height = 0.28;
+      candidate['heightMeters'] = height;
+    }
+  } else if (height < 0.38 && !lockedSet.has('heightMeters')) {
+    height = 0.48;
+    candidate['heightMeters'] = height;
+  }
+
+  if (style === 'plinth-modern' && legH > 0.11 && !lockedSet.has('legHeightMeters')) {
+    legH = 0.06;
+    candidate['legHeightMeters'] = legH;
+  }
+
+  const cubbyReserve = style === 'cubby-drawer' ? 0.14 : 0;
+  const computePerDrawer = (): number => (height - legH - 0.04 - cubbyReserve) / Math.max(1, drawers);
+
+  while (drawers > 1 && !lockedSet.has('drawerCount') && computePerDrawer() < 0.1) {
+    drawers -= 1;
+    candidate['drawerCount'] = drawers;
+  }
+
+  if (computePerDrawer() < 0.1 && style !== 'wall-floating' && !lockedSet.has('legHeightMeters')) {
+    legH = Math.max(0.05, Math.min(legH, 0.1));
+    candidate['legHeightMeters'] = legH;
+  }
+
+  if (computePerDrawer() < 0.1 && !lockedSet.has('heightMeters')) {
+    const needed = legH + 0.04 + cubbyReserve + drawers * 0.11;
+    const maxH = style === 'wall-floating' ? 0.4 : 0.72;
+    height = Math.min(maxH, Math.ceil(needed * 50) / 50);
+    candidate['heightMeters'] = height;
+  }
+}
+
+
 

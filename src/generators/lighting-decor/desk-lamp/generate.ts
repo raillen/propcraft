@@ -364,10 +364,49 @@ export function generateDeskLampAsset(
   const baseR = params.baseRadiusMeters;
   const shadeR = params.shadeRadiusMeters;
   const shadeH = params.shadeHeightMeters;
+  const upperArmAngle =
+    typeof params.upperArmAngleDegrees === 'number'
+      ? params.upperArmAngleDegrees
+      : DESK_LAMP_DEFAULT_PARAMETERS.upperArmAngleDegrees;
   const radialSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(20, lod, style, 8)));
 
+  // Pre-evaluate modular style accessories so clamp/base geometry always allocates solid mounting room
+  const lightStripEnabled = isComponentInstanceEnabled(
+    recipe,
+    'status-lights',
+    designStyle === 'atompunk',
+  );
+  const gearEnabled = isComponentInstanceEnabled(
+    recipe,
+    'side-gears',
+    designStyle === 'steampunk',
+  );
+  const dialEnabled = isComponentInstanceEnabled(
+    recipe,
+    'pressure-gauge',
+    designStyle === 'steampunk',
+  );
+  const hasBaseAccessory =
+    lod < 2 &&
+    ((designStyle === 'steampunk' && dialEnabled) ||
+      (designStyle === 'atompunk' && lightStripEnabled));
+
   // 1. Weighted Desk Base strictly grounded at Y = 0
-  const baseH = params.baseShape === 'clamp' ? 0.048 : Math.max(0.022, Math.min(0.045, totalH * 0.08));
+  const isClamp = params.baseShape === 'clamp';
+  const baseH = isClamp ? 0.048 : Math.max(0.022, Math.min(0.045, totalH * 0.08));
+  const clampW = Math.max(
+    hasBaseAccessory ? 0.078 : 0.066,
+    baseR * (hasBaseAccessory ? 1.08 : 0.96),
+  );
+  const clampBlockZ = -clampW * 0.16;
+  const clampBlockD = clampW * 0.76;
+  const clampFrontZ = clampBlockZ + clampBlockD * 0.5;
+  const baseTopY = isClamp
+    ? 0.01 + baseH
+    : params.baseShape === 'weighted-square'
+      ? baseH * 1.01
+      : baseH;
+
   const bodyParts: MeshData[] = [];
   const hardwareParts: MeshData[] = [];
   const localHeadHardwareParts: MeshData[] = [];
@@ -387,8 +426,8 @@ export function generateDeskLampAsset(
         yBottomMeters: 0,
       }),
       buildExtrudedPanelMesh({
-        widthMeters: baseSide * 0.76,
-        depthMeters: baseSide * 0.76,
+        widthMeters: baseSide * 0.8,
+        depthMeters: baseSide * 0.8,
         thicknessMeters: baseH * 0.45,
         shape: 'rounded-rectangle',
         cornerRadiusMeters: 0.01,
@@ -398,12 +437,11 @@ export function generateDeskLampAsset(
         yBottomMeters: baseH * 0.56,
       }),
     );
-  } else if (params.baseShape === 'clamp') {
-    const clampW = Math.max(0.05, baseR * 0.9);
+  } else if (isClamp) {
     bodyParts.push(
       buildExtrudedPanelMesh({
         widthMeters: clampW,
-        depthMeters: clampW * 1.2,
+        depthMeters: clampW * 1.24,
         thicknessMeters: 0.014,
         shape: 'rounded-rectangle',
         cornerRadiusMeters: 0.006,
@@ -414,8 +452,8 @@ export function generateDeskLampAsset(
       }),
       translateMesh(
         buildExtrudedPanelMesh({
-          widthMeters: clampW * 0.72,
-          depthMeters: clampW * 0.72,
+          widthMeters: clampW * 0.82,
+          depthMeters: clampBlockD,
           thicknessMeters: baseH,
           shape: 'rounded-rectangle',
           cornerRadiusMeters: 0.008,
@@ -426,23 +464,24 @@ export function generateDeskLampAsset(
         }),
         0,
         0,
-        -clampW * 0.16,
+        clampBlockZ,
       ),
     );
+    // Clamping thumbscrew seated solidly on the front lip (+X side, clear of switch and front-mounted gauge)
     hardwareParts.push(
       translateMesh(
         buildRevolutionSurfaceMesh({
           profile: [
-            { y: 0, radius: 0.012 },
-            { y: 0.014, radius: 0.012 },
+            { y: 0, radius: 0.0095 },
+            { y: 0.015, radius: 0.0095 },
           ],
           radialSegments: 8,
           capBottom: true,
           capTop: true,
         }),
-        0,
-        0.014,
-        clampW * 0.25,
+        clampW * 0.24,
+        0.012,
+        clampW * 0.42,
       ),
     );
   } else {
@@ -450,10 +489,10 @@ export function generateDeskLampAsset(
       buildRevolutionSurfaceMesh({
         profile: [
           { y: 0, radius: baseR },
-          { y: baseH * 0.34, radius: baseR * 0.98 },
-          { y: baseH * 0.68, radius: baseR * 0.88 },
-          { y: baseH * 0.9, radius: baseR * 0.62 },
-          { y: baseH, radius: baseR * 0.36 },
+          { y: baseH * 0.35, radius: baseR * 0.98 },
+          { y: baseH * 0.72, radius: baseR * 0.86 },
+          { y: baseH * 0.92, radius: baseR * 0.68 },
+          { y: baseH, radius: baseR * 0.48 },
         ],
         radialSegments: radialSegs,
         capBottom: true,
@@ -462,22 +501,27 @@ export function generateDeskLampAsset(
     );
   }
 
-  // Toggle switch button on front of base (LOD0/1)
+  // Toggle switch button strictly embedded into the solid active base surface (never floating or overlapping)
   if (lod < 2) {
+    const switchPos: VectorTuple = isClamp
+      ? [-clampW * 0.24, 0.012, clampW * 0.42]
+      : params.baseShape === 'weighted-square'
+        ? [-baseR * 0.38, baseH * 0.96, baseR * 0.46]
+        : [-baseR * 0.32, baseH * 0.84, baseR * 0.54];
     hardwareParts.push(
       translateMesh(
         buildRevolutionSurfaceMesh({
           profile: [
-            { y: 0, radius: 0.008 },
-            { y: 0.012, radius: 0.0065 },
+            { y: 0, radius: 0.0075 },
+            { y: 0.012, radius: 0.0062 },
           ],
           radialSegments: 8,
           capBottom: true,
           capTop: true,
         }),
-        0,
-        baseH * 0.78,
-        baseR * 0.56,
+        switchPos[0],
+        switchPos[1],
+        switchPos[2],
       ),
     );
   }
@@ -499,22 +543,26 @@ export function generateDeskLampAsset(
 
   if (isArchitect) {
     const reach = Math.max(0.08, params.armReachMeters);
+    const stemBaseZ = isClamp ? clampBlockZ : 0;
     const armTiltRad = degreesToRadians(params.armAngleDegrees);
-    const lowerLen = (totalH - baseH) * 0.54;
-    const elbowY = baseH + lowerLen * Math.cos(armTiltRad);
-    const elbowZ = -lowerLen * Math.sin(armTiltRad);
+    const lowerLen = Math.max(0.11, (totalH - baseTopY) * 0.52);
+    const elbowY = baseTopY + lowerLen * Math.cos(armTiltRad);
+    const elbowZ = stemBaseZ - lowerLen * Math.sin(armTiltRad);
     elbowPos = [0, elbowY, elbowZ];
 
+    // Upper arm pivots around the elbow according to upperArmAngleDegrees while keeping desk clearance.
+    const upperPitchRad = degreesToRadians(upperArmAngle);
+    const upperLen = Math.max(0.16, Math.min(0.48, reach + 0.09));
     // headPivot sits strictly at the EXTERIOR TOP SWIVEL NECK above the shade cap
     // so the upper arm NEVER enters the shade interior or pierces the bulb!
-    const wristY = Math.max(baseH + shadeH + 0.08, totalH - 0.02);
-    const wristZ = reach;
+    const wristY = Math.max(baseTopY + shadeH + 0.06, elbowY + upperLen * Math.sin(upperPitchRad));
+    const wristZ = elbowZ + upperLen * Math.cos(upperPitchRad);
     headPivot = [0, wristY, wristZ];
     // Negative X rotation aims the hanging cone mouth forward (+Z) over the workspace
     // while keeping the exterior top swivel cap facing back (-Z) directly toward the upper arm.
     headPitchRad = -degreesToRadians(params.headTiltDegrees);
 
-    // Stem collar at base (LOD0/1)
+    // Stem collar squarely seated atop base/clamp top (LOD0/1)
     if (lod < 2) {
       hardwareParts.push(
         translateMesh(
@@ -528,8 +576,8 @@ export function generateDeskLampAsset(
             capTop: true,
           }),
           0,
-          baseH * 0.92,
-          0,
+          baseTopY - 0.005,
+          stemBaseZ,
         ),
       );
     }
@@ -539,7 +587,7 @@ export function generateDeskLampAsset(
     for (const sx of [-1, 1] as const) {
       bodyParts.push(
         buildStrutMesh({
-          start: [sx * lowerSpread, baseH + 0.02, 0],
+          start: [sx * lowerSpread, baseTopY + 0.016, stemBaseZ],
           end: [sx * lowerSpread, elbowY, elbowZ],
           widthMeters: 0.011,
           isRound: true,
@@ -584,54 +632,80 @@ export function generateDeskLampAsset(
   } else if (isBanker) {
     const reach = Math.max(0.04, params.armReachMeters);
     const isTrough = params.shadeShape === 'banker-trough';
-    const pivotY = Math.max(baseH + shadeH + 0.09, totalH - shadeH * 0.52);
-    // Keep non-trough round shades (cone/dome/cylinder) forward enough to clear the rear brass stem completely.
-    const pivotZ = isTrough ? reach * 0.55 : Math.max(reach * 0.55, shadeR * 0.85);
-    const stemZ = -Math.min(
-      baseR * 0.58,
-      Math.max(reach * 0.34, isTrough ? 0 : shadeR * 0.45),
+    const stemBaseZ = isClamp
+      ? clampBlockZ
+      : -Math.min(baseR * 0.5, Math.max(0.024, reach * 0.32));
+
+    // Articulated lower stem joint + upper neck joint always feeding the rear U-yoke from behind (-Z)
+    const lowerTiltRad = degreesToRadians(params.armAngleDegrees);
+    const lowerLen = Math.max(0.08, (totalH - baseTopY - shadeH * 0.5) * 0.52);
+    const elbowY = baseTopY + lowerLen * Math.cos(lowerTiltRad);
+    const elbowZ = stemBaseZ - lowerLen * Math.sin(lowerTiltRad);
+    elbowPos = [0, elbowY, elbowZ];
+
+    const upperPitchRad = degreesToRadians(upperArmAngle);
+    const upperLen = Math.max(
+      0.07,
+      Math.min(0.2, (totalH - baseTopY - shadeH * 0.5) * 0.4 + reach * 0.25),
     );
-    const midY = baseH + (pivotY - baseH) * 0.58;
-    elbowPos = [0, midY, stemZ];
+    const rearShadeClearanceZ =
+      (isTrough
+        ? Math.max(troughD * 0.56, Math.hypot(troughD * 0.5, shadeH * 0.26))
+        : shadeR * 1.06) + 0.018;
+    const yokeHubY = Math.max(baseTopY + shadeH + 0.06, elbowY + upperLen * Math.sin(upperPitchRad));
+    const yokeHubZ = elbowZ + upperLen * Math.cos(upperPitchRad);
+    const pivotY = yokeHubY;
+    const pivotZ = yokeHubZ + rearShadeClearanceZ;
+
     headPivot = [0, pivotY, pivotZ];
-    // Negative X pitch aims the shade opening forward (+Z) over the desk and cleanly away from the rear stem.
+    // Negative X pitch aims the shade opening forward (+Z) over the desk and cleanly away from the rear yoke.
     headPitchRad = -degreesToRadians(params.headTiltDegrees);
 
-    // Rear yoke junction sits strictly BEHIND the shade (zero penetration!)
-    // Compute exact shade outer half-width at the pivot axis (localY = 0) so the U-yoke ALWAYS connects cleanly!
+    // Compute exact shade outer half-width at the stationary pivot axis (localY = 0)
     let shadeSideAnchorX = troughW * 0.5;
     if (!isTrough) {
       if (params.shadeShape === 'dome') {
-        // dome starts at y = -shadeH * 0.38, so at y = 0, sin(phi) = 0.38
         shadeSideAnchorX = Math.cos(Math.asin(0.38)) * shadeR;
       } else if (params.shadeShape === 'cone') {
         const coneTopR = Math.max(0.032, shadeR * 0.45);
         shadeSideAnchorX = (shadeR + coneTopR) * 0.5;
       } else {
-        // cylinder
         shadeSideAnchorX = shadeR * 0.975;
       }
     }
     const yokeHalfX = shadeSideAnchorX + 0.015;
-    const yokeBackZ = Math.min(
-      stemZ - 0.015,
-      pivotZ - (isTrough ? troughD * 0.68 : shadeR * 1.15) - 0.022,
-    );
-    const yokeBaseY = pivotY - shadeH * 0.06;
 
-    // Stepped base ferrule + vertical brass stem + angled upper neck to rear yoke junction
+    // Stepped base ferrule + lower brass stem + angled upper neck to rear yoke T-hub (zero shade piercing!)
+    if (lod < 2) {
+      hardwareParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.017 },
+              { y: 0.022, radius: 0.013 },
+            ],
+            radialSegments: 10,
+            capBottom: true,
+            capTop: true,
+          }),
+          0,
+          baseTopY - 0.005,
+          stemBaseZ,
+        ),
+      );
+    }
     bodyParts.push(
       buildStrutMesh({
-        start: [0, baseH * 0.88, stemZ],
-        end: [0, midY, stemZ],
+        start: [0, baseTopY - 0.004, stemBaseZ],
+        end: [0, elbowY, elbowZ],
         widthMeters: 0.019,
         isRound: true,
         lod: lod === 0 ? 1 : lod,
         style,
       }),
       buildStrutMesh({
-        start: [0, midY, stemZ],
-        end: [0, yokeBaseY, yokeBackZ],
+        start: [0, elbowY, elbowZ],
+        end: [0, yokeHubY, yokeHubZ],
         widthMeters: 0.016,
         isRound: true,
         lod: lod === 0 ? 1 : lod,
@@ -653,8 +727,8 @@ export function generateDeskLampAsset(
           capTop: true,
         }),
         0,
-        midY,
-        stemZ,
+        elbowY,
+        elbowZ,
       ),
       translateMesh(
         buildRevolutionSurfaceMesh({
@@ -667,54 +741,54 @@ export function generateDeskLampAsset(
           capTop: true,
         }),
         0,
-        yokeBaseY,
-        yokeBackZ,
+        yokeHubY,
+        yokeHubZ,
       ),
     );
 
-    // External U-shaped brass yoke wrapping cleanly OUTSIDE the shade + solid side trunnion pins bolting into the shade!
-    const endPivotY = isTrough ? pivotY + 0.008 : pivotY;
+    // External U-shaped brass yoke wrapping cleanly OUTSIDE the shade + solid side trunnion bolts!
+    hardwareParts.push(
+      buildStrutMesh({
+        start: [-(yokeHalfX + 0.004), yokeHubY, yokeHubZ],
+        end: [yokeHalfX + 0.004, yokeHubY, yokeHubZ],
+        widthMeters: 0.011,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+    );
     for (const sx of [-1, 1] as const) {
       hardwareParts.push(
         buildStrutMesh({
-          start: [0, yokeBaseY, yokeBackZ],
-          end: [sx * yokeHalfX, yokeBaseY, yokeBackZ],
+          start: [sx * yokeHalfX, yokeHubY, yokeHubZ - 0.003],
+          end: [sx * yokeHalfX, pivotY, pivotZ + 0.004],
           widthMeters: 0.011,
           isRound: true,
           lod: 2,
           style,
         }),
         buildStrutMesh({
-          start: [sx * yokeHalfX, yokeBaseY, yokeBackZ],
-          end: [sx * yokeHalfX, endPivotY, pivotZ],
-          widthMeters: 0.011,
+          start: [sx * (yokeHalfX + 0.004), pivotY, pivotZ],
+          end: [
+            sx * (isTrough ? troughW * 0.5 + 0.002 : Math.max(0.01, shadeSideAnchorX - 0.004)),
+            pivotY,
+            pivotZ,
+          ],
+          widthMeters: 0.012,
           isRound: true,
           lod: 2,
           style,
         }),
       );
-      if (!isTrough) {
-        // Horizontal brass trunnion pivot bolt fastening the yoke tip directly into the round shade wall
-        hardwareParts.push(
-          buildStrutMesh({
-            start: [sx * (yokeHalfX + 0.004), endPivotY, pivotZ],
-            end: [sx * Math.max(0.01, shadeSideAnchorX - 0.004), endPivotY, pivotZ],
-            widthMeters: 0.012,
-            isRound: true,
-            lod: 2,
-            style,
-          }),
-        );
-      }
     }
   } else if (isMushroom) {
     // Smooth sculpted mid-century flared trumpet/hourglass stem rising into the hollow dome cavity
     const domeRimY = totalH - shadeH;
-    const stemTopY = domeRimY + 0.016;
+    const stemTopY = domeRimY + 0.004;
     elbowPos = [0, baseH + (stemTopY - baseH) * 0.5, 0];
     headPivot = [0, totalH - shadeH * 0.5, 0];
 
-    const stemRBot = Math.min(baseR * 0.58, 0.052);
+    const stemRBot = Math.min(baseR * 0.46, 0.048);
     const stemRWaist = Math.max(0.017, stemRBot * 0.38);
     const stemSpan = Math.max(0.08, stemTopY - baseH * 0.82);
     const profileRings = lod === 2 ? 5 : 9;
@@ -745,9 +819,9 @@ export function generateDeskLampAsset(
         buildRevolutionSurfaceMesh({
           profile: [
             { y: 0, radius: stemRWaist + 0.008 },
-            { y: 0.012, radius: 0.022 },
-            { y: 0.036, radius: 0.019 },
-            { y: 0.04, radius: 0.017 },
+            { y: 0.01, radius: 0.022 },
+            { y: 0.028, radius: 0.019 },
+            { y: 0.032, radius: 0.017 },
           ],
           radialSegments: 12,
           capBottom: true,
@@ -1019,9 +1093,9 @@ export function generateDeskLampAsset(
     // Shade local coordinates span [-shadeH * 0.5, +shadeH * 0.5].
     // Socket collar sits near the lower inside of the shade and bulb rises UPWARD (+Y)!
     const localSocketTopY = isMushroom
-      ? -shadeH * 0.5 + 0.05
-      : -shadeH * 0.5 + 0.062;
-    const spiderInnerY = localSocketTopY - 0.026;
+      ? -shadeH * 0.5 + 0.032
+      : -shadeH * 0.5 + 0.058;
+    const spiderInnerY = localSocketTopY - 0.022;
     bulbSocketLocalY = localSocketTopY - 0.004;
 
     if (params.shadeShape === 'dome') {
@@ -1057,18 +1131,39 @@ export function generateDeskLampAsset(
         archSegments: archSegs,
       });
       localShade = banker.glassShadeMesh;
+      const yokeHalfX = troughW * 0.5 + 0.015;
       localHeadHardwareParts.push(
         banker.brassEndCapsMesh,
-        // Horizontal support cross-rods fastening the upright socket collar to both brass end-caps
+        // Complete U-yoke cradle: lower crossbar through upright socket + vertical side risers + inward pivot pins
         buildStrutMesh({
-          start: [-troughW * 0.5, spiderInnerY, 0],
-          end: [troughW * 0.5, spiderInnerY, 0],
-          widthMeters: 0.007,
+          start: [-(yokeHalfX + 0.004), spiderInnerY, 0],
+          end: [yokeHalfX + 0.004, spiderInnerY, 0],
+          widthMeters: 0.0085,
           isRound: true,
           lod: 2,
           style,
         }),
       );
+      for (const sx of [-1, 1] as const) {
+        localHeadHardwareParts.push(
+          buildStrutMesh({
+            start: [sx * yokeHalfX, spiderInnerY - 0.003, 0],
+            end: [sx * yokeHalfX, 0.004, 0],
+            widthMeters: 0.0085,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [sx * (yokeHalfX + 0.004), 0, 0],
+            end: [sx * (troughW * 0.5 + 0.002), 0, 0],
+            widthMeters: 0.011,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
     } else if (params.shadeShape === 'cylinder') {
       const drumSegs = Math.max(12, Math.round(resolveCurveSegments(22, lod, style, 10)));
       const topR = shadeR * 0.96;
@@ -1149,15 +1244,25 @@ export function generateDeskLampAsset(
   });
 
   // 4. Correctly Oriented Emissive Bulb / Steampunk Edison Caged Tube
-  const maxBulbR = isBanker && params.shadeShape === 'banker-trough'
-    ? Math.min(shadeH * 0.28, 0.024)
-    : Math.min(shadeR * 0.34, shadeH * 0.28, 0.03);
-  const bulbR = Math.max(0.016, maxBulbR);
+  // Guarantee upright bulbs inside a closed dome or banker trough strictly clear the inner ceiling with >= 12mm margin.
+  const uprightCeilingLocalY =
+    params.shadeShape === 'banker-trough'
+      ? shadeH * 0.72 - shadeWall - 0.012
+      : shadeH * 0.5 - shadeWall - 0.012;
+  const uprightDomeHeadroom =
+    bulbOrientation === 'up' && (params.shadeShape === 'dome' || params.shadeShape === 'banker-trough')
+      ? Math.max(0.036, uprightCeilingLocalY - bulbSocketLocalY)
+      : Number.POSITIVE_INFINITY;
+  const maxBulbR =
+    isBanker && params.shadeShape === 'banker-trough'
+      ? Math.min(shadeH * 0.28, 0.024)
+      : Math.min(shadeR * 0.34, shadeH * 0.28, 0.03, uprightDomeHeadroom / 2.6);
+  const bulbR = Math.max(0.012, maxBulbR);
   let localBulbMesh: MeshData;
   let bulbCenterLocalY = bulbSocketLocalY + (bulbOrientation === 'up' ? bulbR * 1.4 : -bulbR * 1.4);
 
   if (designStyle === 'steampunk' && lod < 2) {
-    const edisonH = Math.min(shadeH * 0.58, 0.075);
+    const edisonH = Math.min(shadeH * 0.58, 0.075, uprightDomeHeadroom * 0.85);
     const edison = buildEdisonFilamentTubeMesh({
       radiusMeters: Math.max(0.013, bulbR * 0.72),
       heightMeters: edisonH,
@@ -1205,11 +1310,6 @@ export function generateDeskLampAsset(
   });
 
   // 5. V2 Design Style Modular Components (compact LOD to guarantee <= 4,000 tris simple budget!)
-  const lightStripEnabled = isComponentInstanceEnabled(
-    recipe,
-    'status-lights',
-    designStyle === 'atompunk',
-  );
   if (designStyle === 'atompunk' && lightStripEnabled && lod < 2) {
     const cluster = buildLightStripComponent({
       orientation: 'vertical',
@@ -1222,19 +1322,16 @@ export function generateDeskLampAsset(
       lod: 1,
       style,
     });
-    const clampW = Math.max(0.05, baseR * 0.9);
-    const stripY =
-      params.baseShape === 'clamp'
-        ? 0.01 + baseH * 0.52
-        : params.baseShape === 'weighted-square'
-          ? baseH * 0.32
-          : baseH * 0.45;
-    const stripZ =
-      params.baseShape === 'clamp'
-        ? -clampW * 0.16 + clampW * 0.36
-        : params.baseShape === 'weighted-square'
-          ? baseR * 0.925
-          : baseR * 0.96;
+    const stripY = isClamp
+      ? 0.014 + baseH * 0.52
+      : params.baseShape === 'weighted-square'
+        ? baseH * 0.32
+        : baseH * 0.45;
+    const stripZ = isClamp
+      ? clampFrontZ
+      : params.baseShape === 'weighted-square'
+        ? baseR * 0.925
+        : baseR * 0.96;
     builder.addPart({
       partId: 'atompunk-status-pocket',
       parentId: 'lamp-body',
@@ -1253,16 +1350,6 @@ export function generateDeskLampAsset(
     });
   }
 
-  const gearEnabled = isComponentInstanceEnabled(
-    recipe,
-    'side-gears',
-    designStyle === 'steampunk',
-  );
-  const dialEnabled = isComponentInstanceEnabled(
-    recipe,
-    'pressure-gauge',
-    designStyle === 'steampunk',
-  );
   if (designStyle === 'steampunk' && lod < 2) {
     if (gearEnabled) {
       const reqR = readComponentParamNumber(recipe, 'side-gears', 'pitchRadiusMeters', 0.032);
@@ -1294,28 +1381,26 @@ export function generateDeskLampAsset(
       );
     }
     if (dialEnabled) {
-      const clampW = Math.max(0.05, baseR * 0.9);
-      const isClamp = params.baseShape === 'clamp';
       const dialR = Math.max(
-        0.015,
+        0.014,
         Math.min(
-          isClamp ? clampW * 0.28 : 0.026,
-          readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', 0.021),
+          isClamp ? Math.min(0.016, clampW * 0.21) : 0.024,
+          readComponentParamNumber(recipe, 'pressure-gauge', 'radiusMeters', 0.02),
         ),
       );
       const gauge = buildAnalogDialComponent({
         radiusMeters: dialR,
-        depthMeters: 0.01,
+        depthMeters: isClamp ? 0.009 : 0.01,
         includeStem: !isClamp,
         lod: 1,
         style,
       });
-      // Mount gauge physically ON/IN the active base geometry (zero floating on clamp, square, or round bases!)
+      // Mount gauge physically ON/IN the active base geometry (zero floating or overlap on clamp, square, or round bases!)
       const gaugePos: VectorTuple = isClamp
-        ? [0, 0.012 + baseH * 0.56, -clampW * 0.16 + clampW * 0.36]
+        ? [0, 0.014 + baseH * 0.56, clampFrontZ - 0.002]
         : params.baseShape === 'weighted-square'
-          ? [baseR * 0.44, baseH * 0.58 + dialR * 1.48, baseR * 0.44]
-          : [baseR * 0.42, baseH * 0.64 + dialR * 1.48, baseR * 0.34];
+          ? [baseR * 0.44, baseTopY + dialR * 1.44, baseR * 0.44]
+          : [baseR * 0.42, baseH * 0.92 + dialR * 1.44, baseR * 0.36];
       hardwareParts.push(translateMesh(gauge.housingMesh, gaugePos[0], gaugePos[1], gaugePos[2]));
       builder.addPart({
         partId: 'steampunk-gauge-dial',

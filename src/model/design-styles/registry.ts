@@ -32,6 +32,9 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'furniture.bed',
   'furniture.desk',
   'lighting-decor.floor-lamp',
+  'furniture.stool',
+  'furniture.armchair',
+  'furniture.nightstand',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -78,6 +81,9 @@ function buildMatrixFromTuple(
     'furniture.bed': codes[0],
     'furniture.desk': codes[1],
     'lighting-decor.floor-lamp': codes[11],
+    'furniture.stool': codes[0],
+    'furniture.armchair': codes[0],
+    'furniture.nightstand': codes[3],
   };
 }
 
@@ -295,6 +301,75 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
         },
       ];
+    case 'furniture.stool':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do assento',
+          attachmentId: 'seat-rim',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.01, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicador frontal do assento',
+          attachmentId: 'seat-rim',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.armchair':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do rodapé',
+          attachmentId: 'plinth-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores frontais da base',
+          attachmentId: 'plinth-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.nightstand':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada do tampo',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.01, depthMeters: 0.009, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de cabeceira',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -344,6 +419,9 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.bed': 'platform',
     'furniture.desk': 'pedestal-right',
     'lighting-decor.floor-lamp': 'arc',
+    'furniture.stool': 'pedestal-swivel',
+    'furniture.armchair': 'midcentury-shell',
+    'furniture.nightstand': 'cubby-drawer',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -607,6 +685,75 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { radiusMeters: 0.026 },
         },
       ];
+    case 'furniture.stool':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral do fuso',
+          attachmentId: 'frame-hub',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, pitchRadiusMeters: 0.046, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Volante de regulagem em latão',
+          attachmentId: 'frame-hub',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.045 },
+        },
+      ];
+    case 'furniture.armchair':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral do braço',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.072, thicknessMeters: 0.012 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro do rodapé',
+          attachmentId: 'plinth-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.028 },
+        },
+      ];
+    case 'furniture.nightstand':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral da carcaça',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, pitchRadiusMeters: 0.052, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Cronômetro analógico de cabeceira',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.026 },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -676,6 +823,9 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.bed': 'double',
     'furniture.desk': 'double-pedestal',
     'lighting-decor.floor-lamp': 'column',
+    'furniture.stool': 'drafting-screw',
+    'furniture.armchair': 'wingback',
+    'furniture.nightstand': 'drawers-legs',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

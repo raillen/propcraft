@@ -118,6 +118,15 @@ import {
   type BedParameters,
 } from '../model/families/furniture/bed';
 import {
+  ARMCHAIR_DEFAULT_PARAMETERS,
+  ARMCHAIR_GENERATOR_ID,
+  ARMCHAIR_GENERATOR_VERSION,
+  ARMCHAIR_PARAMETER_SCHEMA,
+  createDefaultArmchairRecipe,
+  validateArmchairSemantics,
+  type ArmchairParameters,
+} from '../model/families/furniture/armchair';
+import {
   DESK_DEFAULT_PARAMETERS,
   DESK_GENERATOR_ID,
   DESK_GENERATOR_VERSION,
@@ -126,6 +135,24 @@ import {
   validateDeskSemantics,
   type DeskParameters,
 } from '../model/families/furniture/desk';
+import {
+  NIGHTSTAND_DEFAULT_PARAMETERS,
+  NIGHTSTAND_GENERATOR_ID,
+  NIGHTSTAND_GENERATOR_VERSION,
+  NIGHTSTAND_PARAMETER_SCHEMA,
+  createDefaultNightstandRecipe,
+  validateNightstandSemantics,
+  type NightstandParameters,
+} from '../model/families/furniture/nightstand';
+import {
+  STOOL_DEFAULT_PARAMETERS,
+  STOOL_GENERATOR_ID,
+  STOOL_GENERATOR_VERSION,
+  STOOL_PARAMETER_SCHEMA,
+  createDefaultStoolRecipe,
+  validateStoolSemantics,
+  type StoolParameters,
+} from '../model/families/furniture/stool';
 import {
   DESK_LAMP_DEFAULT_PARAMETERS,
   DESK_LAMP_GENERATOR_ID,
@@ -177,12 +204,15 @@ import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
 import { generateMonitorAsset } from './electronics/monitor/generate';
+import { generateArmchairAsset } from './furniture/armchair/generate';
 import { generateBedAsset } from './furniture/bed/generate';
 import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
 import { generateDeskAsset } from './furniture/desk/generate';
+import { generateNightstandAsset } from './furniture/nightstand/generate';
 import { generateShelfAsset } from './furniture/shelf/generate';
 import { generateSofaAsset } from './furniture/sofa/generate';
+import { generateStoolAsset } from './furniture/stool/generate';
 import { generateTableAsset } from './furniture/table/generate';
 import { generateDeskLampAsset } from './lighting-decor/desk-lamp/generate';
 import { generateFloorLampAsset } from './lighting-decor/floor-lamp/generate';
@@ -193,12 +223,15 @@ import {
 } from './repairs/containers-repairs';
 import {
   normalizeTablePatch,
+  repairArmchairCandidate,
   repairBedCandidate,
   repairCabinetCandidate,
   repairChairCandidate,
   repairDeskCandidate,
+  repairNightstandCandidate,
   repairShelfCandidate,
   repairSofaCandidate,
+  repairStoolCandidate,
   repairTableCandidate,
 } from './repairs/furniture-repairs';
 import {
@@ -527,6 +560,42 @@ export const FLOOR_LAMP_FAMILY_DESCRIPTOR = buildFamilyDescriptor<FloorLampParam
   generate: generateFloorLampAsset,
 });
 
+export const STOOL_FAMILY_DESCRIPTOR = buildFamilyDescriptor<StoolParameters>({
+  id: STOOL_GENERATOR_ID,
+  version: STOOL_GENERATOR_VERSION,
+  name: 'Stool',
+  schema: STOOL_PARAMETER_SCHEMA,
+  defaultParameters: STOOL_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultStoolRecipe,
+  validateSemantics: validateStoolSemantics,
+  repairCandidate: repairStoolCandidate,
+  generate: generateStoolAsset,
+});
+
+export const ARMCHAIR_FAMILY_DESCRIPTOR = buildFamilyDescriptor<ArmchairParameters>({
+  id: ARMCHAIR_GENERATOR_ID,
+  version: ARMCHAIR_GENERATOR_VERSION,
+  name: 'Armchair',
+  schema: ARMCHAIR_PARAMETER_SCHEMA,
+  defaultParameters: ARMCHAIR_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultArmchairRecipe,
+  validateSemantics: validateArmchairSemantics,
+  repairCandidate: repairArmchairCandidate,
+  generate: generateArmchairAsset,
+});
+
+export const NIGHTSTAND_FAMILY_DESCRIPTOR = buildFamilyDescriptor<NightstandParameters>({
+  id: NIGHTSTAND_GENERATOR_ID,
+  version: NIGHTSTAND_GENERATOR_VERSION,
+  name: 'Nightstand',
+  schema: NIGHTSTAND_PARAMETER_SCHEMA,
+  defaultParameters: NIGHTSTAND_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultNightstandRecipe,
+  validateSemantics: validateNightstandSemantics,
+  repairCandidate: repairNightstandCandidate,
+  generate: generateNightstandAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -564,6 +633,15 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [
       FLOOR_LAMP_FAMILY_DESCRIPTOR.id,
       FLOOR_LAMP_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [STOOL_FAMILY_DESCRIPTOR.id, STOOL_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [
+      ARMCHAIR_FAMILY_DESCRIPTOR.id,
+      ARMCHAIR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      NIGHTSTAND_FAMILY_DESCRIPTOR.id,
+      NIGHTSTAND_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
   ]);
 

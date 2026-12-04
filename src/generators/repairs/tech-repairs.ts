@@ -234,17 +234,31 @@ export function repairDeskLampCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const lampStyle =
+  let lampStyle =
     candidate['lampStyle'] === 'classic-shade' ||
     candidate['lampStyle'] === 'mushroom-dome' ||
     candidate['lampStyle'] === 'banker'
       ? candidate['lampStyle']
       : 'articulated-architect';
+  let baseShape =
+    candidate['baseShape'] === 'weighted-square' || candidate['baseShape'] === 'clamp'
+      ? candidate['baseShape']
+      : 'round';
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.48;
   let baseR = typeof candidate['baseRadiusMeters'] === 'number' ? candidate['baseRadiusMeters'] : 0.095;
   let shadeR = typeof candidate['shadeRadiusMeters'] === 'number' ? candidate['shadeRadiusMeters'] : 0.09;
   let shadeH = typeof candidate['shadeHeightMeters'] === 'number' ? candidate['shadeHeightMeters'] : 0.15;
   let reach = typeof candidate['armReachMeters'] === 'number' ? candidate['armReachMeters'] : 0.22;
+
+  if (baseShape === 'clamp' && (lampStyle === 'classic-shade' || lampStyle === 'mushroom-dome')) {
+    if (!lockedSet.has('baseShape')) {
+      baseShape = 'round';
+      candidate['baseShape'] = baseShape;
+    } else if (!lockedSet.has('lampStyle')) {
+      lampStyle = 'articulated-architect';
+      candidate['lampStyle'] = lampStyle;
+    }
+  }
 
   if (shadeH > height * 0.55) {
     if (!lockedSet.has('shadeHeightMeters')) {
@@ -278,13 +292,35 @@ export function repairDeskLampCandidate(
     }
     if (baseR < reach * 0.24) {
       if (!lockedSet.has('baseRadiusMeters')) {
-        baseR = Math.min(0.16, Math.ceil((reach * 0.26) * 200) / 200);
+        baseR = Math.min(0.16, Math.ceil(reach * 0.26 * 200) / 200);
         candidate['baseRadiusMeters'] = baseR;
       } else if (!lockedSet.has('armReachMeters')) {
         reach = Math.max(0.0, Math.floor((baseR / 0.25) * 100) / 100);
         candidate['armReachMeters'] = reach;
       }
     }
+  } else if (lampStyle === 'banker' && baseShape !== 'clamp') {
+    const minBankerBaseR = Math.max(0.075, reach * 0.24);
+    if (baseR < minBankerBaseR) {
+      if (!lockedSet.has('baseRadiusMeters')) {
+        baseR = Math.min(0.16, Math.ceil(minBankerBaseR * 200) / 200);
+        candidate['baseRadiusMeters'] = baseR;
+      } else if (!lockedSet.has('armReachMeters')) {
+        reach = Math.max(0.0, Math.floor((baseR / 0.25) * 100) / 100);
+        candidate['armReachMeters'] = reach;
+      }
+    }
+  }
+
+  const minFootprintBaseR =
+    baseShape === 'clamp'
+      ? 0.065
+      : lampStyle === 'classic-shade' || lampStyle === 'mushroom-dome'
+        ? 0.075
+        : 0.055;
+  if (baseR < minFootprintBaseR && !lockedSet.has('baseRadiusMeters')) {
+    baseR = minFootprintBaseR;
+    candidate['baseRadiusMeters'] = baseR;
   }
 }
 

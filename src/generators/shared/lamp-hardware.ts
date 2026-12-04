@@ -374,13 +374,13 @@ export function buildBankerArchTroughMesh(
   const leftKnob = translateMesh(
     rotateMeshEulerXYZ(knobHalf, 0, 0, Math.PI * 0.5),
     -(halfW + capThick - 0.001),
-    0.008,
+    0,
     0,
   );
   const rightKnob = translateMesh(
     rotateMeshEulerXYZ(knobHalf, 0, 0, -Math.PI * 0.5),
     halfW + capThick - 0.001,
-    0.008,
+    0,
     0,
   );
 

@@ -83,6 +83,16 @@ describe('Prop Family: lighting-decor.floor-lamp', () => {
       assertHealthyFloorLamp({ lampStyle: 'column', shadeShape });
     }
 
+    const arcStraight = assertHealthyFloorLamp({ lampStyle: 'arc', headTiltDegrees: 0 });
+    const arcTilted = assertHealthyFloorLamp({ lampStyle: 'arc', headTiltDegrees: 28 });
+    const straightLight = arcStraight.metadata.connectors.find((c) => c.id === 'light-origin');
+    const tiltedLight = arcTilted.metadata.connectors.find((c) => c.id === 'light-origin');
+    assert.ok(straightLight && tiltedLight);
+    assert.ok(
+      Math.abs((tiltedLight.normal[2] ?? 0) - (straightLight.normal[2] ?? 0)) > 0.25,
+      'Adjusting headTiltDegrees on arc floor lamp must tilt the hanging shade and light-origin normal',
+    );
+
     const lit = assertHealthyFloorLamp({ isLit: true, emissiveStrength: 1.5 });
     const unlit = assertHealthyFloorLamp({ isLit: false });
 

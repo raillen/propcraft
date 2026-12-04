@@ -598,6 +598,96 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { lampStyle: 'torchiere', shadeShape: 'uplight-bowl' },
     },
   ],
+  'furniture.stool': [
+    {
+      id: 'four-legs',
+      familyId: 'furniture.stool',
+      label: 'Quatro pés com apoio',
+      description: 'Banqueta clássica de quatro pernas inclinadas com travessas perimetrais.',
+      parameterSync: { stoolStyle: 'four-legs' },
+    },
+    {
+      id: 'three-legs',
+      familyId: 'furniture.stool',
+      label: 'Tripé três pernas',
+      description: 'Banqueta escultural de três pernas a 120° com triângulo estrutural.',
+      parameterSync: { stoolStyle: 'three-legs' },
+    },
+    {
+      id: 'pedestal-swivel',
+      familyId: 'furniture.stool',
+      label: 'Pedestal giratório',
+      description: 'Coluna central cromada sobre disco pesado com aro apoia-pés raiado.',
+      parameterSync: { stoolStyle: 'pedestal-swivel' },
+    },
+    {
+      id: 'drafting-screw',
+      familyId: 'furniture.stool',
+      label: 'Fuso regulável oficina',
+      description: 'Base industrial de quatro pernas convergindo em cubo com fuso roscado central.',
+      parameterSync: { stoolStyle: 'drafting-screw' },
+    },
+  ],
+  'furniture.armchair': [
+    {
+      id: 'club',
+      familyId: 'furniture.armchair',
+      label: 'Poltrona Club',
+      description: 'Poltrona profunda de leitura com braços encorpados e almofada estofada.',
+      parameterSync: { armchairStyle: 'club' },
+    },
+    {
+      id: 'wingback',
+      familyId: 'furniture.armchair',
+      label: 'Wingback com abas',
+      description: 'Encosto alto com abas laterais envolventes integradas aos braços.',
+      parameterSync: { armchairStyle: 'wingback' },
+    },
+    {
+      id: 'midcentury-shell',
+      familyId: 'furniture.armchair',
+      label: 'Concha Mid-Century',
+      description: 'Casco externo moldado em madeira/fibra abraçando almofadas estofadas.',
+      parameterSync: { armchairStyle: 'midcentury-shell' },
+    },
+    {
+      id: 'modern-tub',
+      familyId: 'furniture.armchair',
+      label: 'Poltrona Tub curva',
+      description: 'Parede semicircular contínua unindo encosto e braços em uma só curva.',
+      parameterSync: { armchairStyle: 'modern-tub' },
+    },
+  ],
+  'furniture.nightstand': [
+    {
+      id: 'cubby-drawer',
+      familyId: 'furniture.nightstand',
+      label: 'Nicho aberto + gaveta',
+      description: 'Criado-mudo com nicho superior aberto e gaveta deslizante sobre pés cônicos.',
+      parameterSync: { nightstandStyle: 'cubby-drawer' },
+    },
+    {
+      id: 'drawers-legs',
+      familyId: 'furniture.nightstand',
+      label: 'Gaveteiro sobre pés',
+      description: 'Carcaça clássica com 1 a 3 gavetas deslizantes sobre quatro pés.',
+      parameterSync: { nightstandStyle: 'drawers-legs' },
+    },
+    {
+      id: 'plinth-modern',
+      familyId: 'furniture.nightstand',
+      label: 'Bloco rodapé recuado',
+      description: 'Criado-mudo contemporâneo apoiado em rodapé recuado contínuo.',
+      parameterSync: { nightstandStyle: 'plinth-modern' },
+    },
+    {
+      id: 'wall-floating',
+      familyId: 'furniture.nightstand',
+      label: 'Suspenso de parede',
+      description: 'Console compacto com régua traseira de fixação em parede.',
+      parameterSync: { nightstandStyle: 'wall-floating' },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -716,6 +806,18 @@ export function inferStructuralArchetype(
     case 'lighting-decor.floor-lamp': {
       const lampStyle = readStr('lampStyle') ?? 'arc';
       return findArchetypeDescriptor(familyId, lampStyle)?.id ?? 'arc';
+    }
+    case 'furniture.stool': {
+      const stoolStyle = readStr('stoolStyle') ?? 'four-legs';
+      return findArchetypeDescriptor(familyId, stoolStyle)?.id ?? 'four-legs';
+    }
+    case 'furniture.armchair': {
+      const armchairStyle = readStr('armchairStyle') ?? 'club';
+      return findArchetypeDescriptor(familyId, armchairStyle)?.id ?? 'club';
+    }
+    case 'furniture.nightstand': {
+      const nightstandStyle = readStr('nightstandStyle') ?? 'cubby-drawer';
+      return findArchetypeDescriptor(familyId, nightstandStyle)?.id ?? 'cubby-drawer';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

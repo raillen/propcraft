@@ -1,4 +1,5 @@
 import {
+  degreesToRadians,
   mergeMeshes,
   rotateMeshEulerXYZ,
   translateMesh,
@@ -31,7 +32,7 @@ import {
   readComponentParamNumber,
   resolveDesignSlotOverride,
 } from '../../shared/material-resolver';
-import { buildTaperedPostMesh } from '../../shared/panel';
+import { buildStrutMesh, buildTaperedPostMesh } from '../../shared/panel';
 import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
@@ -305,11 +306,14 @@ export function generateFloorLampAsset(
   const baseParts: MeshData[] = [];
   const stemParts: MeshData[] = [];
   const hardwareParts: MeshData[] = [];
+  const localHeadHardwareParts: MeshData[] = [];
 
   let baseCenterZ = 0;
   let baseTopY = 0.04;
   let collarPos: VectorTuple = [0, totalH * 0.52, 0];
   let headPivot: VectorTuple = [0, totalH - shadeH * 0.5, 0];
+  let headSwivelOriginLocalY = 0;
+  let headPitchRad = 0;
   let footprintR = baseR;
 
   // 1. Base & Stem Architecture (strictly grounded at Y = 0)
@@ -357,11 +361,13 @@ export function generateFloorLampAsset(
       ),
     );
 
-    // Smooth cubic Bezier sweeping arc stem terminating cleanly at exterior top coupler of shade
+    // Smooth cubic Bezier sweeping arc stem terminating cleanly at exterior top swivel knuckle of shade
     const headY = Math.max(plinthH + shadeH + 0.35, totalH - shadeH * 0.65);
     headPivot = [0, headY, headZ];
     const peakY = totalH;
     const arcEndLocalY = params.shadeShape === 'dome' ? shadeH * 0.57 : shadeH * 0.52;
+    headSwivelOriginLocalY = arcEndLocalY;
+    headPitchRad = -degreesToRadians(params.headTiltDegrees ?? 0);
     const arcSegs = lod === 2 ? 6 : lod === 1 ? 9 : 13;
     const arcPath = sampleCubicBezierYZ(
       [plinthH + 0.02, baseCenterZ],
@@ -379,29 +385,53 @@ export function generateFloorLampAsset(
         style,
       }),
     );
-    // Exterior shade hanger ferrule & internal hanging socket strictly ABOVE the downward bulb
+    // Exterior swivel knuckle + internal hanging socket strictly ABOVE the downward bulb (rotates cleanly with headTiltDegrees!)
     if (lod < 2) {
-      const couplerTopY = headY + arcEndLocalY + 0.008;
-      const couplerBotY = headY + (params.shadeShape === 'dome' ? shadeH * 0.4 : shadeH * 0.34);
-      hardwareParts.push(
+      const couplerTopLocalY = arcEndLocalY + 0.008;
+      const couplerBotLocalY = params.shadeShape === 'dome' ? shadeH * 0.4 : shadeH * 0.34;
+      localHeadHardwareParts.push(
         translateMesh(
           buildRevolutionSurfaceMesh({
             profile: [
               { y: 0, radius: 0.019 },
-              { y: Math.max(0.02, couplerTopY - couplerBotY - 0.025), radius: 0.023 },
-              { y: Math.max(0.032, couplerTopY - couplerBotY), radius: 0.02 },
+              { y: Math.max(0.02, couplerTopLocalY - couplerBotLocalY - 0.025), radius: 0.023 },
+              { y: Math.max(0.032, couplerTopLocalY - couplerBotLocalY), radius: 0.02 },
             ],
             radialSegments: 10,
             capBottom: true,
             capTop: true,
           }),
           0,
-          couplerBotY,
+          couplerBotLocalY,
+          0,
+        ),
+      );
+      hardwareParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: -0.02, radius: 0.014 },
+                { y: 0.02, radius: 0.014 },
+              ],
+              radialSegments: 8,
+              capBottom: true,
+              capTop: true,
+            }),
+            0,
+            0,
+            Math.PI * 0.5,
+          ),
+          0,
+          headY + arcEndLocalY,
           headZ,
         ),
       );
     }
-    collarPos = [0, plinthH + (peakY - plinthH) * 0.48, baseCenterZ + reach * 0.1];
+    const sampledCollar = arcPath[Math.max(1, Math.floor(arcPath.length * 0.35))];
+    collarPos = sampledCollar
+      ? [sampledCollar[0], sampledCollar[1], sampledCollar[2]]
+      : [0, plinthH + (peakY - plinthH) * 0.48, baseCenterZ];
   } else if (params.lampStyle === 'tripod') {
     const spreadR = params.tripodSpreadMeters;
     footprintR = spreadR;
@@ -658,23 +688,18 @@ export function generateFloorLampAsset(
         params.lampStyle === 'torchiere' ? -shadeH * 0.5 + 0.06 : -shadeH * 0.34 + 0.048;
     } else {
       // If randomized to arc + uplight-bowl, add top 3-spoke spider fitter hanging from arc coupler
-      hardwareParts.push(
-        translateMesh(
-          buildShadeSpiderFitterMesh({
-            innerYMeters: shadeH * 0.42,
-            outerYMeters: shadeH * 0.44,
-            innerCollarRadiusMeters: 0.022,
-            outerRimRadiusMeters: shadeR - shadeWall,
-            wireRadiusMeters: 0.003,
-            spokeCount: 3,
-            includeOuterHoop: true,
-            lod,
-            style,
-          }),
-          headPivot[0],
-          headPivot[1],
-          headPivot[2],
-        ),
+      localHeadHardwareParts.push(
+        buildShadeSpiderFitterMesh({
+          innerYMeters: shadeH * 0.42,
+          outerYMeters: shadeH * 0.44,
+          innerCollarRadiusMeters: 0.022,
+          outerRimRadiusMeters: shadeR - shadeWall,
+          wireRadiusMeters: 0.003,
+          spokeCount: 3,
+          includeOuterHoop: true,
+          lod,
+          style,
+        }),
       );
     }
   } else if (params.shadeShape === 'dome') {
@@ -727,23 +752,18 @@ export function generateFloorLampAsset(
       const spiderOuterY = baseY + shadeH * 0.24;
       const phiSpider = Math.asin(0.24);
       const innerRAtSpider = Math.max(0.04, Math.cos(phiSpider) * (shadeR - shadeWall));
-      hardwareParts.push(
-        translateMesh(
-          buildShadeSpiderFitterMesh({
-            innerYMeters: spiderInnerY,
-            outerYMeters: spiderOuterY,
-            innerCollarRadiusMeters: 0.025,
-            outerRimRadiusMeters: innerRAtSpider,
-            wireRadiusMeters: 0.003,
-            spokeCount: 3,
-            includeOuterHoop: true,
-            lod,
-            style,
-          }),
-          headPivot[0],
-          headPivot[1],
-          headPivot[2],
-        ),
+      localHeadHardwareParts.push(
+        buildShadeSpiderFitterMesh({
+          innerYMeters: spiderInnerY,
+          outerYMeters: spiderOuterY,
+          innerCollarRadiusMeters: 0.025,
+          outerRimRadiusMeters: innerRAtSpider,
+          wireRadiusMeters: 0.003,
+          spokeCount: 3,
+          includeOuterHoop: true,
+          lod,
+          style,
+        }),
       );
     }
   } else if (params.shadeShape === 'cone') {
@@ -791,23 +811,18 @@ export function generateFloorLampAsset(
     const spiderOuterY = isArcHanging ? shadeH * 0.4 : Math.min(shadeH * 0.2, spiderY + 0.015);
     const frac = Math.max(0, Math.min(1, (spiderOuterY + shadeH * 0.5) / Math.max(0.01, shadeH)));
     const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
-    hardwareParts.push(
-      translateMesh(
-        buildShadeSpiderFitterMesh({
-          innerYMeters: spiderY,
-          outerYMeters: spiderOuterY,
-          innerCollarRadiusMeters: 0.025,
-          outerRimRadiusMeters: innerRAtSpider,
-          wireRadiusMeters: 0.003,
-          spokeCount: 3,
-          includeOuterHoop: true,
-          lod,
-          style,
-        }),
-        headPivot[0],
-        headPivot[1],
-        headPivot[2],
-      ),
+    localHeadHardwareParts.push(
+      buildShadeSpiderFitterMesh({
+        innerYMeters: spiderY,
+        outerYMeters: spiderOuterY,
+        innerCollarRadiusMeters: 0.025,
+        outerRimRadiusMeters: innerRAtSpider,
+        wireRadiusMeters: 0.003,
+        spokeCount: 3,
+        includeOuterHoop: true,
+        lod,
+        style,
+      }),
     );
   } else {
     // Linen / Metal Drum Cylinder
@@ -854,36 +869,52 @@ export function generateFloorLampAsset(
     const spiderY = isArcHanging ? shadeH * 0.4 : -shadeH * 0.34 + 0.018;
     const frac = Math.max(0, Math.min(1, (spiderY + shadeH * 0.5) / Math.max(0.01, shadeH)));
     const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
-    hardwareParts.push(
-      translateMesh(
-        buildShadeSpiderFitterMesh({
-          innerYMeters: spiderY,
-          outerYMeters: spiderY,
-          innerCollarRadiusMeters: 0.025,
-          outerRimRadiusMeters: innerRAtSpider,
-          wireRadiusMeters: 0.003,
-          spokeCount: 3,
-          includeOuterHoop: true,
-          lod,
-          style,
-        }),
-        headPivot[0],
-        headPivot[1],
-        headPivot[2],
-      ),
+    localHeadHardwareParts.push(
+      buildShadeSpiderFitterMesh({
+        innerYMeters: spiderY,
+        outerYMeters: spiderY,
+        innerCollarRadiusMeters: 0.025,
+        outerRimRadiusMeters: innerRAtSpider,
+        wireRadiusMeters: 0.003,
+        spokeCount: 3,
+        includeOuterHoop: true,
+        lod,
+        style,
+      }),
     );
   }
 
-  const placedShade = translateMesh(localShade, headPivot[0], headPivot[1], headPivot[2]);
+  const placeInHeadSpace = (mesh: MeshData): MeshData => {
+    if (Math.abs(headPitchRad) < 1e-5) {
+      return translateMesh(mesh, headPivot[0], headPivot[1], headPivot[2]);
+    }
+    const shifted = translateMesh(mesh, 0, -headSwivelOriginLocalY, 0);
+    const rotated = rotateMeshEulerXYZ(shifted, headPitchRad, 0, 0);
+    return translateMesh(
+      rotated,
+      headPivot[0],
+      headPivot[1] + headSwivelOriginLocalY,
+      headPivot[2],
+    );
+  };
+
+  const placedShade = placeInHeadSpace(localShade);
 
   // 3. Correctly Oriented Emissive Bulb / Edison Caged Tube
-  const bulbR = Math.max(0.022, Math.min(shadeR * 0.28, shadeH * 0.28, 0.04));
-  let bulbMesh: MeshData;
+  const uprightDomeHeadroom =
+    bulbOrientation === 'up' && params.shadeShape === 'dome'
+      ? Math.max(0.055, shadeH * 0.5 - shadeWall - 0.014 - bulbSocketLocalY)
+      : Number.POSITIVE_INFINITY;
+  const bulbR = Math.max(
+    0.016,
+    Math.min(shadeR * 0.28, shadeH * 0.28, 0.04, uprightDomeHeadroom / 3.4),
+  );
+  let localBulbMesh: MeshData;
   let bulbLocalY =
     bulbSocketLocalY + (bulbOrientation === 'up' ? bulbR * 1.4 : -bulbR * 1.4);
 
   if (designStyle === 'steampunk' && lod < 2) {
-    const edisonH = Math.min(shadeH * 0.58, 0.1);
+    const edisonH = Math.min(shadeH * 0.58, 0.1, uprightDomeHeadroom * 0.85);
     const edison = buildEdisonFilamentTubeMesh({
       radiusMeters: Math.max(0.016, bulbR * 0.68),
       heightMeters: edisonH,
@@ -898,10 +929,8 @@ export function generateFloorLampAsset(
       bulbOrientation === 'down'
         ? rotateMeshEulerXYZ(edison.glowMesh, Math.PI, 0, 0)
         : edison.glowMesh;
-    hardwareParts.push(
-      translateMesh(orientHw, headPivot[0], headPivot[1] + bulbSocketLocalY, headPivot[2]),
-    );
-    bulbMesh = translateMesh(orientGlow, headPivot[0], headPivot[1] + bulbSocketLocalY, headPivot[2]);
+    localHeadHardwareParts.push(translateMesh(orientHw, 0, bulbSocketLocalY, 0));
+    localBulbMesh = translateMesh(orientGlow, 0, bulbSocketLocalY, 0);
     bulbLocalY = bulbSocketLocalY + (bulbOrientation === 'up' ? edisonH * 0.55 : -edisonH * 0.55);
   } else {
     const bulbSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(12, lod, style, 8)));
@@ -912,17 +941,15 @@ export function generateFloorLampAsset(
       lod,
     });
     if (lod < 2) {
-      hardwareParts.push(
-        translateMesh(bulb.screwBaseMesh, headPivot[0], headPivot[1] + bulbSocketLocalY, headPivot[2]),
-      );
+      localHeadHardwareParts.push(translateMesh(bulb.screwBaseMesh, 0, bulbSocketLocalY, 0));
     }
-    bulbMesh = translateMesh(
-      bulb.glassBulbMesh,
-      headPivot[0],
-      headPivot[1] + bulbSocketLocalY,
-      headPivot[2],
-    );
+    localBulbMesh = translateMesh(bulb.glassBulbMesh, 0, bulbSocketLocalY, 0);
   }
+
+  for (const part of localHeadHardwareParts) {
+    hardwareParts.push(placeInHeadSpace(part));
+  }
+  const bulbMesh = placeInHeadSpace(localBulbMesh);
 
   // 4. V2 Design Style Modular Components (compact lod: 1 for <= 4,000 tris simple budget!)
   const lightStripEnabled = isComponentInstanceEnabled(
@@ -992,7 +1019,17 @@ export function generateFloorLampAsset(
         style,
       });
       const gearX = params.lampStyle === 'tripod' ? 0.052 : 0.022;
-      hardwareParts.push(translateMesh(gearMesh, gearX, collarPos[1], collarPos[2]));
+      hardwareParts.push(
+        translateMesh(gearMesh, gearX, collarPos[1], collarPos[2]),
+        buildStrutMesh({
+          start: [0, collarPos[1], collarPos[2]],
+          end: [gearX + 0.006, collarPos[1], collarPos[2]],
+          widthMeters: 0.01,
+          isRound: true,
+          lod: 2,
+          style,
+        }),
+      );
     }
 
     if (dialEnabled) {
@@ -1009,7 +1046,11 @@ export function generateFloorLampAsset(
         style,
       });
       const gx = isTripod ? 0 : baseR * 0.38;
-      const gy = isTripod ? collarPos[1] + 0.008 : baseTopY * 0.78 + dialR * 1.48;
+      const gy = isTripod
+        ? collarPos[1] + 0.008
+        : isArcHanging
+          ? baseTopY + dialR * 1.44
+          : baseTopY * 0.86 + dialR * 1.44;
       const gz = isTripod ? 0.052 : baseCenterZ + baseR * 0.44;
       hardwareParts.push(translateMesh(gauge.housingMesh, gx, gy, gz));
       builder.addPart({
@@ -1116,12 +1157,20 @@ export function generateFloorLampAsset(
     normal: [0, -1, 0],
     compatibleTags: ['floor', 'ground', 'interior-surface'],
   });
+  const relBulbY = bulbLocalY - headSwivelOriginLocalY;
+  const lightOrigin: VectorTuple = [
+    headPivot[0],
+    headPivot[1] + headSwivelOriginLocalY + relBulbY * Math.cos(headPitchRad),
+    headPivot[2] + relBulbY * Math.sin(headPitchRad),
+  ];
   builder.addConnector({
     id: 'light-origin',
     type: 'socket',
-    position: [headPivot[0], headPivot[1] + bulbLocalY, headPivot[2]],
-    rotation: [0, 0, 0],
-    normal: isUplight ? [0, 1, 0] : [0, -1, 0],
+    position: lightOrigin,
+    rotation: [headPitchRad, 0, 0],
+    normal: isUplight
+      ? [0, Math.cos(headPitchRad), Math.sin(headPitchRad)]
+      : [0, -Math.cos(headPitchRad), -Math.sin(headPitchRad)],
     compatibleTags: ['light-emitter', 'point-light'],
   });
 
