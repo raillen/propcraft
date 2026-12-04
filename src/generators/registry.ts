@@ -19,6 +19,15 @@ import {
   type RefrigeratorParameters,
 } from '../model/families/appliances/refrigerator';
 import {
+  STOVE_DEFAULT_PARAMETERS,
+  STOVE_GENERATOR_ID,
+  STOVE_GENERATOR_VERSION,
+  STOVE_PARAMETER_SCHEMA,
+  createDefaultStoveRecipe,
+  validateStoveSemantics,
+  type StoveParameters,
+} from '../model/families/appliances/stove';
+import {
   BARREL_DEFAULT_PARAMETERS,
   BARREL_GENERATOR_ID,
   BARREL_GENERATOR_VERSION,
@@ -82,6 +91,15 @@ import {
   type ShelfParameters,
 } from '../model/families/furniture/shelf';
 import {
+  SOFA_DEFAULT_PARAMETERS,
+  SOFA_GENERATOR_ID,
+  SOFA_GENERATOR_VERSION,
+  SOFA_PARAMETER_SCHEMA,
+  createDefaultSofaRecipe,
+  validateSofaSemantics,
+  type SofaParameters,
+} from '../model/families/furniture/sofa';
+import {
   TABLE_DEFAULT_PARAMETERS,
   TABLE_GENERATOR_ID,
   TABLE_GENERATOR_VERSION,
@@ -90,6 +108,15 @@ import {
   validateTableSemantics,
   type TableParameters,
 } from '../model/families/furniture/table';
+import {
+  DESK_LAMP_DEFAULT_PARAMETERS,
+  DESK_LAMP_GENERATOR_ID,
+  DESK_LAMP_GENERATOR_VERSION,
+  DESK_LAMP_PARAMETER_SCHEMA,
+  createDefaultDeskLampRecipe,
+  validateDeskLampSemantics,
+  type DeskLampParameters,
+} from '../model/families/lighting-decor/desk-lamp';
 import {
   PARK_BENCH_DEFAULT_PARAMETERS,
   PARK_BENCH_GENERATOR_ID,
@@ -118,6 +145,7 @@ import {
   type StreetLightParameters,
 } from '../model/families/street/street-light';
 import { generateRefrigeratorAsset } from './appliances/refrigerator/generate';
+import { generateStoveAsset } from './appliances/stove/generate';
 import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
@@ -125,7 +153,9 @@ import { generateMonitorAsset } from './electronics/monitor/generate';
 import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
 import { generateShelfAsset } from './furniture/shelf/generate';
+import { generateSofaAsset } from './furniture/sofa/generate';
 import { generateTableAsset } from './furniture/table/generate';
+import { generateDeskLampAsset } from './lighting-decor/desk-lamp/generate';
 import {
   repairBarrelCandidate,
   repairBottleCandidate,
@@ -136,6 +166,7 @@ import {
   repairCabinetCandidate,
   repairChairCandidate,
   repairShelfCandidate,
+  repairSofaCandidate,
   repairTableCandidate,
 } from './repairs/furniture-repairs';
 import {
@@ -144,8 +175,10 @@ import {
   repairStreetLightCandidate,
 } from './repairs/street-repairs';
 import {
+  repairDeskLampCandidate,
   repairMonitorCandidate,
   repairRefrigeratorCandidate,
+  repairStoveCandidate,
 } from './repairs/tech-repairs';
 import {
   randomizeRecipeParameters,
@@ -389,6 +422,42 @@ export const MONITOR_FAMILY_DESCRIPTOR = buildFamilyDescriptor<MonitorParameters
   generate: generateMonitorAsset,
 });
 
+export const SOFA_FAMILY_DESCRIPTOR = buildFamilyDescriptor<SofaParameters>({
+  id: SOFA_GENERATOR_ID,
+  version: SOFA_GENERATOR_VERSION,
+  name: 'Sofa',
+  schema: SOFA_PARAMETER_SCHEMA,
+  defaultParameters: SOFA_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultSofaRecipe,
+  validateSemantics: validateSofaSemantics,
+  repairCandidate: repairSofaCandidate,
+  generate: generateSofaAsset,
+});
+
+export const DESK_LAMP_FAMILY_DESCRIPTOR = buildFamilyDescriptor<DeskLampParameters>({
+  id: DESK_LAMP_GENERATOR_ID,
+  version: DESK_LAMP_GENERATOR_VERSION,
+  name: 'Desk Lamp',
+  schema: DESK_LAMP_PARAMETER_SCHEMA,
+  defaultParameters: DESK_LAMP_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultDeskLampRecipe,
+  validateSemantics: validateDeskLampSemantics,
+  repairCandidate: repairDeskLampCandidate,
+  generate: generateDeskLampAsset,
+});
+
+export const STOVE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<StoveParameters>({
+  id: STOVE_GENERATOR_ID,
+  version: STOVE_GENERATOR_VERSION,
+  name: 'Stove',
+  schema: STOVE_PARAMETER_SCHEMA,
+  defaultParameters: STOVE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultStoveRecipe,
+  validateSemantics: validateStoveSemantics,
+  repairCandidate: repairStoveCandidate,
+  generate: generateStoveAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -415,6 +484,12 @@ export function createGeneratorRegistry(): GeneratorRegistry {
       REFRIGERATOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
     [MONITOR_FAMILY_DESCRIPTOR.id, MONITOR_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [SOFA_FAMILY_DESCRIPTOR.id, SOFA_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [
+      DESK_LAMP_FAMILY_DESCRIPTOR.id,
+      DESK_LAMP_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [STOVE_FAMILY_DESCRIPTOR.id, STOVE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
   ]);
 
   return {

@@ -1,4 +1,5 @@
 import { REFRIGERATOR_GENERATOR_ID, REFRIGERATOR_GENERATOR_VERSION } from './families/appliances/refrigerator';
+import { STOVE_GENERATOR_ID, STOVE_GENERATOR_VERSION } from './families/appliances/stove';
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
@@ -6,7 +7,9 @@ import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/elec
 import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
 import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furniture/shelf';
+import { SOFA_GENERATOR_ID, SOFA_GENERATOR_VERSION } from './families/furniture/sofa';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
+import { DESK_LAMP_GENERATOR_ID, DESK_LAMP_GENERATOR_VERSION } from './families/lighting-decor/desk-lamp';
 import { PARK_BENCH_GENERATOR_ID, PARK_BENCH_GENERATOR_VERSION } from './families/street/park-bench';
 import { STREET_BIN_GENERATOR_ID, STREET_BIN_GENERATOR_VERSION } from './families/street/street-bin';
 import { STREET_LIGHT_GENERATOR_ID, STREET_LIGHT_GENERATOR_VERSION } from './families/street/street-light';
@@ -65,14 +68,14 @@ export const PROP_CATEGORIES: readonly PropCategoryDescriptor[] = [
   {
     id: 'appliances',
     label: 'Appliances',
-    description: 'Refrigerators and modular household kitchen appliances.',
+    description: 'Refrigerators, stoves, and modular household kitchen appliances.',
     isImplemented: true,
   },
   {
     id: 'lighting-decor',
     label: 'Lighting & Decor',
-    description: 'Planned: lamps, planters, and interior decorative props.',
-    isImplemented: false,
+    description: 'Desk lamps, interior lighting fixtures, and decorative studio props.',
+    isImplemented: true,
   },
 ] as const;
 
@@ -199,33 +202,63 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.sofa',
+    id: SOFA_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Sofa',
-    summary: 'Planned P1: modular upholstered sofa with lofted cushions, armrests, and chaise extensions.',
-    generatorVersion: 1,
+    summary: 'Modular upholstered sofa with 2-4 seats, straight/chaise/L-sectional layouts, track/rolled/sloped/armless arms, loose/tufted/ribbed backs, and lofted cushions.',
+    generatorVersion: SOFA_GENERATOR_VERSION,
     budgetClass: 'complex',
     engines: ['loft', 'panel', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: DESK_LAMP_GENERATOR_ID,
+    categoryId: 'lighting-decor',
+    name: 'Desk Lamp',
+    summary: 'Desk lamp and bedside abajur with articulated architect, classic shade, mushroom dome, and emerald banker archetypes, tilted head, and calibrated emissive core.',
+    generatorVersion: DESK_LAMP_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: STOVE_GENERATOR_ID,
+    categoryId: 'appliances',
+    name: 'Stove',
+    summary: 'Kitchen range with 4-6 gas, electric-coil, or induction burners, cast grates, control dials, real oven cavity with wire rack, and articulated hinged oven door.',
+    generatorVersion: STOVE_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['panel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: 'furniture.bed',
+    categoryId: 'furniture',
+    name: 'Bed',
+    summary: 'Planned P1: parametric bed frame with headboard, lofted mattress, pillows, and side rails.',
+    generatorVersion: 1,
+    budgetClass: 'complex',
+    engines: ['panel', 'loft', 'assembly'],
     status: 'planned',
   },
   {
-    id: 'lighting-decor.desk-lamp',
+    id: 'furniture.desk',
+    categoryId: 'furniture',
+    name: 'Desk',
+    summary: 'Planned P1: workstation desk with drawer pedestals, modesty panel, and cable grommets.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'lighting-decor.floor-lamp',
     categoryId: 'lighting-decor',
-    name: 'Desk Lamp',
-    summary: 'Planned P1: articulated desk lamp with weighted base, stem joints, shade, and warm emissive core.',
+    name: 'Floor Lamp',
+    summary: 'Planned P1: standing floor lamp with weighted base, tall stem or arc arm, and emissive shade.',
     generatorVersion: 1,
     budgetClass: 'simple',
     engines: ['revolution', 'sweep', 'assembly'],
-    status: 'planned',
-  },
-  {
-    id: 'appliances.stove',
-    categoryId: 'appliances',
-    name: 'Stove',
-    summary: 'Planned P1: kitchen range with burner grates, control dials, and articulated oven door.',
-    generatorVersion: 1,
-    budgetClass: 'medium',
-    engines: ['panel', 'revolution', 'assembly'],
     status: 'planned',
   },
 ] as const;

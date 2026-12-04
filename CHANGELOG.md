@@ -2,6 +2,67 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.2.2-sofa-archetypes-and-fixes] — 2026-12-03
+
+### Added
+- **Novas arquiteturas estruturais de Sofá (`furniture.sofa`, 8 → 12 presets oficiais; catálogo total 156 → 160 presets)**:
+  - **Clássico Chesterfield (`frameStyle: 'chesterfield'`, preset `chesterfield-leather`)**: encosto e braços enrolados contínuos na mesma altura com rolagem lateral projetada, capitonê profundo em 3 fileiras alternadas no encosto + fileira frontal no avental, tachas de latão acompanhando a voluta dos braços e o friso inferior, almofadas boleadas em couro caramelo e pés torneados.
+  - **Madeira Torneada (`frameStyle: 'wood-frame'`, preset `classic-wood-turned`)**: estrutura aparente em madeira maciça com 4 montantes torneados contínuos do piso aos braços vazados planos, travessas laterais, encosto ripado e almofadas soltas com botão central.
+  - **Futon Madeira Ripada (`frameStyle: 'wood-slatted'`, preset `slatted-wood-futon`)**: saia frontal e painéis laterais fechados com ombro superior curvo em ripas verticais de madeira natural, pés cônicos, colchão futon contínuo capitonado, encosto reclinado e rolos cilíndricos laterais.
+  - **Bambu Natural (`frameStyle: 'bamboo'`, presets `bamboo-lounge-cushioned` e `bamboo-artisan-bare`)**: colmos cilíndricos segmentados com nós em relevo, amarrações de junco escuro nas juntas (`hardwareMaterial: 'wood-dark'`), galeria de balaústres verticais e modo artesanal nu (`hasCushions: false`) com assento ergonômico ripado e travessas diagonais.
+  - Novos parâmetros declarativos `frameStyle`, `hasCushions` e `hasThrowPillows`, arquétipos correspondentes no registro V2 e normalização no reparador de mobília.
+
+### Fixed
+- **Sobreposição de almofadas de canto no encosto (`src/generators/furniture/sofa/generate.ts`, `frame-builders.ts`)**: almofadas decorativas de canto agora calculam exatamente a face frontal projetada do encosto inclinado e se apoiam sobre o topo da almofada do assento, estritamente à frente do encosto e dentro dos braços (inclusive na parede de retorno em `sectional-l`).
+- **Flicker / Z-fighting em braços, deck e trilhos (`src/generators/furniture/sofa/generate.ts`, `frame-builders.ts`)**: eliminadas todas as faces coplanares entre `sofa-deck`, `sofa-base`, `sofa-back-frame` e `sofa-armrests` (incluindo substituição das 3 caixas empilhadas de `armStyle: 'sloped'` por um único prisma contínuo chanfrado `buildSlopedArmPrismMesh`, corrigindo integralmente o flicker em `atompunk-orbital-sofa`).
+- **Inversão de cantos em almofadas largas (`src/generators/shared/loft.ts`)**: limitado `sideInset` em `buildCushionLoftMesh` a `0.85 * effectiveCornerR` para impedir inversão de faces em colchões contínuos largos.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **132/132 aprovados (25 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) verificando `modern-three-seater`, `sectional-corner-studio`, `atompunk-orbital-sofa`, `chesterfield-leather`, `classic-wood-turned`, `slatted-wood-futon`, `bamboo-lounge-cushioned` e `bamboo-artisan-bare`: **0 erros de console e 0 warnings**.
+
+## [0.2.1-p1-props-wave1] — 2026-12-03
+
+### Added
+- **3 novas famílias P1 completas sobre a Arquitetura Ortogonal V2 (catálogo ampliado de 12 → 15 famílias em 6 categorias ativas, e de 132 → 156 presets oficiais)**:
+  - **Sofá (`furniture.sofa`, classe `complex`, `docs/props/specs/sofa.md`)**: 4 layouts (`standard`, `chaise-left`, `chaise-right`, `sectional-l`), 2–4 lugares, 4 estilos de braço (`track`, `rolled`, `sloped`, `armless`), 3 estilos de encosto (`loose-cushions`, `tight-tufted`, `channel-ribbed`), 4 bases (`tapered-wood`, `metal-sled`, `plinth`, `bun-feet`), 8 presets oficiais (incluindo `base-neutral`, `atompunk-orbital-sofa` e `steampunk-victorian-sofa`), suportes (`seat`, `chaise`, `arm-left`, `arm-right`), conectores (`floor-anchor`, `wall-back`) e validação semântica didática em português.
+  - **Luminária de Mesa (`lighting-decor.desk-lamp`, classe `simple`, `docs/props/specs/desk-lamp.md`)**: ativa a categoria `lighting-decor`; 4 arquétipos (`articulated-architect`, `classic-shade`, `mushroom-dome`, `banker`), 4 perfis de cúpula (`cone`, `cylinder`, `dome`, `banker-trough`), 3 bases (`round`, `weighted-square`, `clamp`), iluminação emissiva configurável (exportada em GLB e MTL `Ke`), 8 presets oficiais (incluindo `base-neutral`, `atompunk-cosmos-lamp` e `steampunk-edison-lamp`), conectores `desk-mount`/`light-origin` e validação semântica de equilíbrio.
+  - **Fogão (`appliances.stove`, classe `medium`, `docs/props/specs/stove.md`)**: 3 tipos de mesa (`gas`, `electric-coil`, `induction`), 4–6 bocas, cavidade interna real do forno com grade metálica, porta inferior articulada (`0°–85°`) com visor de vidro translúcido (`BLEND` em GLB), gaveta inferior e espelho traseiro opcionais, 8 presets oficiais (incluindo `base-neutral`, `atompunk-galley-range` e `steampunk-iron-hearth`), suportes `cooktop`/`oven-rack` e conectores `floor-anchor`/`wall-back`/`range-hood-alignment`.
+- **Integração V2 completa**: arquétipos estruturais (`src/model/design-styles/archetypes.ts`), matriz de compatibilidade e componentes reutilizáveis (`src/model/design-styles/registry.ts`), reparadores dedicados (`src/generators/repairs/furniture-repairs.ts`, `tech-repairs.ts`), catálogo (`src/model/catalog.ts`, enfileirando `furniture.bed`, `furniture.desk` e `lighting-decor.floor-lamp` como `planned`) e 3 novas suítes de testes (`tests/sofa.test.ts`, `tests/desk-lamp.test.ts`, `tests/stove.test.ts`).
+
+### Fixed
+- **Alinhamento da chaise em sofás (`src/generators/furniture/sofa/generate.ts`)**: ajustada a largura do deck e dos trilhos `metal-sled` em `chaise-left` e `chaise-right` para alinhar rente à almofada da chaise sem borda vazia lateral, preservando a extensão completa apenas para a parede de retorno em `sectional-l`.
+- **Otimização LOD1/LOD2 e tubulação Steampunk do fogão (`src/generators/appliances/stove/generate.ts`)**: curva planar em C na tubulação de cobre Steampunk eliminando faces invertidas e simplificação geométrica progressiva mantendo 6 bocas dentro dos tetos `LOD0 <= 12.000`, `LOD1 <= 5.000` e `LOD2 <= 1.500` em todas as representações.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **132/132 aprovados (25 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) validando `furniture.sofa` (`lounge-chaise-l`), `lighting-decor.desk-lamp` (`steampunk-edison-lamp`) e `appliances.stove` (`classic-4-burner-gas` com porta aberta a 45° e `atompunk-galley-range`): **0 erros de console e 0 warnings**.
+
+## [0.2.0-v2-orthogonal-architecture] — 2026-12-03
+
+### Added
+- **Refatoração Arquitetural V2 — Separação das 7 Dimensões Ortogonais (`refact-refs/PropCraft_Especificacao_Tecnica_Refatoracao.md` & `PropCraft_Contratos_34_Estilos_de_Design.md`)**:
+  - **Receita V2 (`RECIPE_SCHEMA_VERSION = 2`) e migração determinística V1→V2 (`src/model/assets/contract.ts`, `src/model/assets/migration.ts`, `src/model/assets/validation.ts`)**: substituição do campo legado `style` por `designStyle`, `artisticStyle`, `condition`, `structuralArchetype`, `designParameters`, `componentInstances`, `componentParameters` e `materialOverrides`. Receitas V1 migram determinísticamente (`retro-futurist` → `atompunk` + `realistic-pbr`, `steampunk` → `steampunk` + `realistic-pbr`, estilos puramente artísticos → `neutral` + representação correspondente); versões inválidas ou futuras são rejeitadas com diagnósticos didáticos em português.
+  - **Catálogo de 35 Estilos de Design (`src/model/design-styles/types.ts`, `contract.ts`, `registry.ts`)**: `neutral` + 34 estilos canônicos numerados com matriz conceitual (`C`/`A`/`N`), prioridade (`P1`/`P2`/`P3`) e folhas de referência; **apenas `neutral`, `atompunk` e `steampunk` marcados como `implemented`** e os demais 32 honestamente marcados como `planned`/`unsupported`.
+  - **Contratos de Arquétipos Estruturais (`src/model/archetypes/contract.ts`), Estados de Conservação (`src/model/conditions/contract.ts`: 4 implementados + 6 planejados) e Biblioteca de Componentes Reutilizáveis (`src/model/components/contract.ts`, `src/generators/components/builders.ts`)**: 7 componentes agnósticos de material (`gear`, `analog-dial`, `valve`, `tube`, `light-strip`, `perimeter-trim`, `pedestal-base`) integrados aos 12 geradores P0.
+  - **Composição Dinâmica de Schema Efetivo e Troca Transacional de Design (`src/core/parameters/compose-schema.ts`, `dependencies.ts`, `src/core/design-switch.ts`)**: ordenação topológica com detecção de ciclos e chaves duplicadas (`SCHEMA_DEPENDENCY_CYCLE`, `SCHEMA_DUPLICATE_KEY`), e `switchRecipeDesign` transacional com memória de sessão por `(familyId, designStyle)`, adaptação automática de arquétipos incompatíveis e preservação de dimensões compartilhadas, travas e overrides do usuário.
+  - **10 novos comandos headless no Registro Central (total: 39 comandos em `src/agent/commands.ts`)**: `design.list`, `design.describe`, `design.compatibility`, `archetype.list`, `component.list`, `component.describe`, `component.attach`, `component.remove`, `component.toggle`, `recipe.switchDesign`, `recipe.resolve`, `recipe.migrate`, `session.resetParameters` por escopo (`all`/`group`/`materials`/`design`) e enriquecimento de `asset.inspect` (`generationContext`, `internalSockets`, `assemblyPlan`).
+  - **Reparadores modulares por domínio (`src/generators/repairs/*.ts`)**: extração dos reparadores de randomização/normalização para módulos dedicados e delegação via `family.normalizePatch` removendo acoplamento de mesa em `src/agent/commands.ts`.
+  - **UI Dinâmica Ortogonal (`src/ui/studio/studio-shell.ts`, `src/ui/inspectors/inspector-panel.ts`, `src/ui/catalog/catalog-panel.ts`)**: seletores independentes de **Design** e **Representação** na barra superior (permitindo combinações como `Atompunk × Retrô PS1`), cartão dinâmico **Arquétipo e composição** (aba Geometria), cartão **Módulos do design** com toggles e sliders por componente (aba Estrutura) e seletor **Estado de conservação** + `Restaurar materiais` (aba Aparência).
+  - **Nova suíte de aceitação arquitetural `tests/refactoring-architecture.test.ts` (T01–T15)** e migração completa das 21 suítes existentes para Receita V2 (**117/117 testes aprovados em 22 suítes**).
+
+### Changed
+- **Desacoplamento do renderer de materiais e atualização incremental (`src/rendering/materials/material-library.ts`, `src/rendering/adapters/mesh-adapter.ts`, `src/rendering/viewport/studio-viewport.ts`, `src/generators/shared/material-resolver.ts`)**: removidas todas as ramificações por estilo de design em `material-library.ts`; `PartMaterialSpec` passou a declarar propriedades físicas explícitas (`clearcoat`, `envMapIntensity`, `bumpScaleFactor`), precedência garantida (`default < usuário < conservação < materialOverrides`) e atualizações somente-material reutilizam buffers de geometria in-place.
+
+### Fixed
+- **Acoplamento de curvatura em tubulações Steampunk (`src/generators/shared/steampunk.ts`, `src/generators/appliances/refrigerator/generate.ts`)**: limite defensivo do raio de dobra (`<= 42%` do menor segmento) prevenindo inversão de faces (`GEOM_WINDING_MISMATCH`) em qualquer raio configurado pelo usuário.
+- **Limites de altura e orçamento LOD0 sob Atompunk/Steampunk (`src/generators/furniture/cabinet/generate.ts`, `shelf/generate.ts`, `containers/bottle/generate.ts`, `src/model/design-styles/registry.ts`)**: recuo da projeção do friso perimetral cromado dentro de `heightMeters` e componentes opcionais da garrafa definidos como opt-in para respeitar `<= 4000 tris` em LOD0.
+- **Refinamento visual pós-inspeção WebGL (Round 1 → Round 2)**: substituídas cantoneiras retangulares flutuantes em tampos `rounded-rectangle` por cinta perimetral contínua aderente ao raio da borda (`src/generators/furniture/table/generate.ts`), e alinhadas as cores dos presets showcase iniciais (`modern-dining`, `classic-park`, `medieval-oak`) aos defaults canônicos das famílias para harmonização fiel de paleta ao alternar para `Atompunk` ou `Steampunk`.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **117/117 aprovados (22 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) em 2 rodadas validando combinações ortogonais (`Atompunk × PBR Estúdio`, `Atompunk × Retrô PS1`, `Steampunk × PBR Estúdio`), `Estado de conservação`, `Módulos do design`, `Arquétipo e composição` e troca round-trip: **0 erros de console e 0 warnings**.
+
 ## [0.1.15-steampunk-style] — 2026-12-01
 
 ### Added

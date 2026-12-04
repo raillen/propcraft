@@ -229,3 +229,90 @@ export function repairRefrigeratorCandidate(
       mat === 'metal-steel' || mat === 'metal-chrome' ? 0.85 : mat === 'metal-iron' ? 0.65 : 0.08;
   }
 }
+
+export function repairDeskLampCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const lampStyle =
+    candidate['lampStyle'] === 'classic-shade' ||
+    candidate['lampStyle'] === 'mushroom-dome' ||
+    candidate['lampStyle'] === 'banker'
+      ? candidate['lampStyle']
+      : 'articulated-architect';
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.48;
+  let baseR = typeof candidate['baseRadiusMeters'] === 'number' ? candidate['baseRadiusMeters'] : 0.095;
+  let shadeR = typeof candidate['shadeRadiusMeters'] === 'number' ? candidate['shadeRadiusMeters'] : 0.09;
+  let shadeH = typeof candidate['shadeHeightMeters'] === 'number' ? candidate['shadeHeightMeters'] : 0.15;
+  let reach = typeof candidate['armReachMeters'] === 'number' ? candidate['armReachMeters'] : 0.22;
+
+  if (shadeH > height * 0.55) {
+    if (!lockedSet.has('shadeHeightMeters')) {
+      shadeH = Math.max(0.07, Math.floor(height * 0.52 * 100) / 100);
+      candidate['shadeHeightMeters'] = shadeH;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.min(0.78, Math.ceil((shadeH / 0.53) * 100) / 100);
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (shadeR > height * 0.48) {
+    if (!lockedSet.has('shadeRadiusMeters')) {
+      shadeR = Math.max(0.05, Math.floor(height * 0.45 * 200) / 200);
+      candidate['shadeRadiusMeters'] = shadeR;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.min(0.78, Math.ceil((shadeR / 0.46) * 100) / 100);
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (lampStyle === 'articulated-architect') {
+    if (reach > height * 0.85) {
+      if (!lockedSet.has('armReachMeters')) {
+        reach = Math.max(0.08, Math.floor(height * 0.8 * 100) / 100);
+        candidate['armReachMeters'] = reach;
+      } else if (!lockedSet.has('heightMeters')) {
+        height = Math.min(0.78, Math.ceil((reach / 0.82) * 100) / 100);
+        candidate['heightMeters'] = height;
+      }
+    }
+    if (baseR < reach * 0.24) {
+      if (!lockedSet.has('baseRadiusMeters')) {
+        baseR = Math.min(0.16, Math.ceil((reach * 0.26) * 200) / 200);
+        candidate['baseRadiusMeters'] = baseR;
+      } else if (!lockedSet.has('armReachMeters')) {
+        reach = Math.max(0.0, Math.floor((baseR / 0.25) * 100) / 100);
+        candidate['armReachMeters'] = reach;
+      }
+    }
+  }
+}
+
+export function repairStoveCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let burnerCount = typeof candidate['burnerCount'] === 'number' ? Math.round(candidate['burnerCount']) : 4;
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.76;
+
+  if (burnerCount === 6 && width < 0.72) {
+    if (!lockedSet.has('widthMeters')) {
+      width = 0.76;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('burnerCount')) {
+      burnerCount = width >= 0.66 ? 5 : 4;
+      candidate['burnerCount'] = burnerCount;
+    }
+  }
+
+  if (burnerCount === 5 && width < 0.66) {
+    if (!lockedSet.has('widthMeters')) {
+      width = 0.68;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('burnerCount')) {
+      burnerCount = 4;
+      candidate['burnerCount'] = burnerCount;
+    }
+  }
+}
+

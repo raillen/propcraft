@@ -19,6 +19,9 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'street.street-light': 'Postes de Iluminação',
   'appliances.refrigerator': 'Geladeiras',
   'electronics.monitor': 'Monitores',
+  'furniture.sofa': 'Sofás',
+  'lighting-decor.desk-lamp': 'Luminárias de Mesa',
+  'appliances.stove': 'Fogões',
 };
 
 const ARM_SHORT_PT: Readonly<Record<string, string>> = {

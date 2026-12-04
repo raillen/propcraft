@@ -4,6 +4,7 @@ import { createStudioAgent } from '../src/agent/commands';
 import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
 import { exportAssetToObj } from '../src/export/asset-obj';
 import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
+import { generateStoveAsset } from '../src/generators/appliances/stove/generate';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
@@ -11,17 +12,22 @@ import { generateMonitorAsset } from '../src/generators/electronics/monitor/gene
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
+import { generateSofaAsset } from '../src/generators/furniture/sofa/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
+import { generateDeskLampAsset } from '../src/generators/lighting-decor/desk-lamp/generate';
 import {
   BARREL_FAMILY_DESCRIPTOR,
   BOTTLE_FAMILY_DESCRIPTOR,
   CABINET_FAMILY_DESCRIPTOR,
   CHAIR_FAMILY_DESCRIPTOR,
   CRATE_FAMILY_DESCRIPTOR,
+  DESK_LAMP_FAMILY_DESCRIPTOR,
   MONITOR_FAMILY_DESCRIPTOR,
   PARK_BENCH_FAMILY_DESCRIPTOR,
   REFRIGERATOR_FAMILY_DESCRIPTOR,
   SHELF_FAMILY_DESCRIPTOR,
+  SOFA_FAMILY_DESCRIPTOR,
+  STOVE_FAMILY_DESCRIPTOR,
   STREET_BIN_FAMILY_DESCRIPTOR,
   STREET_LIGHT_FAMILY_DESCRIPTOR,
   TABLE_FAMILY_DESCRIPTOR,
@@ -31,6 +37,7 @@ import { generateStreetBinAsset } from '../src/generators/street/street-bin/gene
 import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
 import type { AssetLod, AssetResult, ParameterRecord } from '../src/model/assets/contract';
 import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
+import { createDefaultStoveRecipe } from '../src/model/families/appliances/stove';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
@@ -38,7 +45,9 @@ import { createDefaultMonitorRecipe } from '../src/model/families/electronics/mo
 import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
 import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
+import { createDefaultSofaRecipe } from '../src/model/families/furniture/sofa';
 import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
+import { createDefaultDeskLampRecipe } from '../src/model/families/lighting-decor/desk-lamp';
 import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
 import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
 import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
@@ -183,11 +192,37 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
       });
     },
   },
+  {
+    id: 'furniture.sofa',
+    generate: (lod, seed = 'retro-sofa') => {
+      const base = createDefaultSofaRecipe(lod, seed);
+      return generateSofaAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 2000,
+  },
+  {
+    id: 'lighting-decor.desk-lamp',
+    generate: (lod, seed = 'retro-desk-lamp') => {
+      const base = createDefaultDeskLampRecipe(lod, seed);
+      return generateDeskLampAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'appliances.stove',
+    generate: (lod, seed = 'retro-stove') => {
+      const base = createDefaultStoveRecipe(lod, seed);
+      return generateStoveAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
 ];
 
 describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', () => {
-  it('generates all 12 P0 families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
-    assert.equal(RETRO_FAMILY_CASES.length, 12);
+  it('generates all 15 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
+    assert.equal(RETRO_FAMILY_CASES.length, 15);
 
     for (const entry of RETRO_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -264,6 +299,9 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
       STREET_LIGHT_FAMILY_DESCRIPTOR,
       REFRIGERATOR_FAMILY_DESCRIPTOR,
       MONITOR_FAMILY_DESCRIPTOR,
+      SOFA_FAMILY_DESCRIPTOR,
+      DESK_LAMP_FAMILY_DESCRIPTOR,
+      STOVE_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
       const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), designStyle: 'atompunk' as const };
@@ -330,8 +368,8 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
 
   it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 12);
-    assert.equal(ALL_PRESETS.length, 132);
+    assert.equal(implementedFamilies.length, 15);
+    assert.equal(ALL_PRESETS.length, 160);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

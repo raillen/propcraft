@@ -594,15 +594,15 @@ export function generateRefrigeratorAsset(
       mesh: mergeMeshes(brassParts),
     });
 
-    const pipeX = halfW + 0.022;
+    const pipeR = clamp(
+      readComponentParamNumber(recipe, 'steam-conduit', 'outerRadiusMeters', 0.013),
+      0.006,
+      0.028,
+    );
+    const pipeX = halfW + Math.max(0.028, pipeR * 2.2);
     const pipeBotY = footH + shellH * 0.16;
     const pipeTopY = footH + shellH * 0.84;
     if (isComponentInstanceEnabled(recipe, 'steam-conduit', true)) {
-      const pipeR = clamp(
-        readComponentParamNumber(recipe, 'steam-conduit', 'outerRadiusMeters', 0.013),
-        0.006,
-        0.028,
-      );
       builder.addPart({
         partId: 'shell-steampunk-pipe',
         parentId: 'shell',

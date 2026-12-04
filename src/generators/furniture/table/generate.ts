@@ -462,9 +462,13 @@ export function generateTableAsset(
       p.topShape === 'rectangle' ||
       p.topShape === 'square' ||
       p.topShape === 'rounded-rectangle';
+    const hasSharpCorners =
+      p.topShape === 'rectangle' ||
+      p.topShape === 'square' ||
+      (p.topShape === 'rounded-rectangle' && p.cornerRadiusMeters <= 0.012);
     const trimMeshes: MeshData[] = [];
 
-    if (isRectLike) {
+    if (hasSharpCorners) {
       trimMeshes.push(
         buildRivetedCornerBracketsMesh({
           widthMeters: p.widthMeters,
@@ -486,7 +490,7 @@ export function generateTableAsset(
           heightMeters: bandH,
           wallThicknessMeters: 0.004,
           shape: p.topShape,
-          cornerRadiusMeters: 0,
+          cornerRadiusMeters: p.topShape === 'rounded-rectangle' ? p.cornerRadiusMeters : 0,
           lod: recipe.lod,
           style,
           yBottomMeters: legHeightMeters + (p.topThicknessMeters - bandH) * 0.5,

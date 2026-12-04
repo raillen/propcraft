@@ -100,7 +100,15 @@ export function buildCushionLoftMesh(options: CushionLoftOptions): MeshData {
   }
 
   const maxCrown = Math.min(crownHeightMeters, thicknessMeters * 0.45);
-  const sideInset = Math.min(thicknessMeters * 0.28, Math.min(widthMeters, depthMeters) * 0.08);
+  const effectiveCornerR = Math.max(
+    0.006,
+    Math.min(cornerRadiusMeters, widthMeters * 0.46, depthMeters * 0.46),
+  );
+  const sideInset = Math.min(
+    thicknessMeters * 0.28,
+    Math.min(widthMeters, depthMeters) * 0.08,
+    effectiveCornerR * 0.85,
+  );
 
   // Loft profile stations along side wall: (yFrac, radialInset, normalRadial, normalY)
   const sideStations: readonly {

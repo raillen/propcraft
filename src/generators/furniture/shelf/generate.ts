@@ -394,15 +394,22 @@ export function generateShelfAsset(
     if (isRetroFuturist && lod < 2) {
       const bodyH = p.heightMeters - sideBottomY;
       if (isComponentInstanceEnabled(recipe, 'perimeter-trim', true)) {
-        const trimW = readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.007, uprightT * 0.34));
-        const trimD = readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.009);
+        const trimW = Math.max(
+          0.005,
+          Math.min(0.025, readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.007, uprightT * 0.34))),
+        );
+        const trimD = Math.max(
+          0.005,
+          Math.min(0.025, readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.009)),
+        );
         const trimProfile = readComponentParamString(recipe, 'perimeter-trim', 'profile', 'rounded') as 'flat' | 'rounded' | 'beveled';
+        const crownInset = trimW * 0.85;
         const frontBezel = translateMesh(
           buildPerimeterTrimComponent({
-            widthMeters: p.widthMeters,
-            spanMeters: bodyH,
-            trimThicknessMeters: Math.max(0.005, Math.min(0.025, trimW)),
-            trimDepthMeters: Math.max(0.005, Math.min(0.025, trimD)),
+            widthMeters: Math.max(0.06, p.widthMeters - crownInset),
+            spanMeters: Math.max(0.06, bodyH - crownInset),
+            trimThicknessMeters: trimW,
+            trimDepthMeters: trimD,
             cornerRadiusMeters: Math.min(0.05, uprightT * 1.4),
             profile: trimProfile,
             orientation: 'xy',

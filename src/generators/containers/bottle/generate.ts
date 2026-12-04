@@ -1031,7 +1031,7 @@ export function generateBottleAsset(
         slotWidthMeters: clamp(metrics.bodyRadius * 0.08, 0.0025, 0.0055),
         slotDepthMeters: 0.0035,
         withChromeSurround: false,
-        lod: recipe.lod,
+        lod: 2,
         style,
       });
       assembly.addPart({

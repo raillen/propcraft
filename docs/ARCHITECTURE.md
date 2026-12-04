@@ -27,21 +27,36 @@ propcraft/
     styles.css
     model/
       assets/
-        contract.ts         # Recipe, Metadata, Connector, LOD
+        contract.ts         # Recipe V2, Metadata, Connector, LOD, PartMaterialSpec
+        parameter-schema.ts # Schema declarativo, dependencias e políticas
+        migration.ts        # Migração determinística V1 -> V2
         seed.ts
         validation.ts
         compatibility.ts
+      design-styles/
+        types.ts            # Tipos folha acíclicos (DesignStyleId, overrides, instâncias)
+        contract.ts         # Contratos de estilo de design e matriz conceitual
+        registry.ts         # Catálogo de 35 designs (3 implementados + 32 planejados)
+      archetypes/
+        contract.ts         # Arquétipos estruturais por família e design
+      components/
+        contract.ts         # 7 contratos de componentes reutilizáveis agnósticos
+      conditions/
+        contract.ts         # 10 estados de conservação (4 implementados + 6 planejados)
       families/
         furniture/
           table.ts          # tipos, schema, defaults, constraints
         electronics/
       catalog.ts            # metadados declarativos
       presets.ts
+      saved-presets.ts
       settings.ts
       studio.ts
     core/
       geometry/             # vetores, curvas, mesh, perfis puros
+      parameters/           # compose-schema.ts + dependencies.ts (ordenação topológica)
       random/               # helpers de amostragem sem dependências
+      design-switch.ts      # Troca transacional de design com memória de sessão
       agent-api.ts          # contratos/registry injetável, sem UI ou geradores
       diagnostics.ts
     generators/
@@ -49,17 +64,22 @@ propcraft/
         panel.ts
         revolution.ts
         sweep.ts
+        loft.ts
         assembly.ts
+        material-resolver.ts # Precedência default < usuário < condição < slotOverride
+      components/
+        builders.ts         # Builders procedurais agnósticos dos 7 componentes
+      repairs/              # Reparadores e normalizadores modulares por domínio
       furniture/
         table/
           generate.ts
-          supports.ts       # extrair quando responsabilidade exigir
+          supports.ts
       electronics/
       registry.ts           # composição explícita de famílias
     rendering/
-      materials/
+      materials/            # PBR + texturas procedurais (zero condicionais de design)
       viewport/
-      adapters/             # conversão MeshData para Three.js, recursos GPU
+      adapters/             # conversão MeshData para Three.js + update incremental
     export/
       asset-glb.ts
       asset-obj.ts
@@ -73,9 +93,9 @@ propcraft/
       inspectors/
     agent/
       protocol.ts
-      commands.ts           # handlers compostos com registry e exportação
+      commands.ts           # 39 handlers compostos com registry e exportação
     assets/presets/
-  tests/                    # padrão *.test.ts na raiz inicialmente
+  tests/                    # 22 suítes *.test.ts (incl. T01–T15 em refactoring-architecture.test.ts)
   index.html
   package.json
   package-lock.json
@@ -83,7 +103,7 @@ propcraft/
   vite.config.ts
 ```
 
-Não crie diretórios vazios por antecipação. Use arquivos por responsabilidade; uma pasta por família quando houver mais de um módulo. Categorias de docs e código compartilham identificadores. Nenhum switch global gigante: registro explícito com descritores tipados, schema e função de geração. Carregar módulo sob demanda se houver benefício mensurado.
+Não crie diretórios vazios por antecipação. Use arquivos por responsabilidade; uma pasta por família quando houver mais de um módulo. Categorias de docs e código compartilham identificadores. Nenhum switch global gigante: registro explícito com descritores tipados, schema efetivo dinâmico e função de geração. Carregar módulo sob demanda se houver benefício mensurado.
 
 ## Fronteiras
 

@@ -26,6 +26,9 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'street.street-light',
   'appliances.refrigerator',
   'electronics.monitor',
+  'furniture.sofa',
+  'lighting-decor.desk-lamp',
+  'appliances.stove',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -66,6 +69,9 @@ function buildMatrixFromTuple(
     'street.park-bench': codes[9],
     'street.street-bin': codes[10],
     'street.street-light': codes[11],
+    'furniture.sofa': codes[0],
+    'lighting-decor.desk-lamp': codes[11],
+    'appliances.stove': codes[5],
   };
 }
 
@@ -175,6 +181,68 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { widthMeters: 0.012, depthMeters: 0.008, profile: 'rounded' },
         },
       ];
+    case 'furniture.sofa':
+      return [
+        {
+          instanceId: 'base-perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso perimetral da base',
+          attachmentId: 'base-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.014, depthMeters: 0.01, profile: 'rounded' },
+        },
+      ];
+    case 'lighting-decor.desk-lamp':
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicador luminoso da base',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'appliances.stove':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura frontal cromada',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.014, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores térmicos âmbar',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'containers.bottle':
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicador luminoso âmbar',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: false,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     default:
       return [
         {
@@ -205,6 +273,9 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'street.park-bench': 'metal',
     'street.street-bin': 'cylindrical',
     'street.street-light': 'globe',
+    'furniture.sofa': 'standard',
+    'lighting-decor.desk-lamp': 'mushroom-dome',
+    'appliances.stove': 'induction',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -330,6 +401,98 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { outerRadiusMeters: 0.014 },
         },
       ];
+    case 'furniture.sofa':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens laterais de latão',
+          attachmentId: 'side-flanks',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 14, pitchRadiusMeters: 0.08, thicknessMeters: 0.018 },
+        },
+      ];
+    case 'lighting-decor.desk-lamp':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem articulada do cotovelo',
+          attachmentId: 'arm-elbow',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.032, thicknessMeters: 0.008 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro compacto da base',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.022 },
+        },
+      ];
+    case 'appliances.stove':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de pressão da fornalha',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.036 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Volante de controle de vapor',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.052, spokeCount: 4 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.014 },
+        },
+      ];
+    case 'containers.bottle':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens de latão',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: false,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.028, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Micro-manômetro alquímico',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: false,
+          defaultParameters: { radiusMeters: 0.02 },
+        },
+      ];
     default:
       return [
         {
@@ -370,6 +533,9 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'street.park-bench': 'metal',
     'street.street-bin': 'cylindrical',
     'street.street-light': 'lantern',
+    'furniture.sofa': 'standard',
+    'lighting-decor.desk-lamp': 'articulated-architect',
+    'appliances.stove': 'gas',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

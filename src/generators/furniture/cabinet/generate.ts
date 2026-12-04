@@ -357,15 +357,22 @@ export function generateCabinetAsset(
     const bodyH = p.heightMeters - sideBottomY;
     const bezelCenterY = sideBottomY + bodyH * 0.5;
     if (isComponentInstanceEnabled(recipe, 'perimeter-trim', true)) {
-      const trimW = readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.008, t * 0.36));
-      const trimD = readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.01);
+      const trimW = Math.max(
+        0.005,
+        Math.min(0.025, readComponentParamNumber(recipe, 'perimeter-trim', 'widthMeters', Math.max(0.008, t * 0.36))),
+      );
+      const trimD = Math.max(
+        0.005,
+        Math.min(0.025, readComponentParamNumber(recipe, 'perimeter-trim', 'depthMeters', 0.01)),
+      );
       const trimProfile = readComponentParamString(recipe, 'perimeter-trim', 'profile', 'rounded') as 'flat' | 'rounded' | 'beveled';
+      const crownInset = trimW * 0.85;
       const frontBezel = translateMesh(
         buildPerimeterTrimComponent({
-          widthMeters: p.widthMeters,
-          spanMeters: bodyH,
-          trimThicknessMeters: Math.max(0.005, Math.min(0.025, trimW)),
-          trimDepthMeters: Math.max(0.005, Math.min(0.025, trimD)),
+          widthMeters: Math.max(0.06, p.widthMeters - crownInset),
+          spanMeters: Math.max(0.06, bodyH - crownInset),
+          trimThicknessMeters: trimW,
+          trimDepthMeters: trimD,
           cornerRadiusMeters: Math.max(0.004, Math.min(0.012, bevel * 2)),
           profile: trimProfile,
           orientation: 'xy',

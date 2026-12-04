@@ -431,3 +431,89 @@ export function repairCabinetCandidate(
     candidate['hardwareMetalness'] = mat === 'metal-chrome' ? 0.92 : isMetal ? 0.84 : 0.0;
   }
 }
+
+export function repairSofaCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const frameStyle =
+    candidate['frameStyle'] === 'chesterfield' ||
+    candidate['frameStyle'] === 'wood-frame' ||
+    candidate['frameStyle'] === 'wood-slatted' ||
+    candidate['frameStyle'] === 'bamboo'
+      ? candidate['frameStyle']
+      : 'upholstered';
+  if (frameStyle !== 'upholstered' && !lockedSet.has('layout')) {
+    candidate['layout'] = 'standard';
+  }
+  const layout =
+    frameStyle === 'upholstered' &&
+    (candidate['layout'] === 'chaise-left' ||
+      candidate['layout'] === 'chaise-right' ||
+      candidate['layout'] === 'sectional-l')
+      ? candidate['layout']
+      : 'standard';
+  if (frameStyle !== 'bamboo' && frameStyle !== 'wood-frame' && !lockedSet.has('hasCushions')) {
+    candidate['hasCushions'] = true;
+  }
+  let seatCount = typeof candidate['seatCount'] === 'number' ? Math.round(candidate['seatCount']) : 3;
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 2.1;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.9;
+  let seatH = typeof candidate['seatHeightMeters'] === 'number' ? candidate['seatHeightMeters'] : 0.44;
+  let backH = typeof candidate['backHeightMeters'] === 'number' ? candidate['backHeightMeters'] : 0.82;
+  let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.14;
+  const armStyle = typeof candidate['armStyle'] === 'string' ? candidate['armStyle'] : 'track';
+  let armW = armStyle === 'armless' ? 0 : typeof candidate['armWidthMeters'] === 'number' ? candidate['armWidthMeters'] : 0.15;
+
+  if (seatH < legH + 0.14) {
+    if (!lockedSet.has('legHeightMeters')) {
+      legH = Math.max(0.04, Math.floor((seatH - 0.15) * 100) / 100);
+      candidate['legHeightMeters'] = legH;
+    } else if (!lockedSet.has('seatHeightMeters')) {
+      seatH = Math.min(0.52, Math.ceil((legH + 0.15) * 100) / 100);
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+
+  if (backH < seatH + 0.24) {
+    if (!lockedSet.has('backHeightMeters')) {
+      backH = Math.min(1.05, Math.ceil((seatH + 0.26) * 50) / 50);
+      candidate['backHeightMeters'] = backH;
+    } else if (!lockedSet.has('seatHeightMeters')) {
+      seatH = Math.max(0.36, Math.floor((backH - 0.25) * 100) / 100);
+      candidate['seatHeightMeters'] = seatH;
+    }
+  }
+
+  if (armStyle !== 'armless' && (width - 2 * armW) / seatCount < 0.44 && !lockedSet.has('armWidthMeters')) {
+    const maxArmW = Math.floor(((width - seatCount * 0.44) / 2) * 100) / 100;
+    if (maxArmW >= 0.08) {
+      armW = Math.min(0.28, maxArmW);
+      candidate['armWidthMeters'] = armW;
+    }
+  }
+
+  while (seatCount > 2 && !lockedSet.has('seatCount') && (width - 2 * armW) / seatCount < 0.44) {
+    seatCount -= 1;
+    candidate['seatCount'] = seatCount;
+  }
+
+  if ((width - 2 * armW) / seatCount < 0.44 && !lockedSet.has('widthMeters')) {
+    width = Math.min(3.2, Math.ceil((seatCount * 0.46 + 2 * armW) * 20) / 20);
+    candidate['widthMeters'] = width;
+  }
+
+  if (layout !== 'standard') {
+    const curChaise =
+      typeof candidate['chaiseLengthMeters'] === 'number' ? candidate['chaiseLengthMeters'] : 1.55;
+    if (curChaise < depth + 0.25) {
+      if (!lockedSet.has('chaiseLengthMeters')) {
+        candidate['chaiseLengthMeters'] = Math.min(2.0, Math.ceil((depth + 0.3) * 20) / 20);
+      } else if (!lockedSet.has('depthMeters')) {
+        depth = Math.max(0.75, Math.floor((curChaise - 0.26) * 50) / 50);
+        candidate['depthMeters'] = depth;
+      }
+    }
+  }
+}
+

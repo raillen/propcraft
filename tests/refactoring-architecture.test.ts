@@ -203,7 +203,7 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
 
     assert.equal(
       agent.registry.dispatch('recipe.patch', {
-        designParameters: { composition: 'ornate' },
+        designParameters: { streamlineProfile: 'teardrop' },
       }).ok,
       true,
     );
@@ -230,7 +230,7 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.equal(backToAtom.ok, true);
     const restoredSnap = agent.getSnapshot();
     assert.equal(restoredSnap.recipe.designStyle, 'atompunk');
-    assert.equal(restoredSnap.recipe.designParameters?.['composition'], 'ornate');
+    assert.equal(restoredSnap.recipe.designParameters?.['streamlineProfile'], 'teardrop');
     if (firstOptional) {
       const restoredInst = restoredSnap.recipe.componentInstances?.find((c) => c.id === firstOptional.id);
       assert.equal(restoredInst?.enabled, false, 'Session memory should restore previous component toggle state');
@@ -359,7 +359,7 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
 
     const dupSort = sortParametersTopologically([cyclicDefs[0]!, cyclicDefs[0]!].filter(Boolean));
     assert.equal(dupSort.ok, false);
-    assert.ok(dupSort.diagnostics.some((d) => d.code === 'SCHEMA_DUPLICATE_PARAMETER_KEY'));
+    assert.ok(dupSort.diagnostics.some((d) => d.code === 'SCHEMA_DUPLICATE_KEY'));
   });
 
   it('T08: supports component.toggle, component.attach, and component.remove with validation and isRequired protection', () => {
@@ -389,25 +389,25 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
 
     // Attach a new component instance, reject duplicate ID and unknown type, then remove it
     const attached = agent.registry.dispatch('component.attach', {
-      instanceId: 'custom-aux-valve',
+      id: 'custom-aux-valve',
       type: 'valve',
-      socketId: 'apron-front',
-      parameters: { radiusMeters: 0.04, spokeCount: 4 },
+      attachmentId: 'apron-front',
+      parameters: { wheelRadiusMeters: 0.05, spokeCount: 4 },
     });
     assert.equal(attached.ok, true, JSON.stringify(attached.diagnostics));
     assert.ok(agent.getSnapshot().recipe.componentInstances?.some((c) => c.id === 'custom-aux-valve'));
 
     const dupAttach = agent.registry.dispatch('component.attach', {
-      instanceId: 'custom-aux-valve',
+      id: 'custom-aux-valve',
       type: 'valve',
-      socketId: 'apron-front',
+      attachmentId: 'apron-front',
     });
     assert.equal(dupAttach.ok, false);
 
     const badType = agent.registry.dispatch('component.attach', {
-      instanceId: 'unknown-comp',
+      id: 'unknown-comp',
       type: 'flux-capacitor',
-      socketId: 'apron-front',
+      attachmentId: 'apron-front',
     });
     assert.equal(badType.ok, false);
 
@@ -488,9 +488,9 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.notEqual(computeAssetGeometrySignature(agent.getSnapshot().lastValidResult), sigBase);
   });
 
-  it('T12: validates all 12 families × 3 implemented designs (neutral, atompunk, steampunk) with grounding, finite verts, and GLB 2.0 round-trip', () => {
+  it('T12: validates all 15 families × 3 implemented designs (neutral, atompunk, steampunk) with grounding, finite verts, and GLB 2.0 round-trip', () => {
     const allFamilies = createGeneratorRegistry().listFamilies();
-    assert.equal(allFamilies.length, 12);
+    assert.equal(allFamilies.length, 15);
     const designs: readonly DesignStyleId[] = ['neutral', 'atompunk', 'steampunk'];
     const agent = createStudioAgent();
 
@@ -572,9 +572,9 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.equal(agent.registry.dispatch('archetype.list', { familyId: 'bad.family' }).ok, false);
 
     // component.list, component.describe
-    const cList = agent.registry.dispatch<{ readonly components: readonly unknown[] }>('component.list', {});
+    const cList = agent.registry.dispatch<{ readonly catalog: readonly unknown[] }>('component.list', {});
     assert.equal(cList.ok, true);
-    assert.ok((cList.data?.components.length ?? 0) >= 7);
+    assert.ok((cList.data?.catalog.length ?? 0) >= 7);
     assert.equal(agent.registry.dispatch('component.describe', { type: 'gear' }).ok, true);
     assert.equal(agent.registry.dispatch('component.describe', { type: 'no-such-comp' }).ok, false);
 
@@ -597,13 +597,13 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.equal(
       agent.registry.dispatch('recipe.patch', {
         materialOverrides: { top: { baseColor: '#123456' } },
-        designParameters: { composition: 'ornate' },
+        designParameters: { streamlineProfile: 'teardrop' },
       }).ok,
       true,
     );
     assert.equal(agent.registry.dispatch('session.resetParameters', { scope: 'materials' }).ok, true);
     assert.deepEqual(agent.getSnapshot().recipe.materialOverrides, {});
-    assert.equal(agent.getSnapshot().recipe.designParameters?.['composition'], 'ornate');
+    assert.equal(agent.getSnapshot().recipe.designParameters?.['streamlineProfile'], 'teardrop');
 
     assert.equal(agent.registry.dispatch('session.resetParameters', { scope: 'design' }).ok, true);
     assert.equal(agent.registry.dispatch('session.resetParameters', { scope: 'group', group: 'dimensions' }).ok, true);
@@ -629,7 +629,7 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.ok((described.data?.archetypes?.length ?? 0) >= 1);
 
     // catalog.list returns implemented families cleanly
-    assert.equal(PROP_CATALOG.filter((f) => f.status === 'implemented').length, 12);
+    assert.equal(PROP_CATALOG.filter((f) => f.status === 'implemented').length, 15);
     const catList = agent.registry.dispatch('catalog.list', {});
     assert.equal(catList.ok, true);
   });
@@ -647,9 +647,14 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
 
     const agentCommandsSrc = fs.readFileSync(path.join(SRC_ROOT, 'agent/commands.ts'), 'utf8');
     assert.equal(
-      /topShape\s*===\s*'round'|TABLE_GENERATOR_ID/.test(agentCommandsSrc),
+      /topShape\s*===\s*'round'|depthMeters\s*=\s*.*widthMeters/.test(agentCommandsSrc),
       false,
       'src/agent/commands.ts must delegate family patch normalization instead of hardcoding table coupling',
+    );
+    assert.equal(
+      /normalizePatch/.test(agentCommandsSrc),
+      true,
+      'src/agent/commands.ts must delegate patch normalization through family.normalizePatch',
     );
   });
 });

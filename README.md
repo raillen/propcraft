@@ -2,27 +2,28 @@
 
 Estúdio web para gerar props 3D procedurais, modulares, determinísticos e exportáveis, complementando [PolyCraft](https://github.com/raillen/polycraft) (edifícios) e [FloraGen](https://github.com/raillen/flora-gen) (vegetação).
 
-## Estado atual (P0 concluída)
+## Estado atual (P0 + Refatoração Arquitetural V2 + Onda P1.1 concluídos)
 
 - **Implementado e validado**:
   - Fundação técnica: Vite 6 + TypeScript estrito (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) + Three.js + Tailwind CSS v4.
+  - **Arquitetura Ortogonal V2 (`RECIPE_SCHEMA_VERSION = 2`)** com separação das **7 dimensões**: Família (15 implementadas em 6 categorias ativas), Arquétipo Estrutural, **Estilo de Design** (`neutral` + 34 estilos canônicos no catálogo: **3 implementados** — `neutral`, `atompunk` e `steampunk` — e 32 registrados como `planned`), Componentes Reutilizáveis (7 contratos agnósticos de material), Overrides de Material (precedência explícita do usuário), **Estado de Conservação** (`factory-new`, `used`, `worn`, `corroded` implementados + 6 planejados) e **Estilo Artístico / Representação** (`realistic-pbr`, `stylized-hq`, `cartoon-cozy`, `retro-ps1` implementados + 3 planejados) + LOD.
+  - Migração determinística V1→V2 (`retro-futurist` → `atompunk`, `steampunk` → `steampunk`, estilos puramente artísticos → `neutral`), composição dinâmica de schema efetivo (`composeEffectiveSchema` + ordenação topológica) e troca transacional de design (`recipe.switchDesign`) com memória de sessão.
   - Motores geométricos reutilizáveis: **Panel Engine**, **Bevel Engine**, **Revolution Engine**, **Sweep Engine**, **Loft Engine** e **Assembly Engine**.
-  - **12 famílias P0 completas** (**132 presets oficiais**, LOD0–2): `furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator` e `electronics.monitor`.
-  - Estilos artísticos oficiais: **6 implementados** (`realistic-pbr`, `stylized-hq`, `cartoon-cozy`, `retro-ps1`, `retro-futurist` e `steampunk` — estilo vitoriano em latão, cobre, mogno, ferro fundido, engrenagens, manômetros e válvulas Edison nas 12 famílias P0, com 1 modelo pronto retrofuturista e 1 modelo pronto steampunk por categoria) e 3 estilos adicionais planejados.
-  - Biblioteca procedural compartilhada de **20 materiais PBR** com geração de texturas `CanvasTexture` em memória, quantização PS1 RGB555 e descarte de GPU.
-  - Registro central de **29 comandos headless** (`src/core/agent-api.ts` + `src/agent/commands.ts`) e adaptador stdio fino (`scripts/mcp-bridge.ts`).
-  - Exportação real validada: **GLB 2.0** (escritor binário headless + round-trip), **OBJ + MTL**, **JSON versionado** (receitas e presets salvos do usuário) e **HTML autônomo** (WebGL interativo zero-CDN).
+  - **15 famílias completas** (**160 presets oficiais**, LOD0–2): `furniture.table`, `containers.barrel`, `furniture.chair`, `containers.crate`, `containers.bottle`, `furniture.shelf`, `furniture.cabinet`, `street.park-bench`, `street.street-bin`, `street.street-light`, `appliances.refrigerator`, `electronics.monitor`, `furniture.sofa`, `lighting-decor.desk-lamp` e `appliances.stove`.
+  - Biblioteca procedural compartilhada de **20 materiais PBR** com atualização incremental in-place para edições somente-material, texturas `CanvasTexture` em memória, quantização PS1 RGB555 e descarte de GPU — desacoplada de condicionais de design.
+  - Registro central de **39 comandos headless** (`src/core/agent-api.ts` + `src/agent/commands.ts`, incluindo `design.*`, `archetype.list`, `component.*`, `recipe.switchDesign`, `recipe.resolve`, `recipe.migrate` e `session.resetParameters` por escopo) e adaptador stdio fino (`scripts/mcp-bridge.ts`).
+  - Exportação real validada: **GLB 2.0** (escritor binário headless + round-trip), **OBJ + MTL**, **JSON versionado V2** (receitas e presets salvos do usuário com suporte a migração V1) e **HTML autônomo** (WebGL interativo zero-CDN).
   - Workflow estático de GitHub Pages em `.github/workflows/ci-pages.yml` (`base: './'`).
-- **Próximas etapas (antes da P1)**:
-  - **Novos estilos artísticos universais**: dar sequência aos demais estilos planejados para todas as 12 famílias P0 existentes (estendendo cada estilo aprovado — incluindo `retro-futurist` e `steampunk` — como requisito base para todas as novas famílias P1–P3).
-  - Após a consolidação dos novos estilos, avançar para as famílias P1–P3 do catálogo (`furniture.sofa`, `lighting-decor.desk-lamp`, `appliances.stove` e demais categorias).
+- **Próximas etapas**:
+  - Implementar progressivamente os estilos de design priorizados (`P1` do catálogo de 34 designs, ex.: `cyberpunk`, `solarpunk`, `cassette-futurism`, `clean-futurism`, `industrial-sci-fi`, `art-deco`, `industrial`, `medieval`) sobre o contrato V2 de arquétipos e componentes reutilizáveis.
+  - Avançar para as próximas famílias P1 do catálogo (`furniture.bed`, `furniture.desk`, `lighting-decor.floor-lamp`), estilos artísticos adicionais (`realistic-low-poly`, `hand-painted`, `toon-fantasy`) e estados de conservação planejados.
 
 ## Comandos
 
 ```bash
 npm install          # Instala dependências
 npm run dev          # Inicia servidor de desenvolvimento em http://localhost:3000
-npm test             # Executa suíte automatizada (102 testes em 21 suítes)
+npm test             # Executa suíte automatizada (132 testes em 25 suítes)
 npm run typecheck    # Valida TypeScript estrito (tsc --noEmit)
 npm run build        # Compila bundle estático de produção em dist/
 npm run preview      # Pré-visualiza dist/ localmente

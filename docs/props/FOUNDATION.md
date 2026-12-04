@@ -11,12 +11,19 @@ type VectorTuple = readonly [number, number, number];
 type AssetLod = 0 | 1 | 2;
 type ConnectorType = 'linear' | 'surface' | 'socket' | 'corner' | 'stack' | 'path';
 interface AssetRecipe<Parameters> {
-  schemaVersion: number;
+  schemaVersion: 2;
   generatorId: string;
   generatorVersion: number;
   seed: string;
-  style: string;
+  designStyle: DesignStyleId;
+  artisticStyle: ArtisticStyleId;
+  condition: AssetConditionId;
   lod: AssetLod;
+  structuralArchetype?: string;
+  designParameters?: ParameterRecord;
+  componentInstances?: readonly ComponentInstanceDescriptor[];
+  componentParameters?: Readonly<Record<string, ParameterRecord>>;
+  materialOverrides?: Readonly<Record<string, MaterialSlotOverride>>;
   parameters: Parameters;
 }
 interface AssetConnector {
@@ -69,7 +76,7 @@ Pipeline: preset → overrides explícitos → sortear não travados na ordem da
 
 ## Aparência, LOD e performance
 
-PBR Studio (`realistic-pbr`), Stylized HQ (`stylized-hq`), Cartoon Cozy (`cartoon-cozy`), Retro PS1 (`retro-ps1`), Retrofuturista (`retro-futurist`) e Steampunk (`steampunk`, biblioteca compartilhada em `src/generators/shared/steampunk.ts`) estão implementados; estilos adicionais (`realistic-low-poly`, `hand-painted`, `toon-fantasy` e novos estilos priorizados antes da P1) são planejados sem estilos proibidos (`voxel`/`faceted`). Cada estilo ajusta geometria/chanfro, paleta, materiais, textura, shader/iluminação e LOD por contrato — não apenas filtro — e, uma vez implementado, aplica-se universalmente a todas as famílias já existentes e a todas as novas famílias criadas a partir daí. Metalness/roughness coerentes, mapas em espaço correto; madeira segue direção da peça; desgaste em quinas e contatos. Vidro e emissivos com fallback para formatos limitados. Sem marcas e imagens sem licença.
+As dimensões de aparência são estritamente ortogonais em Receita V2: **Estilo de Design** (`neutral` + 34 estilos canônicos no catálogo — `neutral`, `atompunk` e `steampunk` implementados; 32 planejados), **Estilo Artístico / Representação** (`realistic-pbr`, `stylized-hq`, `cartoon-cozy`, `retro-ps1` implementados; `realistic-low-poly`, `hand-painted`, `toon-fantasy` planejados; sem estilos proibidos `voxel`/`faceted`) e **Estado de Conservação** (`factory-new`, `used`, `worn`, `corroded` implementados; 6 planejados). Qualquer design implementado combina livremente com qualquer representação e conservação implementados (ex.: `atompunk × retro-ps1 × worn`), com precedência explícita `default < parâmetro do usuário < conservação < materialOverrides`. Metalness/roughness coerentes, mapas em espaço correto; madeira segue direção da peça; desgaste em quinas e contatos. Vidro e emissivos com fallback para formatos limitados. Sem marcas e imagens sem licença.
 
 | Classe | LOD0 triângulos | LOD1 | LOD2 | Draw calls LOD0 |
 |---|---:|---:|---:|---:|

@@ -11,6 +11,10 @@ import {
   REFRIGERATOR_PRESETS,
 } from './families/appliances/refrigerator';
 import {
+  STOVE_GENERATOR_ID,
+  STOVE_PRESETS,
+} from './families/appliances/stove';
+import {
   BARREL_GENERATOR_ID,
   BARREL_PRESETS,
 } from './families/containers/barrel';
@@ -39,9 +43,17 @@ import {
   SHELF_PRESETS,
 } from './families/furniture/shelf';
 import {
+  SOFA_GENERATOR_ID,
+  SOFA_PRESETS,
+} from './families/furniture/sofa';
+import {
   TABLE_GENERATOR_ID,
   TABLE_PRESETS,
 } from './families/furniture/table';
+import {
+  DESK_LAMP_GENERATOR_ID,
+  DESK_LAMP_PRESETS,
+} from './families/lighting-decor/desk-lamp';
 import {
   PARK_BENCH_GENERATOR_ID,
   PARK_BENCH_PRESETS,
@@ -141,6 +153,9 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(STREET_LIGHT_GENERATOR_ID, STREET_LIGHT_PRESETS),
   ...mapFamilyPresets(REFRIGERATOR_GENERATOR_ID, REFRIGERATOR_PRESETS),
   ...mapFamilyPresets(MONITOR_GENERATOR_ID, MONITOR_PRESETS),
+  ...mapFamilyPresets(SOFA_GENERATOR_ID, SOFA_PRESETS),
+  ...mapFamilyPresets(DESK_LAMP_GENERATOR_ID, DESK_LAMP_PRESETS),
+  ...mapFamilyPresets(STOVE_GENERATOR_ID, STOVE_PRESETS),
 ];
 
 export function listPresetsForFamily(

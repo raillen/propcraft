@@ -383,6 +383,117 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { headStyle: 'globe' },
     },
   ],
+  'furniture.sofa': [
+    {
+      id: 'standard',
+      familyId: 'furniture.sofa',
+      label: 'Estofado reto',
+      description: 'Sofá linear estofado de 2 a 4 lugares com assento simétrico.',
+      parameterSync: { frameStyle: 'upholstered', layout: 'standard' },
+    },
+    {
+      id: 'chaise-left',
+      familyId: 'furniture.sofa',
+      label: 'Chaise esquerda',
+      description: 'Extensão alongada de descanso no módulo esquerdo.',
+      parameterSync: { frameStyle: 'upholstered', layout: 'chaise-left' },
+    },
+    {
+      id: 'chaise-right',
+      familyId: 'furniture.sofa',
+      label: 'Chaise direita',
+      description: 'Extensão alongada de descanso no módulo direito.',
+      parameterSync: { frameStyle: 'upholstered', layout: 'chaise-right' },
+    },
+    {
+      id: 'sectional-l',
+      familyId: 'furniture.sofa',
+      label: 'Seccional em L',
+      description: 'Módulo de canto em L com encosto envolvente lateral.',
+      parameterSync: { frameStyle: 'upholstered', layout: 'sectional-l' },
+    },
+    {
+      id: 'chesterfield',
+      familyId: 'furniture.sofa',
+      label: 'Clássico Chesterfield',
+      description: 'Braços e encosto enrolados na mesma altura com capitonê e tachas.',
+      parameterSync: { frameStyle: 'chesterfield', layout: 'standard', armStyle: 'rolled', backStyle: 'tight-tufted' },
+    },
+    {
+      id: 'wood-frame',
+      familyId: 'furniture.sofa',
+      label: 'Madeira torneada',
+      description: 'Estrutura de madeira aparente com pés/montantes torneados e braços vazados.',
+      parameterSync: { frameStyle: 'wood-frame', layout: 'standard' },
+    },
+    {
+      id: 'wood-slatted',
+      familyId: 'furniture.sofa',
+      label: 'Futon madeira ripada',
+      description: 'Saia e laterais curvas em ripas verticais de madeira com futon capitonado.',
+      parameterSync: { frameStyle: 'wood-slatted', layout: 'standard' },
+    },
+    {
+      id: 'bamboo',
+      familyId: 'furniture.sofa',
+      label: 'Bambu natural',
+      description: 'Estrutura tubular de bambu com nós aparentes, balaustres e amarrações.',
+      parameterSync: { frameStyle: 'bamboo', layout: 'standard' },
+    },
+  ],
+  'lighting-decor.desk-lamp': [
+    {
+      id: 'articulated-architect',
+      familyId: 'lighting-decor.desk-lamp',
+      label: 'Arquiteto articulada',
+      description: 'Braço duplo articulado com articulação de cotovelo e cabeça inclinável.',
+      parameterSync: { lampStyle: 'articulated-architect', shadeShape: 'cone' },
+    },
+    {
+      id: 'classic-shade',
+      familyId: 'lighting-decor.desk-lamp',
+      label: 'Abajur clássico',
+      description: 'Base torneada ou cerâmica com cúpula central tradicional.',
+      parameterSync: { lampStyle: 'classic-shade', shadeShape: 'cone' },
+    },
+    {
+      id: 'mushroom-dome',
+      familyId: 'lighting-decor.desk-lamp',
+      label: 'Cogumelo / Domo',
+      description: 'Haste escultural afunilada sob cúpula hemisférica contínua.',
+      parameterSync: { lampStyle: 'mushroom-dome', shadeShape: 'dome' },
+    },
+    {
+      id: 'banker',
+      familyId: 'lighting-decor.desk-lamp',
+      label: 'Banqueiro / Biblioteca',
+      description: 'Calha horizontal basculante sobre suporte de mesa clássico.',
+      parameterSync: { lampStyle: 'banker', shadeShape: 'banker-trough' },
+    },
+  ],
+  'appliances.stove': [
+    {
+      id: 'gas',
+      familyId: 'appliances.stove',
+      label: 'Queimadores a gás',
+      description: 'Mesa rebaixada com queimadores e trempes de ferro fundido.',
+      parameterSync: { cooktopType: 'gas' },
+    },
+    {
+      id: 'electric-coil',
+      familyId: 'appliances.stove',
+      label: 'Espirais elétricas',
+      description: 'Bocas com resistências helicoidais concêntricas.',
+      parameterSync: { cooktopType: 'electric-coil' },
+    },
+    {
+      id: 'induction',
+      familyId: 'appliances.stove',
+      label: 'Indução vitrocerâmica',
+      description: 'Tampo plano liso de vidro cerâmico com zonas marcadas.',
+      parameterSync: { cooktopType: 'induction' },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -473,6 +584,22 @@ export function inferStructuralArchetype(
     case 'street.street-light': {
       const headStyle = readStr('headStyle') ?? 'led';
       return findArchetypeDescriptor(familyId, headStyle)?.id ?? 'led';
+    }
+    case 'furniture.sofa': {
+      const frameStyle = readStr('frameStyle') ?? 'upholstered';
+      if (frameStyle !== 'upholstered') {
+        return findArchetypeDescriptor(familyId, frameStyle)?.id ?? 'standard';
+      }
+      const layout = readStr('layout') ?? 'standard';
+      return findArchetypeDescriptor(familyId, layout)?.id ?? 'standard';
+    }
+    case 'lighting-decor.desk-lamp': {
+      const lampStyle = readStr('lampStyle') ?? 'articulated-architect';
+      return findArchetypeDescriptor(familyId, lampStyle)?.id ?? 'articulated-architect';
+    }
+    case 'appliances.stove': {
+      const cooktopType = readStr('cooktopType') ?? 'gas';
+      return findArchetypeDescriptor(familyId, cooktopType)?.id ?? 'gas';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

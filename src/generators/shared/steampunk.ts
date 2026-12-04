@@ -553,9 +553,23 @@ export interface SteamPipeRunOptions {
  */
 export function buildSteamPipeRunMesh(options: SteamPipeRunOptions): MeshData {
   const { points, pipeRadiusMeters: r, lod, style } = options;
+  let minSegLen = Infinity;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) continue;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (len > 1e-6 && len < minSegLen) {
+      minSegLen = len;
+    }
+  }
+  const requestedBend = options.bendRadiusMeters ?? Math.max(0.015, r * 2.4);
+  const safeBend = Number.isFinite(minSegLen)
+    ? Math.min(requestedBend, Math.max(0.002, minSegLen * 0.42))
+    : requestedBend;
   const path = buildFilletedPolyline({
     points,
-    bendRadiusMeters: options.bendRadiusMeters ?? Math.max(0.015, r * 2.4),
+    bendRadiusMeters: safeBend,
     segmentsPerBend: lod === 0 ? 4 : 2,
   });
   const parts: MeshData[] = [
