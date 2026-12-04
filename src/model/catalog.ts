@@ -4,12 +4,15 @@ import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/contai
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
 import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
+import { BED_GENERATOR_ID, BED_GENERATOR_VERSION } from './families/furniture/bed';
 import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
+import { DESK_GENERATOR_ID, DESK_GENERATOR_VERSION } from './families/furniture/desk';
 import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furniture/shelf';
 import { SOFA_GENERATOR_ID, SOFA_GENERATOR_VERSION } from './families/furniture/sofa';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
 import { DESK_LAMP_GENERATOR_ID, DESK_LAMP_GENERATOR_VERSION } from './families/lighting-decor/desk-lamp';
+import { FLOOR_LAMP_GENERATOR_ID, FLOOR_LAMP_GENERATOR_VERSION } from './families/lighting-decor/floor-lamp';
 import { PARK_BENCH_GENERATOR_ID, PARK_BENCH_GENERATOR_VERSION } from './families/street/park-bench';
 import { STREET_BIN_GENERATOR_ID, STREET_BIN_GENERATOR_VERSION } from './families/street/street-bin';
 import { STREET_LIGHT_GENERATOR_ID, STREET_LIGHT_GENERATOR_VERSION } from './families/street/street-light';
@@ -232,33 +235,63 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.bed',
+    id: BED_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Bed',
-    summary: 'Planned P1: parametric bed frame with headboard, lofted mattress, pillows, and side rails.',
-    generatorVersion: 1,
+    summary: 'Parametric bed supporting single, double/queen, low platform, and two-tier bunk layouts with 5 headboard styles, lofted mattress and pillows, folded blanket, and grounded bunk ladder.',
+    generatorVersion: BED_GENERATOR_VERSION,
     budgetClass: 'complex',
     engines: ['panel', 'loft', 'assembly'],
-    status: 'planned',
+    status: 'implemented',
   },
   {
-    id: 'furniture.desk',
+    id: DESK_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Desk',
-    summary: 'Planned P1: workstation desk with drawer pedestals, modesty panel, and cable grommets.',
-    generatorVersion: 1,
+    summary: 'Workstation desk with open four-leg, single/double drawer pedestals (with articulated top drawer), architect trestle, and L-shaped corner layouts, modesty panel, grommets, and monitor riser.',
+    generatorVersion: DESK_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: FLOOR_LAMP_GENERATOR_ID,
+    categoryId: 'lighting-decor',
+    name: 'Floor Lamp',
+    summary: 'Standing floor lamp with sweeping arc, classic column, sculptural tripod, and uplight torchiere archetypes, 4 shade profiles, counterweight plinth, and calibrated emissive light core.',
+    generatorVersion: FLOOR_LAMP_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: 'furniture.stool',
+    categoryId: 'furniture',
+    name: 'Stool',
+    summary: 'Planned P1: bar, counter, and workshop stool with 3-4 legs or swivel pedestal, footrest ring, and round/saddle seat.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['revolution', 'panel', 'assembly'],
     status: 'planned',
   },
   {
-    id: 'lighting-decor.floor-lamp',
-    categoryId: 'lighting-decor',
-    name: 'Floor Lamp',
-    summary: 'Planned P1: standing floor lamp with weighted base, tall stem or arc arm, and emissive shade.',
+    id: 'furniture.armchair',
+    categoryId: 'furniture',
+    name: 'Armchair',
+    summary: 'Planned P1: lounge, wingback, and club armchair with lofted seat/back cushions, sculpted arms, and tapered/bun feet.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['loft', 'panel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'furniture.nightstand',
+    categoryId: 'furniture',
+    name: 'Nightstand',
+    summary: 'Planned P1: bedside table with 1-3 sliding drawers, open cubby shelf, recessed plinth or legs, and top surface.',
     generatorVersion: 1,
     budgetClass: 'simple',
-    engines: ['revolution', 'sweep', 'assembly'],
+    engines: ['panel', 'bevel', 'assembly'],
     status: 'planned',
   },
 ] as const;

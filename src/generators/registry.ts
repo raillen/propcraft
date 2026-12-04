@@ -109,6 +109,24 @@ import {
   type TableParameters,
 } from '../model/families/furniture/table';
 import {
+  BED_DEFAULT_PARAMETERS,
+  BED_GENERATOR_ID,
+  BED_GENERATOR_VERSION,
+  BED_PARAMETER_SCHEMA,
+  createDefaultBedRecipe,
+  validateBedSemantics,
+  type BedParameters,
+} from '../model/families/furniture/bed';
+import {
+  DESK_DEFAULT_PARAMETERS,
+  DESK_GENERATOR_ID,
+  DESK_GENERATOR_VERSION,
+  DESK_PARAMETER_SCHEMA,
+  createDefaultDeskRecipe,
+  validateDeskSemantics,
+  type DeskParameters,
+} from '../model/families/furniture/desk';
+import {
   DESK_LAMP_DEFAULT_PARAMETERS,
   DESK_LAMP_GENERATOR_ID,
   DESK_LAMP_GENERATOR_VERSION,
@@ -117,6 +135,15 @@ import {
   validateDeskLampSemantics,
   type DeskLampParameters,
 } from '../model/families/lighting-decor/desk-lamp';
+import {
+  FLOOR_LAMP_DEFAULT_PARAMETERS,
+  FLOOR_LAMP_GENERATOR_ID,
+  FLOOR_LAMP_GENERATOR_VERSION,
+  FLOOR_LAMP_PARAMETER_SCHEMA,
+  createDefaultFloorLampRecipe,
+  validateFloorLampSemantics,
+  type FloorLampParameters,
+} from '../model/families/lighting-decor/floor-lamp';
 import {
   PARK_BENCH_DEFAULT_PARAMETERS,
   PARK_BENCH_GENERATOR_ID,
@@ -150,12 +177,15 @@ import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
 import { generateMonitorAsset } from './electronics/monitor/generate';
+import { generateBedAsset } from './furniture/bed/generate';
 import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
+import { generateDeskAsset } from './furniture/desk/generate';
 import { generateShelfAsset } from './furniture/shelf/generate';
 import { generateSofaAsset } from './furniture/sofa/generate';
 import { generateTableAsset } from './furniture/table/generate';
 import { generateDeskLampAsset } from './lighting-decor/desk-lamp/generate';
+import { generateFloorLampAsset } from './lighting-decor/floor-lamp/generate';
 import {
   repairBarrelCandidate,
   repairBottleCandidate,
@@ -163,8 +193,10 @@ import {
 } from './repairs/containers-repairs';
 import {
   normalizeTablePatch,
+  repairBedCandidate,
   repairCabinetCandidate,
   repairChairCandidate,
+  repairDeskCandidate,
   repairShelfCandidate,
   repairSofaCandidate,
   repairTableCandidate,
@@ -176,6 +208,7 @@ import {
 } from './repairs/street-repairs';
 import {
   repairDeskLampCandidate,
+  repairFloorLampCandidate,
   repairMonitorCandidate,
   repairRefrigeratorCandidate,
   repairStoveCandidate,
@@ -458,6 +491,42 @@ export const STOVE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<StoveParameters>({
   generate: generateStoveAsset,
 });
 
+export const BED_FAMILY_DESCRIPTOR = buildFamilyDescriptor<BedParameters>({
+  id: BED_GENERATOR_ID,
+  version: BED_GENERATOR_VERSION,
+  name: 'Bed',
+  schema: BED_PARAMETER_SCHEMA,
+  defaultParameters: BED_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultBedRecipe,
+  validateSemantics: validateBedSemantics,
+  repairCandidate: repairBedCandidate,
+  generate: generateBedAsset,
+});
+
+export const DESK_FAMILY_DESCRIPTOR = buildFamilyDescriptor<DeskParameters>({
+  id: DESK_GENERATOR_ID,
+  version: DESK_GENERATOR_VERSION,
+  name: 'Desk',
+  schema: DESK_PARAMETER_SCHEMA,
+  defaultParameters: DESK_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultDeskRecipe,
+  validateSemantics: validateDeskSemantics,
+  repairCandidate: repairDeskCandidate,
+  generate: generateDeskAsset,
+});
+
+export const FLOOR_LAMP_FAMILY_DESCRIPTOR = buildFamilyDescriptor<FloorLampParameters>({
+  id: FLOOR_LAMP_GENERATOR_ID,
+  version: FLOOR_LAMP_GENERATOR_VERSION,
+  name: 'Floor Lamp',
+  schema: FLOOR_LAMP_PARAMETER_SCHEMA,
+  defaultParameters: FLOOR_LAMP_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultFloorLampRecipe,
+  validateSemantics: validateFloorLampSemantics,
+  repairCandidate: repairFloorLampCandidate,
+  generate: generateFloorLampAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -490,6 +559,12 @@ export function createGeneratorRegistry(): GeneratorRegistry {
       DESK_LAMP_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
     [STOVE_FAMILY_DESCRIPTOR.id, STOVE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [BED_FAMILY_DESCRIPTOR.id, BED_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [DESK_FAMILY_DESCRIPTOR.id, DESK_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
+    [
+      FLOOR_LAMP_FAMILY_DESCRIPTOR.id,
+      FLOOR_LAMP_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
   ]);
 
   return {

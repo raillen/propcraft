@@ -494,6 +494,110 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { cooktopType: 'induction' },
     },
   ],
+  'furniture.bed': [
+    {
+      id: 'double',
+      familyId: 'furniture.bed',
+      label: 'Casal / Queen',
+      description: 'Estrutura de cama ampla apoiada em 4 pés com estrado ripado e cabeceira.',
+      parameterSync: { bedLayout: 'double' },
+    },
+    {
+      id: 'single',
+      familyId: 'furniture.bed',
+      label: 'Solteiro',
+      description: 'Cama individual compacta com estrado elevado e cabeceira configurável.',
+      parameterSync: { bedLayout: 'single' },
+    },
+    {
+      id: 'platform',
+      familyId: 'furniture.bed',
+      label: 'Plataforma baixa',
+      description: 'Base plataforma rente ao piso com moldura perimetral e zócalo recuado.',
+      parameterSync: { bedLayout: 'platform' },
+    },
+    {
+      id: 'bunk',
+      familyId: 'furniture.bed',
+      label: 'Beliche dois andares',
+      description: 'Estrutura vertical dupla com grades de proteção superiores e escada lateral.',
+      parameterSync: { bedLayout: 'bunk' },
+    },
+  ],
+  'furniture.desk': [
+    {
+      id: 'pedestal-right',
+      familyId: 'furniture.desk',
+      label: 'Gaveteiro à direita',
+      description: 'Bancada de trabalho com gaveteiro integrado à direita e pernas à esquerda.',
+      parameterSync: { deskStyle: 'pedestal-right' },
+    },
+    {
+      id: 'standard',
+      familyId: 'furniture.desk',
+      label: 'Aberta quatro pés',
+      description: 'Escrivaninha reta minimalista apoiada em quatro pernas e travessa traseira.',
+      parameterSync: { deskStyle: 'standard' },
+    },
+    {
+      id: 'pedestal-left',
+      familyId: 'furniture.desk',
+      label: 'Gaveteiro à esquerda',
+      description: 'Bancada com gaveteiro modular posicionado no lado esquerdo.',
+      parameterSync: { deskStyle: 'pedestal-left' },
+    },
+    {
+      id: 'double-pedestal',
+      familyId: 'furniture.desk',
+      label: 'Executiva dupla',
+      description: 'Mesa diretoria robusta apoiada sobre dois gaveteiros simétricos.',
+      parameterSync: { deskStyle: 'double-pedestal' },
+    },
+    {
+      id: 'trestle',
+      familyId: 'furniture.desk',
+      label: 'Cavalete de arquiteto',
+      description: 'Tampo apoiado sobre cavaletes laterais em A com prateleiras integradas.',
+      parameterSync: { deskStyle: 'trestle' },
+    },
+    {
+      id: 'l-shaped',
+      familyId: 'furniture.desk',
+      label: 'Estação em L',
+      description: 'Bancada de canto com ala lateral estendida para múltiplos equipamentos.',
+      parameterSync: { deskStyle: 'l-shaped' },
+    },
+  ],
+  'lighting-decor.floor-lamp': [
+    {
+      id: 'arc',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Arco suspenso',
+      description: 'Haste curva em arco longo equilibrada por contrapeso cilíndrico de piso.',
+      parameterSync: { lampStyle: 'arc', shadeShape: 'dome' },
+    },
+    {
+      id: 'column',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Coluna clássica',
+      description: 'Haste vertical reta sobre base disco pesada e cúpula tradicional.',
+      parameterSync: { lampStyle: 'column', shadeShape: 'drum' },
+    },
+    {
+      id: 'tripod',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Tripé escultural',
+      description: 'Três pernas abertas convergindo em colar central sob cúpula tambor.',
+      parameterSync: { lampStyle: 'tripod', shadeShape: 'drum' },
+    },
+    {
+      id: 'torchiere',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Torchiere uplight',
+      description: 'Coluna alta com taça invertida direcionando luz difusa para o teto.',
+      parameterSync: { lampStyle: 'torchiere', shadeShape: 'uplight-bowl' },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -600,6 +704,18 @@ export function inferStructuralArchetype(
     case 'appliances.stove': {
       const cooktopType = readStr('cooktopType') ?? 'gas';
       return findArchetypeDescriptor(familyId, cooktopType)?.id ?? 'gas';
+    }
+    case 'furniture.bed': {
+      const bedLayout = readStr('bedLayout') ?? 'double';
+      return findArchetypeDescriptor(familyId, bedLayout)?.id ?? 'double';
+    }
+    case 'furniture.desk': {
+      const deskStyle = readStr('deskStyle') ?? 'pedestal-right';
+      return findArchetypeDescriptor(familyId, deskStyle)?.id ?? 'pedestal-right';
+    }
+    case 'lighting-decor.floor-lamp': {
+      const lampStyle = readStr('lampStyle') ?? 'arc';
+      return findArchetypeDescriptor(familyId, lampStyle)?.id ?? 'arc';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

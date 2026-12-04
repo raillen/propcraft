@@ -22,6 +22,9 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'furniture.sofa': 'Sofás',
   'lighting-decor.desk-lamp': 'Luminárias de Mesa',
   'appliances.stove': 'Fogões',
+  'furniture.bed': 'Camas',
+  'furniture.desk': 'Escrivaninhas',
+  'lighting-decor.floor-lamp': 'Luminárias de Piso',
 };
 
 const ARM_SHORT_PT: Readonly<Record<string, string>> = {

@@ -29,6 +29,9 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'furniture.sofa',
   'lighting-decor.desk-lamp',
   'appliances.stove',
+  'furniture.bed',
+  'furniture.desk',
+  'lighting-decor.floor-lamp',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -72,6 +75,9 @@ function buildMatrixFromTuple(
     'furniture.sofa': codes[0],
     'lighting-decor.desk-lamp': codes[11],
     'appliances.stove': codes[5],
+    'furniture.bed': codes[0],
+    'furniture.desk': codes[1],
+    'lighting-decor.floor-lamp': codes[11],
   };
 }
 
@@ -230,6 +236,65 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
         },
       ];
+    case 'furniture.bed':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso perimetral da plataforma',
+          attachmentId: 'frame-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.014, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar da cabeceira',
+          attachmentId: 'headboard-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 4, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.desk':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada do tampo',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.012, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores frontais do console',
+          attachmentId: 'front-apron',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'lighting-decor.floor-lamp':
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicador luminoso da base',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -276,6 +341,9 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.sofa': 'standard',
     'lighting-decor.desk-lamp': 'mushroom-dome',
     'appliances.stove': 'induction',
+    'furniture.bed': 'platform',
+    'furniture.desk': 'pedestal-right',
+    'lighting-decor.floor-lamp': 'arc',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -470,6 +538,75 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { outerRadiusMeters: 0.014 },
         },
       ];
+    case 'furniture.bed':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens laterais de latão',
+          attachmentId: 'frame-flanks',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 12, pitchRadiusMeters: 0.072, thicknessMeters: 0.016 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'frame-flanks',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.014 },
+        },
+      ];
+    case 'furniture.desk':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagens laterais do gabinete',
+          attachmentId: 'side-flanks',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 12, pitchRadiusMeters: 0.068, thicknessMeters: 0.015 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de bancada',
+          attachmentId: 'front-apron',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.036 },
+        },
+      ];
+    case 'lighting-decor.floor-lamp':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem do colar da haste',
+          attachmentId: 'stem-collar',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.038, thicknessMeters: 0.009 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro da base',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.026 },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -536,6 +673,9 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.sofa': 'standard',
     'lighting-decor.desk-lamp': 'articulated-architect',
     'appliances.stove': 'gas',
+    'furniture.bed': 'double',
+    'furniture.desk': 'double-pedestal',
+    'lighting-decor.floor-lamp': 'column',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

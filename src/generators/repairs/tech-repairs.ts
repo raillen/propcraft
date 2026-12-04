@@ -316,3 +316,66 @@ export function repairStoveCandidate(
   }
 }
 
+export function repairFloorLampCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const lampStyle =
+    candidate['lampStyle'] === 'column' ||
+    candidate['lampStyle'] === 'tripod' ||
+    candidate['lampStyle'] === 'torchiere'
+      ? candidate['lampStyle']
+      : 'arc';
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.78;
+  let baseR = typeof candidate['baseRadiusMeters'] === 'number' ? candidate['baseRadiusMeters'] : 0.19;
+  let shadeR = typeof candidate['shadeRadiusMeters'] === 'number' ? candidate['shadeRadiusMeters'] : 0.18;
+  let shadeH = typeof candidate['shadeHeightMeters'] === 'number' ? candidate['shadeHeightMeters'] : 0.22;
+  let arcReach = typeof candidate['arcReachMeters'] === 'number' ? candidate['arcReachMeters'] : 0.62;
+
+  if (lampStyle === 'torchiere' && !lockedSet.has('shadeShape')) {
+    candidate['shadeShape'] = 'uplight-bowl';
+  }
+
+  if (shadeH > height * 0.3) {
+    if (!lockedSet.has('shadeHeightMeters')) {
+      shadeH = Math.max(0.12, Math.floor(height * 0.28 * 50) / 50);
+      candidate['shadeHeightMeters'] = shadeH;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.min(2.25, Math.ceil((shadeH / 0.29) * 50) / 50);
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (shadeR > height * 0.25) {
+    if (!lockedSet.has('shadeRadiusMeters')) {
+      shadeR = Math.max(0.1, Math.floor(height * 0.23 * 100) / 100);
+      candidate['shadeRadiusMeters'] = shadeR;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.min(2.25, Math.ceil((shadeR / 0.24) * 50) / 50);
+      candidate['heightMeters'] = height;
+    }
+  }
+
+  if (lampStyle === 'arc') {
+    if (arcReach > height * 0.65) {
+      if (!lockedSet.has('arcReachMeters')) {
+        arcReach = Math.max(0.25, Math.floor(height * 0.62 * 50) / 50);
+        candidate['arcReachMeters'] = arcReach;
+      } else if (!lockedSet.has('heightMeters')) {
+        height = Math.min(2.25, Math.ceil((arcReach / 0.63) * 50) / 50);
+        candidate['heightMeters'] = height;
+      }
+    }
+    if (baseR < arcReach * 0.24) {
+      if (!lockedSet.has('baseRadiusMeters')) {
+        baseR = Math.min(0.34, Math.ceil(arcReach * 0.26 * 100) / 100);
+        candidate['baseRadiusMeters'] = baseR;
+      } else if (!lockedSet.has('arcReachMeters')) {
+        arcReach = Math.max(0.25, Math.floor((baseR / 0.25) * 50) / 50);
+        candidate['arcReachMeters'] = arcReach;
+      }
+    }
+  }
+}
+
+

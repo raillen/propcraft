@@ -14,18 +14,21 @@ import { BARREL_GENERATOR_ID } from '../src/model/families/containers/barrel';
 import { BOTTLE_GENERATOR_ID } from '../src/model/families/containers/bottle';
 import { CRATE_GENERATOR_ID } from '../src/model/families/containers/crate';
 import { MONITOR_GENERATOR_ID } from '../src/model/families/electronics/monitor';
+import { BED_GENERATOR_ID } from '../src/model/families/furniture/bed';
 import { CABINET_GENERATOR_ID } from '../src/model/families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID } from '../src/model/families/furniture/chair';
+import { DESK_GENERATOR_ID } from '../src/model/families/furniture/desk';
 import { SHELF_GENERATOR_ID } from '../src/model/families/furniture/shelf';
 import { SOFA_GENERATOR_ID } from '../src/model/families/furniture/sofa';
 import { TABLE_GENERATOR_ID } from '../src/model/families/furniture/table';
 import { DESK_LAMP_GENERATOR_ID } from '../src/model/families/lighting-decor/desk-lamp';
+import { FLOOR_LAMP_GENERATOR_ID } from '../src/model/families/lighting-decor/floor-lamp';
 import { PARK_BENCH_GENERATOR_ID } from '../src/model/families/street/park-bench';
 import { STREET_BIN_GENERATOR_ID } from '../src/model/families/street/street-bin';
 import { STREET_LIGHT_GENERATOR_ID } from '../src/model/families/street/street-light';
 
 describe('Exporters & Round-Trip Validation', () => {
-  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 15 implemented prop families', () => {
+  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 18 implemented prop families', () => {
     const agent = createStudioAgent();
 
     for (const familyId of [
@@ -44,6 +47,9 @@ describe('Exporters & Round-Trip Validation', () => {
       SOFA_GENERATOR_ID,
       DESK_LAMP_GENERATOR_ID,
       STOVE_GENERATOR_ID,
+      BED_GENERATOR_ID,
+      DESK_GENERATOR_ID,
+      FLOOR_LAMP_GENERATOR_ID,
     ]) {
       assert.equal(agent.registry.dispatch('recipe.create', { familyId, lod: 0 }).ok, true);
       const snap = agent.getSnapshot();

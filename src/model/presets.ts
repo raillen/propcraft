@@ -31,6 +31,10 @@ import {
   MONITOR_PRESETS,
 } from './families/electronics/monitor';
 import {
+  BED_GENERATOR_ID,
+  BED_PRESETS,
+} from './families/furniture/bed';
+import {
   CABINET_GENERATOR_ID,
   CABINET_PRESETS,
 } from './families/furniture/cabinet';
@@ -38,6 +42,10 @@ import {
   CHAIR_GENERATOR_ID,
   CHAIR_PRESETS,
 } from './families/furniture/chair';
+import {
+  DESK_GENERATOR_ID,
+  DESK_PRESETS,
+} from './families/furniture/desk';
 import {
   SHELF_GENERATOR_ID,
   SHELF_PRESETS,
@@ -54,6 +62,10 @@ import {
   DESK_LAMP_GENERATOR_ID,
   DESK_LAMP_PRESETS,
 } from './families/lighting-decor/desk-lamp';
+import {
+  FLOOR_LAMP_GENERATOR_ID,
+  FLOOR_LAMP_PRESETS,
+} from './families/lighting-decor/floor-lamp';
 import {
   PARK_BENCH_GENERATOR_ID,
   PARK_BENCH_PRESETS,
@@ -156,6 +168,9 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(SOFA_GENERATOR_ID, SOFA_PRESETS),
   ...mapFamilyPresets(DESK_LAMP_GENERATOR_ID, DESK_LAMP_PRESETS),
   ...mapFamilyPresets(STOVE_GENERATOR_ID, STOVE_PRESETS),
+  ...mapFamilyPresets(BED_GENERATOR_ID, BED_PRESETS),
+  ...mapFamilyPresets(DESK_GENERATOR_ID, DESK_PRESETS),
+  ...mapFamilyPresets(FLOOR_LAMP_GENERATOR_ID, FLOOR_LAMP_PRESETS),
 ];
 
 export function listPresetsForFamily(

@@ -9,19 +9,25 @@ import { generateBarrelAsset } from '../src/generators/containers/barrel/generat
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
 import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateBedAsset } from '../src/generators/furniture/bed/generate';
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
+import { generateDeskAsset } from '../src/generators/furniture/desk/generate';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { generateSofaAsset } from '../src/generators/furniture/sofa/generate';
 import { generateTableAsset } from '../src/generators/furniture/table/generate';
 import { generateDeskLampAsset } from '../src/generators/lighting-decor/desk-lamp/generate';
+import { generateFloorLampAsset } from '../src/generators/lighting-decor/floor-lamp/generate';
 import {
   BARREL_FAMILY_DESCRIPTOR,
+  BED_FAMILY_DESCRIPTOR,
   BOTTLE_FAMILY_DESCRIPTOR,
   CABINET_FAMILY_DESCRIPTOR,
   CHAIR_FAMILY_DESCRIPTOR,
   CRATE_FAMILY_DESCRIPTOR,
+  DESK_FAMILY_DESCRIPTOR,
   DESK_LAMP_FAMILY_DESCRIPTOR,
+  FLOOR_LAMP_FAMILY_DESCRIPTOR,
   MONITOR_FAMILY_DESCRIPTOR,
   PARK_BENCH_FAMILY_DESCRIPTOR,
   REFRIGERATOR_FAMILY_DESCRIPTOR,
@@ -43,12 +49,15 @@ import { createDefaultBarrelRecipe } from '../src/model/families/containers/barr
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
 import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultBedRecipe } from '../src/model/families/furniture/bed';
 import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
+import { createDefaultDeskRecipe } from '../src/model/families/furniture/desk';
 import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
 import { createDefaultSofaRecipe } from '../src/model/families/furniture/sofa';
 import { createDefaultTableRecipe } from '../src/model/families/furniture/table';
 import { createDefaultDeskLampRecipe } from '../src/model/families/lighting-decor/desk-lamp';
+import { createDefaultFloorLampRecipe } from '../src/model/families/lighting-decor/floor-lamp';
 import { createDefaultParkBenchRecipe } from '../src/model/families/street/park-bench';
 import { createDefaultStreetBinRecipe } from '../src/model/families/street/street-bin';
 import { createDefaultStreetLightRecipe } from '../src/model/families/street/street-light';
@@ -249,11 +258,41 @@ const STEAMPUNK_FAMILY_CASES: readonly SteampunkFamilyCase[] = [
     maxLod2Triangles: 1500,
     expectPressureGauge: true,
   },
+  {
+    id: 'furniture.bed',
+    generate: (lod, seed = 'steampunk-bed') => {
+      const base = createDefaultBedRecipe(lod, seed);
+      return generateBedAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 18000,
+    maxLod2Triangles: 2000,
+  },
+  {
+    id: 'furniture.desk',
+    generate: (lod, seed = 'steampunk-desk') => {
+      const base = createDefaultDeskRecipe(lod, seed);
+      return generateDeskAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1500,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'lighting-decor.floor-lamp',
+    generate: (lod, seed = 'steampunk-floor-lamp') => {
+      const base = createDefaultFloorLampRecipe(lod, seed);
+      return generateFloorLampAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 4000,
+    maxLod2Triangles: 500,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
 ];
 
 describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipeline', () => {
-  it('generates all 15 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
-    assert.equal(STEAMPUNK_FAMILY_CASES.length, 15);
+  it('generates all 18 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
+    assert.equal(STEAMPUNK_FAMILY_CASES.length, 18);
 
     for (const entry of STEAMPUNK_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -337,6 +376,9 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
       SOFA_FAMILY_DESCRIPTOR,
       DESK_LAMP_FAMILY_DESCRIPTOR,
       STOVE_FAMILY_DESCRIPTOR,
+      BED_FAMILY_DESCRIPTOR,
+      DESK_FAMILY_DESCRIPTOR,
+      FLOOR_LAMP_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
       const recipe = { ...desc.createDefaultRecipe(0, `steampunk-val-${desc.id}`), designStyle: 'steampunk' as const };
@@ -414,8 +456,8 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
 
   it('ships at least one official steampunk preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 15);
-    assert.equal(ALL_PRESETS.length, 160);
+    assert.equal(implementedFamilies.length, 18);
+    assert.equal(ALL_PRESETS.length, 184);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

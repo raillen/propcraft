@@ -2,6 +2,23 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.2.3-p1-props-wave2] — 2026-12-03
+
+### Added
+- **3 novas famílias P1 completas sobre a Arquitetura Ortogonal V2 (catálogo ampliado de 15 → 18 famílias em 6 categorias ativas, e de 160 → 184 presets oficiais)**:
+  - **Cama (`furniture.bed`, classe `complex`, `docs/props/specs/bed.md`)**: 4 arquiteturas (`single`, `double`, `platform` com moldura perimetral estendida e `bunk` de dois andares com grades de proteção e escada lateral ancorada em `Y=0`), 5 estilos de cabeceira (`panel`, `slatted`, `upholstered` com botões capitonê, `iron-bars`, `none`), peseira opcional, colchão loftado (`buildCushionLoftMesh`), edredom dobrado contínuo com dobra superior, 1–4 travesseiros reclinados, suportes (`mattress-top`, `upper-mattress-top`), conectores (`floor-anchor`, `wall-back`), sockets internos V2 e 8 presets oficiais (incluindo `base-neutral`, `atompunk-orbital-sleeper` e `steampunk-brass-berth`).
+  - **Escrivaninha (`furniture.desk`, classe `medium`, `docs/props/specs/desk.md`)**: 6 arquiteturas (`standard`, `pedestal-right`, `pedestal-left`, `double-pedestal`, `trestle` em cavalete A e `l-shaped` com ala lateral não sobreposta), gaveteiros ocos com 2–4 gavetas, gaveta superior articulada (`drawerOpenRatio: 0..0.75`) revelando caixa interna real, puxadores metálicos, painel traseiro de modéstia, passa-cabos circulares, suporte elevado para monitor (`riser-top`), conectores (`floor-anchor`, `wall-back`, `cable-pass`), sockets internos V2 e 8 presets oficiais (incluindo `base-neutral`, `atompunk-command-desk` e `steampunk-drafting-desk`).
+  - **Luminária de Piso (`lighting-decor.floor-lamp`, classe `simple`, `docs/props/specs/floor-lamp.md`)**: 4 arquétipos (`arc` em curva Bézier cúbica com base contrapeso, `column`, `tripod` com 3 pernas a 120° ancoradas em `Y=0` e `torchiere` uplighter), 4 perfis de cúpula oca (`dome`, `drum`, `cone`, `uplight-bowl`), iluminação emissiva configurável (`isLit`, `emissiveStrength`, `glowColor` preservados em GLB e MTL `Ke`), tubo Edison enjaulado em Steampunk, conectores (`floor-anchor`, `light-origin`), sockets internos V2 e 8 presets oficiais (incluindo `base-neutral`, `atompunk-orbital-arc` e `steampunk-edison-standing`).
+- **Integração V2 completa e fila P1 atualizada**: arquétipos estruturais (`src/model/design-styles/archetypes.ts`), matriz de compatibilidade e componentes reutilizáveis (`src/model/design-styles/registry.ts`), reparadores dedicados (`src/generators/repairs/furniture-repairs.ts`, `tech-repairs.ts`), catálogo (`src/model/catalog.ts`, enfileirando `furniture.stool`, `furniture.armchair` e `furniture.nightstand` como `planned`), rótulos PT-BR (`src/ui/catalog/catalog-panel.ts`), fichas L3 (`docs/props/specs/README.md`) e 3 novas suítes de testes (`tests/bed.test.ts`, `tests/desk.test.ts`, `tests/floor-lamp.test.ts`).
+
+### Fixed
+- **Paredes ocas de cúpula sem inversão de normais (`src/generators/lighting-decor/floor-lamp/generate.ts`)**: refatoradas as cúpulas `uplight-bowl`, `cone`, `drum` e `dome` para separar casca externa, casca interna (`invertNormals: true`) e bordas anulares nítidas (`buildAnnularRimMesh`), eliminando `GEOM_WINDING_MISMATCH` e abrindo o interior do domo hemisférico para exibir o bulbo emissivo.
+- **Polimento visual pós-inspeção WebGL (Round 1 → Round 2, `src/generators/furniture/bed/generate.ts`)**: fechamento contínuo dos cantos frontais do edredom dobrado sem fresta branca sobre o colchão e adição de montante vertical terminal ancorando o guarda-corpo superior do beliche ao lado da escada sem barras flutuantes.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **147/147 aprovados (28 suítes)**; `npm run build` e `npm run lint`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, 1440×900) em 2 rodadas validando `furniture.bed` (`modern-queen-oak`, `single-dorm-bunk`), `furniture.desk` (`executive-double-pedestal`) e `lighting-decor.floor-lamp` (`modern-arc-marble`, `steampunk-edison-standing`): **0 erros de console e 0 warnings**.
+
 ## [0.2.2-sofa-archetypes-and-fixes] — 2026-12-03
 
 ### Added

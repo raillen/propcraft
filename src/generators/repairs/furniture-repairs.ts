@@ -9,6 +9,10 @@ import {
   computeShelfLayoutMetrics,
   type ShelfParameters,
 } from '../../model/families/furniture/shelf';
+import {
+  computeDeskKneeClearanceWidth,
+  hasDeskPedestal,
+} from '../../model/families/furniture/desk';
 
 export function normalizeTablePatch(
   nextParams: Record<string, ParameterValue>,
@@ -516,4 +520,155 @@ export function repairSofaCandidate(
     }
   }
 }
+
+export function repairBedCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const layout =
+    candidate['bedLayout'] === 'single' ||
+    candidate['bedLayout'] === 'bunk' ||
+    candidate['bedLayout'] === 'platform'
+      ? candidate['bedLayout']
+      : 'double';
+  const headboardStyle =
+    typeof candidate['headboardStyle'] === 'string' ? candidate['headboardStyle'] : 'panel';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.6;
+  let bedH = typeof candidate['bedHeightMeters'] === 'number' ? candidate['bedHeightMeters'] : 0.34;
+  let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.16;
+  let mattressT =
+    typeof candidate['mattressThicknessMeters'] === 'number'
+      ? candidate['mattressThicknessMeters']
+      : 0.22;
+  let headboardH =
+    typeof candidate['headboardHeightMeters'] === 'number'
+      ? candidate['headboardHeightMeters']
+      : 1.08;
+  let bunkH = typeof candidate['bunkHeightMeters'] === 'number' ? candidate['bunkHeightMeters'] : 1.38;
+  let pillowCount =
+    typeof candidate['pillowCount'] === 'number' ? Math.round(candidate['pillowCount']) : 2;
+
+  if (layout === 'single' && !lockedSet.has('widthMeters') && width > 1.25) {
+    width = 1.0;
+    candidate['widthMeters'] = width;
+  } else if (layout === 'bunk' && !lockedSet.has('widthMeters') && width > 1.35) {
+    width = 1.0;
+    candidate['widthMeters'] = width;
+  } else if (layout === 'double' && !lockedSet.has('widthMeters') && width < 1.35) {
+    width = 1.55;
+    candidate['widthMeters'] = width;
+  }
+
+  if (layout === 'platform' && !lockedSet.has('bedHeightMeters') && bedH > 0.34) {
+    bedH = 0.24;
+    candidate['bedHeightMeters'] = bedH;
+  }
+
+  if (layout !== 'platform' && bedH < legH + 0.08) {
+    if (!lockedSet.has('legHeightMeters')) {
+      legH = Math.max(0.04, Math.floor((bedH - 0.09) * 50) / 50);
+      candidate['legHeightMeters'] = legH;
+    } else if (!lockedSet.has('bedHeightMeters')) {
+      bedH = Math.min(0.56, Math.ceil((legH + 0.09) * 50) / 50);
+      candidate['bedHeightMeters'] = bedH;
+    }
+  }
+
+  const mattressTopY = bedH + mattressT;
+  if (headboardStyle !== 'none' && headboardH < mattressTopY + 0.14) {
+    if (!lockedSet.has('headboardHeightMeters')) {
+      headboardH = Math.min(1.55, Math.ceil((mattressTopY + 0.18) * 50) / 50);
+      candidate['headboardHeightMeters'] = headboardH;
+    } else if (!lockedSet.has('mattressThicknessMeters')) {
+      mattressT = Math.max(0.12, Math.floor((headboardH - bedH - 0.15) * 50) / 50);
+      candidate['mattressThicknessMeters'] = mattressT;
+    }
+  }
+
+  const updatedTopY = bedH + mattressT;
+  if (layout === 'bunk' && bunkH < updatedTopY + 0.62) {
+    if (!lockedSet.has('bunkHeightMeters')) {
+      bunkH = Math.min(1.65, Math.ceil((updatedTopY + 0.66) * 50) / 50);
+      candidate['bunkHeightMeters'] = bunkH;
+    } else if (!lockedSet.has('bedHeightMeters')) {
+      bedH = Math.max(0.18, Math.floor((bunkH - mattressT - 0.64) * 50) / 50);
+      candidate['bedHeightMeters'] = bedH;
+    }
+  }
+
+  while (pillowCount > 1 && !lockedSet.has('pillowCount') && width / pillowCount < 0.36) {
+    pillowCount -= 1;
+    candidate['pillowCount'] = pillowCount;
+  }
+  if (width / pillowCount < 0.36 && !lockedSet.has('widthMeters')) {
+    width = Math.min(2.2, Math.ceil((pillowCount * 0.38) * 20) / 20);
+    candidate['widthMeters'] = width;
+  }
+}
+
+export function repairDeskCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const deskStyle = typeof candidate['deskStyle'] === 'string' ? candidate['deskStyle'] : 'pedestal-right';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.4;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.68;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.75;
+  let topT =
+    typeof candidate['topThicknessMeters'] === 'number' ? candidate['topThicknessMeters'] : 0.032;
+  let bevel = typeof candidate['bevelMeters'] === 'number' ? candidate['bevelMeters'] : 0.004;
+  let pedW =
+    typeof candidate['pedestalWidthMeters'] === 'number' ? candidate['pedestalWidthMeters'] : 0.4;
+  let returnLen =
+    typeof candidate['returnLengthMeters'] === 'number' ? candidate['returnLengthMeters'] : 1.25;
+
+  if (height - topT < 0.58) {
+    if (!lockedSet.has('heightMeters')) {
+      height = Math.min(0.85, Math.ceil((topT + 0.6) * 100) / 100);
+      candidate['heightMeters'] = height;
+    } else if (!lockedSet.has('topThicknessMeters')) {
+      topT = Math.max(0.02, Math.floor((height - 0.59) * 250) / 250);
+      candidate['topThicknessMeters'] = topT;
+    }
+  }
+
+  if (bevel > topT * 0.42 && !lockedSet.has('bevelMeters')) {
+    bevel = Math.max(0.0, Math.floor(topT * 0.4 * 500) / 500);
+    candidate['bevelMeters'] = bevel;
+  }
+
+  if (computeDeskKneeClearanceWidth(deskStyle, width, pedW) < 0.5) {
+    if (hasDeskPedestal(deskStyle) && !lockedSet.has('pedestalWidthMeters')) {
+      const maxPedW =
+        deskStyle === 'double-pedestal'
+          ? (width - 0.56) * 0.5
+          : width - 0.6;
+      if (maxPedW >= 0.3) {
+        pedW = Math.min(0.52, Math.floor(maxPedW * 50) / 50);
+        candidate['pedestalWidthMeters'] = pedW;
+      }
+    }
+    if (computeDeskKneeClearanceWidth(deskStyle, width, pedW) < 0.5 && !lockedSet.has('widthMeters')) {
+      const neededW =
+        deskStyle === 'double-pedestal'
+          ? pedW * 2 + 0.56
+          : hasDeskPedestal(deskStyle)
+            ? pedW + 0.62
+            : 0.9;
+      width = Math.min(2.2, Math.ceil(neededW * 20) / 20);
+      candidate['widthMeters'] = width;
+    }
+  }
+
+  if (deskStyle === 'l-shaped' && returnLen < depth + 0.25) {
+    if (!lockedSet.has('returnLengthMeters')) {
+      returnLen = Math.min(1.75, Math.ceil((depth + 0.3) * 20) / 20);
+      candidate['returnLengthMeters'] = returnLen;
+    } else if (!lockedSet.has('depthMeters')) {
+      depth = Math.max(0.5, Math.floor((returnLen - 0.26) * 50) / 50);
+      candidate['depthMeters'] = depth;
+    }
+  }
+}
+
 
