@@ -35,6 +35,8 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'furniture.stool',
   'furniture.armchair',
   'furniture.nightstand',
+  'furniture.dresser',
+  'furniture.ottoman',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -84,6 +86,8 @@ function buildMatrixFromTuple(
     'furniture.stool': codes[0],
     'furniture.armchair': codes[0],
     'furniture.nightstand': codes[3],
+    'furniture.dresser': codes[3],
+    'furniture.ottoman': codes[0],
   };
 }
 
@@ -370,6 +374,52 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
         },
       ];
+    case 'furniture.dresser':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada do tampo',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar da cômoda',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.ottoman':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado da base',
+          attachmentId: 'seam-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar do pufe',
+          attachmentId: 'seam-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -422,6 +472,8 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.stool': 'pedestal-swivel',
     'furniture.armchair': 'midcentury-shell',
     'furniture.nightstand': 'cubby-drawer',
+    'furniture.dresser': 'double-column',
+    'furniture.ottoman': 'round',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -754,6 +806,52 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { radiusMeters: 0.026 },
         },
       ];
+    case 'furniture.dresser':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral da cômoda',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, pitchRadiusMeters: 0.058, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro sobre o tampo',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.028 },
+        },
+      ];
+    case 'furniture.ottoman':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral do pufe',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, pitchRadiusMeters: 0.044, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro frontal da base',
+          attachmentId: 'seam-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.024 },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -826,6 +924,8 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.stool': 'drafting-screw',
     'furniture.armchair': 'wingback',
     'furniture.nightstand': 'drawers-legs',
+    'furniture.dresser': 'single-column',
+    'furniture.ottoman': 'cube',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

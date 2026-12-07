@@ -19,6 +19,8 @@ import { BED_GENERATOR_ID } from '../src/model/families/furniture/bed';
 import { CABINET_GENERATOR_ID } from '../src/model/families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID } from '../src/model/families/furniture/chair';
 import { DESK_GENERATOR_ID } from '../src/model/families/furniture/desk';
+import { DRESSER_GENERATOR_ID } from '../src/model/families/furniture/dresser';
+import { OTTOMAN_GENERATOR_ID } from '../src/model/families/furniture/ottoman';
 import { NIGHTSTAND_GENERATOR_ID } from '../src/model/families/furniture/nightstand';
 import { SHELF_GENERATOR_ID } from '../src/model/families/furniture/shelf';
 import { SOFA_GENERATOR_ID } from '../src/model/families/furniture/sofa';
@@ -31,7 +33,7 @@ import { STREET_BIN_GENERATOR_ID } from '../src/model/families/street/street-bin
 import { STREET_LIGHT_GENERATOR_ID } from '../src/model/families/street/street-light';
 
 describe('Exporters & Round-Trip Validation', () => {
-  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 21 implemented prop families', () => {
+  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 23 implemented prop families', () => {
     const agent = createStudioAgent();
 
     for (const familyId of [
@@ -56,6 +58,8 @@ describe('Exporters & Round-Trip Validation', () => {
       STOOL_GENERATOR_ID,
       ARMCHAIR_GENERATOR_ID,
       NIGHTSTAND_GENERATOR_ID,
+      DRESSER_GENERATOR_ID,
+      OTTOMAN_GENERATOR_ID,
     ]) {
       assert.equal(agent.registry.dispatch('recipe.create', { familyId, lod: 0 }).ok, true);
       const snap = agent.getSnapshot();

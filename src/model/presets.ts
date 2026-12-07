@@ -55,6 +55,14 @@ import {
   NIGHTSTAND_PRESETS,
 } from './families/furniture/nightstand';
 import {
+  DRESSER_GENERATOR_ID,
+  DRESSER_PRESETS,
+} from './families/furniture/dresser';
+import {
+  OTTOMAN_GENERATOR_ID,
+  OTTOMAN_PRESETS,
+} from './families/furniture/ottoman';
+import {
   SHELF_GENERATOR_ID,
   SHELF_PRESETS,
 } from './families/furniture/shelf';
@@ -186,6 +194,8 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(STOOL_GENERATOR_ID, STOOL_PRESETS),
   ...mapFamilyPresets(ARMCHAIR_GENERATOR_ID, ARMCHAIR_PRESETS),
   ...mapFamilyPresets(NIGHTSTAND_GENERATOR_ID, NIGHTSTAND_PRESETS),
+  ...mapFamilyPresets(DRESSER_GENERATOR_ID, DRESSER_PRESETS),
+  ...mapFamilyPresets(OTTOMAN_GENERATOR_ID, OTTOMAN_PRESETS),
 ];
 
 export function listPresetsForFamily(

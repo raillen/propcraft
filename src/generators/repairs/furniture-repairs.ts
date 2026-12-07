@@ -13,6 +13,20 @@ import {
   computeDeskKneeClearanceWidth,
   hasDeskPedestal,
 } from '../../model/families/furniture/desk';
+import {
+  DRESSER_DRAWER_GAP_METERS,
+  DRESSER_PANEL_THICKNESS_METERS,
+  DRESSER_TOP_THICKNESS_METERS,
+  computeDresserDrawerFaceHeightMeters,
+  resolveDresserRowCount,
+  type DresserStyle,
+} from '../../model/families/furniture/dresser';
+import {
+  OTTOMAN_MIN_BODY_HEIGHT_METERS,
+  OTTOMAN_MIN_CHEST_DEPTH_METERS,
+  OTTOMAN_MIN_CHEST_WIDTH_METERS,
+  type OttomanStyle,
+} from '../../model/families/furniture/ottoman';
 
 export function normalizeTablePatch(
   nextParams: Record<string, ParameterValue>,
@@ -803,6 +817,102 @@ export function repairNightstandCandidate(
     const needed = legH + 0.04 + cubbyReserve + drawers * 0.11;
     const maxH = style === 'wall-floating' ? 0.4 : 0.72;
     height = Math.min(maxH, Math.ceil(needed * 50) / 50);
+    candidate['heightMeters'] = height;
+  }
+}
+
+export function repairDresserCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const rawStyle = candidate['dresserStyle'];
+  const style: DresserStyle =
+    rawStyle === 'double-column' || rawStyle === 'split-top' ? rawStyle : 'single-column';
+  const baseStyle =
+    typeof candidate['baseStyle'] === 'string' ? candidate['baseStyle'] : 'tapered-legs';
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.86;
+  let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.12;
+  let drawers = typeof candidate['drawerCount'] === 'number' ? Math.round(candidate['drawerCount']) : 4;
+
+  const minFaceH = 0.12;
+  const faceHeight = (): number =>
+    computeDresserDrawerFaceHeightMeters(height, legH, resolveDresserRowCount(style, drawers));
+
+  if (!lockedSet.has('drawerCount')) {
+    if (style === 'double-column' && drawers % 2 !== 0) {
+      drawers = drawers >= 5 ? drawers - 1 : drawers + 1;
+      candidate['drawerCount'] = drawers;
+    }
+    if (style === 'split-top' && drawers < 3) {
+      drawers = 3;
+      candidate['drawerCount'] = drawers;
+    }
+
+    while (drawers > 3 && faceHeight() < minFaceH) {
+      drawers -= style === 'double-column' ? 2 : 1;
+      candidate['drawerCount'] = drawers;
+    }
+  }
+
+  if (baseStyle === 'recessed-plinth' && legH > 0.11 && !lockedSet.has('legHeightMeters')) {
+    legH = 0.08;
+    candidate['legHeightMeters'] = legH;
+  }
+
+  if (faceHeight() < minFaceH && !lockedSet.has('legHeightMeters')) {
+    legH = 0.04;
+    candidate['legHeightMeters'] = legH;
+  }
+
+  if (faceHeight() < minFaceH && !lockedSet.has('heightMeters')) {
+    const rows = resolveDresserRowCount(style, drawers);
+    const needed =
+      legH +
+      DRESSER_TOP_THICKNESS_METERS +
+      DRESSER_PANEL_THICKNESS_METERS +
+      rows * minFaceH +
+      DRESSER_DRAWER_GAP_METERS * (rows + 1);
+    height = Math.min(1.4, Math.ceil(needed * 50) / 50);
+    candidate['heightMeters'] = height;
+  }
+}
+
+export function repairOttomanCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  const rawStyle = candidate['ottomanStyle'];
+  const style: OttomanStyle =
+    rawStyle === 'round' || rawStyle === 'storage-chest' ? rawStyle : 'cube';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.6;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.6;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.42;
+  let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.1;
+
+  if (style === 'round' && !lockedSet.has('depthMeters') && Math.abs(width - depth) > 0.005) {
+    depth = width;
+    candidate['depthMeters'] = depth;
+  }
+
+  if (style === 'storage-chest') {
+    if (width < OTTOMAN_MIN_CHEST_WIDTH_METERS && !lockedSet.has('widthMeters')) {
+      width = OTTOMAN_MIN_CHEST_WIDTH_METERS;
+      candidate['widthMeters'] = width;
+    }
+    if (depth < OTTOMAN_MIN_CHEST_DEPTH_METERS && !lockedSet.has('depthMeters')) {
+      depth = OTTOMAN_MIN_CHEST_DEPTH_METERS;
+      candidate['depthMeters'] = depth;
+    }
+  }
+
+  // Keep a safety margin above the semantic minimum so rounding never lands below it.
+  const minBodyH = OTTOMAN_MIN_BODY_HEIGHT_METERS + 0.02;
+  if (height - legH < minBodyH && !lockedSet.has('legHeightMeters')) {
+    legH = 0.04;
+    candidate['legHeightMeters'] = legH;
+  }
+  if (height - legH < minBodyH && !lockedSet.has('heightMeters')) {
+    height = Math.min(0.6, Math.ceil((legH + minBodyH) * 50) / 50);
     candidate['heightMeters'] = height;
   }
 }

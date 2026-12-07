@@ -2,6 +2,36 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.2.6-p1-ottoman] — 2026-12-07
+
+### Added
+- **Pufe (`furniture.ottoman`, classe `simple`, `docs/props/specs/ottoman.md`) — 23ª família implementada (catálogo de 22 → 23 famílias em 6 categorias ativas, e de 216 → 224 presets oficiais)**:
+  - 3 arquiteturas (`cube` com base sólida, `round` em tambor de revolução, `storage-chest` com paredes ocas e tampa estofada articulada na dobradiça traseira com `lidOpenDegrees: 0..100`), 4 estilos de pé (`tapered-wood`, `bun-feet` torneados, `metal-sled`, `plinth` recuado), almofada loftada com coroa, capitonê de botões opcional, debrum de costura opcional.
+  - Conectores (`floor-mount`, `seat-mount`), suportes (`bottom`, `top`), sockets internos V2 (`seam-perimeter`, `side-flank`) e 8 presets oficiais (incluindo `base-neutral`, `atompunk-orbital-pouf` e `steampunk-victorian-footstool`).
+  - Validação semântica didática em PT-BR (`OTTOMAN_ROUND_DEPTH_MISMATCH`, `OTTOMAN_CHEST_TOO_SMALL`, `OTTOMAN_BODY_TOO_SHALLOW`) com `path`/`relatedPaths`/`hint` e reparo automático na randomização.
+  - Integração V2 completa: arquétipos estruturais (`src/model/design-styles/archetypes.ts`), matriz de compatibilidade e componentes (`src/model/design-styles/registry.ts`), reparador dedicado (`src/generators/repairs/furniture-repairs.ts`), registro de geradores (`src/generators/registry.ts`), catálogo (`src/model/catalog.ts`), presets (`src/model/presets.ts`), rótulo PT-BR (`src/ui/catalog/catalog-panel.ts`), ficha L3 e nova suíte `tests/ottoman.test.ts`.
+- **Fila P1 atualizada**: `electronics.television` enfileirada no catálogo como `planned` (junto de `furniture.counter` e `furniture.wardrobe-rack`) para manter a fila de próximas famílias visível.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **172/172 aprovados (33 suítes)**; `npm run build`: **0 erros**.
+- Contagem de triângulos medida em LOD0 nos 5 presets amostrados via exportação HTML headless (`base-neutral` 672, `round-tufted-leather` 1208, `storage-chest-linen` 816, `atompunk-orbital-pouf` 1808, `steampunk-victorian-footstool` 1796; orçamento `simple` `<= 4.000`); LOD1 `<= 1.800` e LOD2 `<= 500` validados por teste.
+- Inspeção visual WebGL em navegador não executada nesta entrega (preview HTML headless gerado e conferido por métricas/bounds); sem erros de console coletados em sessão gráfica.
+
+## [0.2.5-p1-dresser] — 2026-12-06
+
+### Added
+- **Cômoda (`furniture.dresser`, classe `medium`, `docs/props/specs/dresser.md`) — 22ª família implementada (catálogo de 21 → 22 famílias em 6 categorias ativas, e de 208 → 216 presets oficiais)**:
+  - 3 arquiteturas de gaveteiro (`single-column` com gavetas de largura total, `double-column` com duas colunas separadas por divisória central, `split-top` com fileira superior bipartida), 2 bases (`tapered-legs` com avental estrutural, `recessed-plinth` recuado), 3–8 gavetas deslizantes com caixa interna oca articulada na gaveta superior direita (`drawerOpenRatio: 0..0.70`), 3 estilos de puxador (`bar`, `knob`, `recessed`) e tampo chanfrado com balanço.
+  - Conectores (`floor-mount`, `tabletop-mount`), suportes (`bottom`, `top`), sockets internos V2 (`top-perimeter`, `side-flank`) e 8 presets oficiais (incluindo `base-neutral`, `atompunk-orbital-dresser` e `steampunk-victorian-chest`).
+  - Validação semântica didática em PT-BR (`DRESSER_DOUBLE_COLUMN_ODD_DRAWERS`, `DRESSER_SPLIT_TOP_TOO_FEW`, `DRESSER_PLINTH_TOO_TALL`, `DRESSER_DRAWERS_TOO_CRAMPED`, `DRESSER_COLUMN_TOO_NARROW`) com reparo automático na randomização.
+  - Integração V2 completa: arquétipos estruturais (`src/model/design-styles/archetypes.ts`), matriz de compatibilidade e componentes (`src/model/design-styles/registry.ts`), reparador dedicado (`src/generators/repairs/furniture-repairs.ts`), registro de geradores (`src/generators/registry.ts`), catálogo (`src/model/catalog.ts`), presets (`src/model/presets.ts`), rótulo PT-BR (`src/ui/catalog/catalog-panel.ts`), ficha L3 e nova suíte `tests/dresser.test.ts`.
+- **Fila P1 atualizada**: `furniture.wardrobe-rack` (Arara, já descrita em `docs/props/categories/furniture.md`) enfileirada no catálogo como `planned`, mantendo a fila de próximas famílias visível ao lado de `furniture.ottoman` e `furniture.counter`.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **167/167 aprovados (32 suítes)**; `npm run build`: **0 erros**.
+- Inspeção visual em Chromium WebGL dos presets `base-neutral`, `modern-double-oak`, `farmhouse-split-top`, `atompunk-orbital-dresser` e `steampunk-victorian-chest` via HTML autônomo exportado (`asset.export` formato `html`): silhueta, colunas, divisórias, gaveta articulada e componentes V2 conferidos; **0 erros e 0 warnings de console**. A inspeção cobriu o visualizador autônomo exportado, não a UI do estúdio.
+- Contagem de triângulos medida em LOD0: 1.184–2.624 por preset (orçamento `medium` `<= 12.000`); LOD1 `<= 5.000` e LOD2 `<= 1.500` validados por teste.
+
 ## [0.2.4-p1-props-wave3-and-lamp-bed-fixes] — 2026-12-04
 
 ### Added

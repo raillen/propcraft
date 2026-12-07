@@ -688,6 +688,52 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { nightstandStyle: 'wall-floating' },
     },
   ],
+  'furniture.dresser': [
+    {
+      id: 'single-column',
+      familyId: 'furniture.dresser',
+      label: 'Coluna única de gavetas',
+      description: 'Cômoda clássica com gavetas de largura total empilhadas sobre pés cônicos ou rodapé recuado.',
+      parameterSync: { dresserStyle: 'single-column' },
+    },
+    {
+      id: 'double-column',
+      familyId: 'furniture.dresser',
+      label: 'Coluna dupla',
+      description: 'Cômoda larga com duas colunas de gavetas separadas por divisória central.',
+      parameterSync: { dresserStyle: 'double-column' },
+    },
+    {
+      id: 'split-top',
+      familyId: 'furniture.dresser',
+      label: 'Fileira superior bipartida',
+      description: 'Gavetas inteiras abaixo de uma fileira superior dividida em duas gavetas menores.',
+      parameterSync: { dresserStyle: 'split-top' },
+    },
+  ],
+  'furniture.ottoman': [
+    {
+      id: 'cube',
+      familyId: 'furniture.ottoman',
+      label: 'Pufe quadrado',
+      description: 'Pufe cúbico estofado com almofada loftada sobre base sólida.',
+      parameterSync: { ottomanStyle: 'cube' },
+    },
+    {
+      id: 'round',
+      familyId: 'furniture.ottoman',
+      label: 'Pufe redondo',
+      description: 'Tambor redondo estofado com almofada circular e pés ou rodapé recuado.',
+      parameterSync: { ottomanStyle: 'round' },
+    },
+    {
+      id: 'storage-chest',
+      familyId: 'furniture.ottoman',
+      label: 'Baú com tampa articulada',
+      description: 'Baú oco com tampa estofada articulada na dobradiça traseira.',
+      parameterSync: { ottomanStyle: 'storage-chest' },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -818,6 +864,14 @@ export function inferStructuralArchetype(
     case 'furniture.nightstand': {
       const nightstandStyle = readStr('nightstandStyle') ?? 'cubby-drawer';
       return findArchetypeDescriptor(familyId, nightstandStyle)?.id ?? 'cubby-drawer';
+    }
+    case 'furniture.dresser': {
+      const dresserStyle = readStr('dresserStyle') ?? 'single-column';
+      return findArchetypeDescriptor(familyId, dresserStyle)?.id ?? 'single-column';
+    }
+    case 'furniture.ottoman': {
+      const ottomanStyle = readStr('ottomanStyle') ?? 'cube';
+      return findArchetypeDescriptor(familyId, ottomanStyle)?.id ?? 'cube';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

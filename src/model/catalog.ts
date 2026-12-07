@@ -9,6 +9,8 @@ import { BED_GENERATOR_ID, BED_GENERATOR_VERSION } from './families/furniture/be
 import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
 import { DESK_GENERATOR_ID, DESK_GENERATOR_VERSION } from './families/furniture/desk';
+import { DRESSER_GENERATOR_ID, DRESSER_GENERATOR_VERSION } from './families/furniture/dresser';
+import { OTTOMAN_GENERATOR_ID, OTTOMAN_GENERATOR_VERSION } from './families/furniture/ottoman';
 import { NIGHTSTAND_GENERATOR_ID, NIGHTSTAND_GENERATOR_VERSION } from './families/furniture/nightstand';
 import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furniture/shelf';
 import { SOFA_GENERATOR_ID, SOFA_GENERATOR_VERSION } from './families/furniture/sofa';
@@ -298,30 +300,50 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.dresser',
+    id: DRESSER_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Dresser',
-    summary: 'Planned P1: multi-row bedroom dresser and chest of drawers with 3-8 articulated drawers, recessed plinth or legs, and beveled tabletop.',
-    generatorVersion: 1,
+    summary: 'Bedroom dresser and chest of drawers with single-column, double-column, and split-top drawer grids, articulated top drawer box, tapered legs or recessed plinth, and beveled tabletop.',
+    generatorVersion: DRESSER_GENERATOR_VERSION,
     budgetClass: 'medium',
-    engines: ['panel', 'bevel', 'assembly'],
-    status: 'planned',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
   },
   {
-    id: 'furniture.ottoman',
+    id: OTTOMAN_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Ottoman',
-    summary: 'Planned P1: upholstered round, square, or storage-chest ottoman with tufted top, piping, and wooden/metal feet.',
-    generatorVersion: 1,
+    summary: 'Upholstered round pouf, square ottoman, and hinged storage chest with lofted cushion, optional button tufting and seam piping, and wooden, metal, or plinth feet.',
+    generatorVersion: OTTOMAN_GENERATOR_VERSION,
     budgetClass: 'simple',
-    engines: ['loft', 'revolution', 'assembly'],
-    status: 'planned',
+    engines: ['loft', 'revolution', 'panel', 'assembly'],
+    status: 'implemented',
   },
   {
     id: 'furniture.counter',
     categoryId: 'furniture',
     name: 'Counter',
     summary: 'Planned P1: modular kitchen, bar, and reception counter with overhang top, toe-kick plinth, rear shelving, and snap-ready sides.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'furniture.wardrobe-rack',
+    categoryId: 'furniture',
+    name: 'Wardrobe Rack',
+    summary: 'Planned P1: open garment rack with single or double hanging rail, uprights, base shelf, and optional casters.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['panel', 'sweep', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'electronics.television',
+    categoryId: 'electronics',
+    name: 'Television',
+    summary: 'Planned P1: CRT, flat-panel, and wall-mounted television with screen, bezel, and stand or wall socket.',
     generatorVersion: 1,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],

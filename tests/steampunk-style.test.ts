@@ -14,6 +14,8 @@ import { generateBedAsset } from '../src/generators/furniture/bed/generate';
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
 import { generateDeskAsset } from '../src/generators/furniture/desk/generate';
+import { generateDresserAsset } from '../src/generators/furniture/dresser/generate';
+import { generateOttomanAsset } from '../src/generators/furniture/ottoman/generate';
 import { generateNightstandAsset } from '../src/generators/furniture/nightstand/generate';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { generateSofaAsset } from '../src/generators/furniture/sofa/generate';
@@ -31,9 +33,11 @@ import {
   CRATE_FAMILY_DESCRIPTOR,
   DESK_FAMILY_DESCRIPTOR,
   DESK_LAMP_FAMILY_DESCRIPTOR,
+  DRESSER_FAMILY_DESCRIPTOR,
   FLOOR_LAMP_FAMILY_DESCRIPTOR,
   MONITOR_FAMILY_DESCRIPTOR,
   NIGHTSTAND_FAMILY_DESCRIPTOR,
+  OTTOMAN_FAMILY_DESCRIPTOR,
   PARK_BENCH_FAMILY_DESCRIPTOR,
   REFRIGERATOR_FAMILY_DESCRIPTOR,
   SHELF_FAMILY_DESCRIPTOR,
@@ -60,6 +64,8 @@ import { createDefaultBedRecipe } from '../src/model/families/furniture/bed';
 import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
 import { createDefaultDeskRecipe } from '../src/model/families/furniture/desk';
+import { createDefaultDresserRecipe } from '../src/model/families/furniture/dresser';
+import { createDefaultOttomanRecipe } from '../src/model/families/furniture/ottoman';
 import { createDefaultNightstandRecipe } from '../src/model/families/furniture/nightstand';
 import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
 import { createDefaultSofaRecipe } from '../src/model/families/furniture/sofa';
@@ -326,11 +332,31 @@ const STEAMPUNK_FAMILY_CASES: readonly SteampunkFamilyCase[] = [
     maxLod2Triangles: 500,
     expectPressureGauge: true,
   },
+  {
+    id: 'furniture.dresser',
+    generate: (lod, seed = 'steampunk-dresser') => {
+      const base = createDefaultDresserRecipe(lod, seed);
+      return generateDresserAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1500,
+    expectPressureGauge: true,
+  },
+  {
+    id: 'furniture.ottoman',
+    generate: (lod, seed = 'steampunk-ottoman') => {
+      const base = createDefaultOttomanRecipe(lod, seed);
+      return generateOttomanAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 4000,
+    maxLod2Triangles: 500,
+    expectPressureGauge: true,
+  },
 ];
 
 describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipeline', () => {
-  it('generates all 21 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
-    assert.equal(STEAMPUNK_FAMILY_CASES.length, 21);
+  it('generates all 23 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
+    assert.equal(STEAMPUNK_FAMILY_CASES.length, 23);
 
     for (const entry of STEAMPUNK_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -420,6 +446,8 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
       STOOL_FAMILY_DESCRIPTOR,
       ARMCHAIR_FAMILY_DESCRIPTOR,
       NIGHTSTAND_FAMILY_DESCRIPTOR,
+      DRESSER_FAMILY_DESCRIPTOR,
+      OTTOMAN_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
       const recipe = { ...desc.createDefaultRecipe(0, `steampunk-val-${desc.id}`), designStyle: 'steampunk' as const };
@@ -497,8 +525,8 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
 
   it('ships at least one official steampunk preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 21);
-    assert.equal(ALL_PRESETS.length, 208);
+    assert.equal(implementedFamilies.length, 23);
+    assert.equal(ALL_PRESETS.length, 224);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

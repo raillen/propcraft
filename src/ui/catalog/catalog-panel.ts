@@ -28,6 +28,8 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'furniture.stool': 'Banquetas',
   'furniture.armchair': 'Poltronas',
   'furniture.nightstand': 'Criados-Mudos',
+  'furniture.dresser': 'Cômodas',
+  'furniture.ottoman': 'Pufes',
 };
 
 const ARM_SHORT_PT: Readonly<Record<string, string>> = {

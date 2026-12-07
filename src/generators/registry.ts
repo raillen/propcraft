@@ -145,6 +145,24 @@ import {
   type NightstandParameters,
 } from '../model/families/furniture/nightstand';
 import {
+  DRESSER_DEFAULT_PARAMETERS,
+  DRESSER_GENERATOR_ID,
+  DRESSER_GENERATOR_VERSION,
+  DRESSER_PARAMETER_SCHEMA,
+  createDefaultDresserRecipe,
+  validateDresserSemantics,
+  type DresserParameters,
+} from '../model/families/furniture/dresser';
+import {
+  OTTOMAN_DEFAULT_PARAMETERS,
+  OTTOMAN_GENERATOR_ID,
+  OTTOMAN_GENERATOR_VERSION,
+  OTTOMAN_PARAMETER_SCHEMA,
+  createDefaultOttomanRecipe,
+  validateOttomanSemantics,
+  type OttomanParameters,
+} from '../model/families/furniture/ottoman';
+import {
   STOOL_DEFAULT_PARAMETERS,
   STOOL_GENERATOR_ID,
   STOOL_GENERATOR_VERSION,
@@ -210,6 +228,8 @@ import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
 import { generateDeskAsset } from './furniture/desk/generate';
 import { generateNightstandAsset } from './furniture/nightstand/generate';
+import { generateDresserAsset } from './furniture/dresser/generate';
+import { generateOttomanAsset } from './furniture/ottoman/generate';
 import { generateShelfAsset } from './furniture/shelf/generate';
 import { generateSofaAsset } from './furniture/sofa/generate';
 import { generateStoolAsset } from './furniture/stool/generate';
@@ -229,6 +249,8 @@ import {
   repairChairCandidate,
   repairDeskCandidate,
   repairNightstandCandidate,
+  repairDresserCandidate,
+  repairOttomanCandidate,
   repairShelfCandidate,
   repairSofaCandidate,
   repairStoolCandidate,
@@ -596,6 +618,30 @@ export const NIGHTSTAND_FAMILY_DESCRIPTOR = buildFamilyDescriptor<NightstandPara
   generate: generateNightstandAsset,
 });
 
+export const DRESSER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<DresserParameters>({
+  id: DRESSER_GENERATOR_ID,
+  version: DRESSER_GENERATOR_VERSION,
+  name: 'Dresser',
+  schema: DRESSER_PARAMETER_SCHEMA,
+  defaultParameters: DRESSER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultDresserRecipe,
+  validateSemantics: validateDresserSemantics,
+  repairCandidate: repairDresserCandidate,
+  generate: generateDresserAsset,
+});
+
+export const OTTOMAN_FAMILY_DESCRIPTOR = buildFamilyDescriptor<OttomanParameters>({
+  id: OTTOMAN_GENERATOR_ID,
+  version: OTTOMAN_GENERATOR_VERSION,
+  name: 'Ottoman',
+  schema: OTTOMAN_PARAMETER_SCHEMA,
+  defaultParameters: OTTOMAN_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultOttomanRecipe,
+  validateSemantics: validateOttomanSemantics,
+  repairCandidate: repairOttomanCandidate,
+  generate: generateOttomanAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -642,6 +688,14 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [
       NIGHTSTAND_FAMILY_DESCRIPTOR.id,
       NIGHTSTAND_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      DRESSER_FAMILY_DESCRIPTOR.id,
+      DRESSER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      OTTOMAN_FAMILY_DESCRIPTOR.id,
+      OTTOMAN_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
   ]);
 
