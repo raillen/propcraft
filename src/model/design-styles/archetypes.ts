@@ -382,6 +382,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Difusor esférico contínuo sobre suporte radial.',
       parameterSync: { headStyle: 'globe' },
     },
+    {
+      id: 'acorn',
+      familyId: 'street.street-light',
+      label: 'Globo Acorn clássico',
+      description: 'Luminária ornamental em gota estriada com colar e ponteira.',
+      parameterSync: { headStyle: 'acorn' },
+    },
   ],
   'furniture.sofa': [
     {
@@ -734,6 +741,540 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { ottomanStyle: 'storage-chest' },
     },
   ],
+  'furniture.counter': [
+    {
+      id: 'kitchen',
+      familyId: 'furniture.counter',
+      label: 'Ilha de cozinha',
+      description: 'Balcão modular reto com tampo em balanço frontal e prateleiras traseiras abertas.',
+      parameterSync: { counterStyle: 'kitchen' },
+    },
+    {
+      id: 'bar',
+      familyId: 'furniture.counter',
+      label: 'Balcão de bar / café',
+      description: 'Balcão alto de atendimento com apoio de pés tubular opcional.',
+      parameterSync: { counterStyle: 'bar' },
+    },
+    {
+      id: 'reception',
+      familyId: 'furniture.counter',
+      label: 'Balcão de recepção',
+      description: 'Bancada de atendimento rebaixada protegida por guarda-corpo frontal elevado.',
+      parameterSync: { counterStyle: 'reception' },
+    },
+    {
+      id: 'l-corner',
+      familyId: 'furniture.counter',
+      label: 'Balcão em L',
+      description: 'Balcão angular com ala lateral estendida para atendimento em canto.',
+      parameterSync: { counterStyle: 'l-corner' },
+    },
+  ],
+  'furniture.wardrobe-rack': [
+    {
+      id: 'single-rail',
+      familyId: 'furniture.wardrobe-rack',
+      label: 'Haste simples',
+      description: 'Arara reta com dois montantes verticais e barra horizontal superior.',
+      parameterSync: { rackStyle: 'single-rail' },
+    },
+    {
+      id: 'double-rail',
+      familyId: 'furniture.wardrobe-rack',
+      label: 'Dupla escalonada',
+      description: 'Dois trilhos paralelos escalonados em altura para maior capacidade.',
+      parameterSync: { rackStyle: 'double-rail' },
+    },
+    {
+      id: 'a-frame',
+      familyId: 'furniture.wardrobe-rack',
+      label: 'Cavalete em A',
+      description: 'Montantes triangulares em A com prateleira inferior central.',
+      parameterSync: { rackStyle: 'a-frame' },
+    },
+    {
+      id: 'boutique-arch',
+      familyId: 'furniture.wardrobe-rack',
+      label: 'Arco contínuo',
+      description: 'Estrutura tubular contínua em U invertido com cantos arredondados.',
+      parameterSync: { rackStyle: 'boutique-arch' },
+    },
+  ],
+  'electronics.television': [
+    {
+      id: 'flat-led',
+      familyId: 'electronics.television',
+      label: 'Smart TV plana 16:9',
+      description: 'Painel fino contemporâneo com pés laterais, pedestal ou suporte VESA.',
+      parameterSync: { tvType: 'flat-led' },
+    },
+    {
+      id: 'crt-box',
+      familyId: 'electronics.television',
+      label: 'Tubo CRT clássico 4:3',
+      description: 'Televisor CRT dos anos 90 com tubo convexo e botões frontais inferiores.',
+      parameterSync: { tvType: 'crt-box' },
+    },
+    {
+      id: 'vintage-console',
+      familyId: 'electronics.television',
+      label: 'Console madeira anos 60',
+      description: 'Gabinete horizontal com alto-falante lateral, seletores rotativos e pés palito.',
+      parameterSync: { tvType: 'vintage-console' },
+    },
+    {
+      id: 'retro-space',
+      familyId: 'electronics.television',
+      label: 'Cápsula Space-Age anos 70',
+      description: 'Televisor cápsula arredondado sobre pedestal giratório com visor CRT.',
+      parameterSync: { tvType: 'retro-space' },
+    },
+  ],
+  'electronics.laptop': [
+    {
+      id: 'ultrabook',
+      familyId: 'electronics.laptop',
+      label: 'Ultrabook fino 16:10',
+      description: 'Notebook unibody afilado em alumínio com trackpad amplo e dobradiça dupla.',
+      parameterSync: { laptopType: 'ultrabook' },
+    },
+    {
+      id: 'gaming',
+      familyId: 'electronics.laptop',
+      label: 'Notebook gamer',
+      description: 'Chassi robusto com saídas térmicas escalonadas, teclado WASD destacado e numpad opcional.',
+      parameterSync: { laptopType: 'gaming' },
+    },
+    {
+      id: 'retro-chunky',
+      familyId: 'electronics.laptop',
+      label: 'Clamshell retrô anos 90',
+      description: 'Notebook espesso 4:3 com trava frontal, trackpoint e baia lateral.',
+      parameterSync: { laptopType: 'retro-chunky' },
+    },
+    {
+      id: 'rugged-field',
+      familyId: 'electronics.laptop',
+      label: 'Blindado de campo',
+      description: 'Notebook tático com para-choques nos cantos, alça frontal integrada e tampa nervurada.',
+      parameterSync: { laptopType: 'rugged-field' },
+    },
+    {
+      id: 'convertible-2in1',
+      familyId: 'electronics.laptop',
+      label: 'Conversível 2-em-1 (180°)',
+      description: 'Conversível fino de dobradiça 360°, abertura plana até 180° e caneta stylus acoplada.',
+      parameterSync: { laptopType: 'convertible-2in1' },
+    },
+  ],
+  'electronics.desktop-computer': [
+    {
+      id: 'mid-tower',
+      familyId: 'electronics.desktop-computer',
+      label: 'Torre Mid-Tower ATX',
+      description: 'Gabinete vertical ATX com vidro temperado opcional e câmara interna detalhada.',
+      parameterSync: { caseFormat: 'mid-tower' },
+    },
+    {
+      id: 'mini-itx',
+      familyId: 'electronics.desktop-computer',
+      label: 'Mini-ITX compacto',
+      description: 'Gabinete compacto SFF de bancada com até duas ventoinhas frontais.',
+      parameterSync: { caseFormat: 'mini-itx' },
+    },
+    {
+      id: 'retro-horizontal',
+      familyId: 'electronics.desktop-computer',
+      label: 'Desktop horizontal anos 90',
+      description: 'Gabinete horizontal bege com baias ótica/disquete para apoio de monitor.',
+      parameterSync: { caseFormat: 'retro-horizontal' },
+    },
+    {
+      id: 'panoramic-cube',
+      familyId: 'electronics.desktop-computer',
+      label: 'Cubo panorâmico aquário',
+      description: 'Gabinete dual-chamber sem coluna frontal com vidro em L contínuo e coluna lateral de fans.',
+      parameterSync: { caseFormat: 'panoramic-cube' },
+    },
+    {
+      id: 'workstation-pro',
+      familyId: 'electronics.desktop-computer',
+      label: 'Workstation Pro tubular',
+      description: 'Torre profissional com alças superiores e trilhos inferiores em tubo contínuo.',
+      parameterSync: { caseFormat: 'workstation-pro' },
+    },
+  ],
+  'electronics.radio': [
+    {
+      id: 'vintage-cathedral',
+      familyId: 'electronics.radio',
+      label: 'Catedral madeira anos 30',
+      description: 'Rádio de mesa arqueado em madeira com tela acústica central e mostrador iluminado.',
+      parameterSync: { radioStyle: 'vintage-cathedral' },
+    },
+    {
+      id: 'transistor-portable',
+      familyId: 'electronics.radio',
+      label: 'Transistor portátil anos 60',
+      description: 'Rádio compacto portátil com faixa metálica, alça dobrável e antena telescópica.',
+      parameterSync: { radioStyle: 'transistor-portable' },
+    },
+    {
+      id: 'boombox',
+      familyId: 'electronics.radio',
+      label: 'Boombox estéreo anos 80',
+      description: 'Rádio estéreo largo com dois woofers, deck de cassete com carretéis e alça tubular.',
+      parameterSync: { radioStyle: 'boombox' },
+    },
+    {
+      id: 'midcentury-tabletop',
+      familyId: 'electronics.radio',
+      label: 'Mesa Mid-Century anos 50',
+      description: 'Rádio de madeira sobre 4 pés palito com mostrador panorâmico horizontal e ponteiras de latão.',
+      parameterSync: { radioStyle: 'midcentury-tabletop' },
+    },
+    {
+      id: 'shortwave-receiver',
+      familyId: 'electronics.radio',
+      label: 'Receptor ondas curtas rack',
+      description: 'Transceptor metálico militar com alças protetoras frontais, flywheel pesado e chaves seletoras.',
+      parameterSync: { radioStyle: 'shortwave-receiver' },
+    },
+  ],
+  'electronics.keyboard': [
+    {
+      id: 'tkl',
+      familyId: 'electronics.keyboard',
+      label: 'TKL 80% Tenkeyless',
+      description: 'Teclado mecânico compacto 80% sem bloco numérico com foco ergonômico no mouse.',
+      parameterSync: { keyboardLayout: 'tkl' },
+    },
+    {
+      id: 'full-size',
+      familyId: 'electronics.keyboard',
+      label: 'Full-Size 104 teclas',
+      description: 'Teclado completo de estação com bloco numérico dedicado e LEDs de estado.',
+      parameterSync: { keyboardLayout: 'full-size', widthMeters: 0.45 },
+    },
+    {
+      id: 'compact-60',
+      familyId: 'electronics.keyboard',
+      label: 'Compacto 60%',
+      description: 'Chassi minimalista de 5 fileiras sem setas ou fileira de funções dedicada.',
+      parameterSync: { keyboardLayout: 'compact-60', widthMeters: 0.3, depthMeters: 0.12 },
+    },
+    {
+      id: 'retro-ibm',
+      familyId: 'electronics.keyboard',
+      label: 'Terminal clássico anos 80',
+      description: 'Teclado pesado em cunha escalonada com borda superior elevada para teclas de função.',
+      parameterSync: { keyboardLayout: 'retro-ibm', widthMeters: 0.48, depthMeters: 0.2 },
+    },
+    {
+      id: 'ergo-split',
+      familyId: 'electronics.keyboard',
+      label: 'Ergonômico Alice Split',
+      description: 'Layout ergonômico bipartido em alas anguladas com barra de espaço dividida.',
+      parameterSync: { keyboardLayout: 'ergo-split', widthMeters: 0.4, depthMeters: 0.16 },
+    },
+  ],
+  'electronics.mouse': [
+    {
+      id: 'ergonomic',
+      familyId: 'electronics.mouse',
+      label: 'Ergonômico Contornado',
+      description: 'Casco assimétrico para mão direita com aba de descanso para o polegar.',
+      parameterSync: { mouseStyle: 'ergonomic', heightMeters: 0.044 },
+    },
+    {
+      id: 'gaming-sculpted',
+      familyId: 'electronics.mouse',
+      label: 'Gamer Esports',
+      description: 'Silhueta agressiva leve com gatilhos divididos e faixa traseira iluminada.',
+      parameterSync: { mouseStyle: 'gaming-sculpted', heightMeters: 0.038 },
+    },
+    {
+      id: 'ambidextrous',
+      familyId: 'electronics.mouse',
+      label: 'Ambidestro Minimalista',
+      description: 'Casco simétrico ovalado de perfil baixo para uso ambidestro.',
+      parameterSync: { mouseStyle: 'ambidextrous', heightMeters: 0.032 },
+    },
+    {
+      id: 'retro-beige',
+      familyId: 'electronics.mouse',
+      label: 'Retrô Esfera Anos 90',
+      description: 'Mouse clássico de 3 botões retangulares planos em polímero bege com fio.',
+      parameterSync: { mouseStyle: 'retro-beige', heightMeters: 0.036, hasSideButtons: false, isLit: false },
+    },
+    {
+      id: 'vertical-ergo',
+      familyId: 'electronics.mouse',
+      label: 'Vertical Ergonômico 58°',
+      description: 'Empunhadura vertical em aperto de mão reduzindo a pronação do punho.',
+      parameterSync: { mouseStyle: 'vertical-ergo', heightMeters: 0.074 },
+    },
+  ],
+  'electronics.speaker': [
+    {
+      id: 'studio-monitor',
+      familyId: 'electronics.speaker',
+      label: 'Monitor de Estúdio',
+      description: 'Monitor ativo nearfield com guia de ondas elíptico e base em espuma acústica.',
+      parameterSync: { speakerStyle: 'studio-monitor', driverConfig: '2-way', heightMeters: 0.34 },
+    },
+    {
+      id: 'bookshelf',
+      familyId: 'electronics.speaker',
+      label: 'Bookshelf Hi-Fi',
+      description: 'Caixa acústica clássica de estante em madeira com tela opcional e bornes traseiros.',
+      parameterSync: { speakerStyle: 'bookshelf', driverConfig: '2-way', heightMeters: 0.32 },
+    },
+    {
+      id: 'floorstanding-tower',
+      familyId: 'electronics.speaker',
+      label: 'Torre de Piso',
+      description: 'Torre audiófila esguia multivias com travessas estabilizadoras e pontas metálicas.',
+      parameterSync: { speakerStyle: 'floorstanding-tower', driverConfig: '3-way', heightMeters: 0.98 },
+    },
+    {
+      id: 'portable-cylinder',
+      familyId: 'electronics.speaker',
+      label: 'Cilindro Portátil Bluetooth',
+      description: 'Caixa acústica cilíndrica envolta em malha de tecido com radiador passivo superior.',
+      parameterSync: { speakerStyle: 'portable-cylinder', driverConfig: 'full-range', widthMeters: 0.11, heightMeters: 0.24 },
+    },
+    {
+      id: 'vintage-hi-fi',
+      familyId: 'electronics.speaker',
+      label: 'Monitor Vintage Anos 70',
+      description: 'Gabinete largo em nogueira de 3 vias com atenuadores frontais e suporte inclinado.',
+      parameterSync: { speakerStyle: 'vintage-hi-fi', driverConfig: '3-way', widthMeters: 0.36, heightMeters: 0.56 },
+    },
+  ],
+  'electronics.smartphone': [
+    {
+      id: 'modern-slab',
+      familyId: 'electronics.smartphone',
+      label: 'Smartphone Contemporâneo',
+      description: 'Bloco fino em liga metálica com ilha de câmeras traseiras e tela infinita.',
+      parameterSync: { phoneStyle: 'modern-slab', standStyle: 'charging-dock', screenInches: 6.4, thicknessMeters: 0.009 },
+    },
+    {
+      id: 'feature-phone',
+      familyId: 'electronics.smartphone',
+      label: 'Celular Clássico 2000s',
+      description: 'Aparelho candybar com teclado numérico físico 3x4, D-pad e antena superior.',
+      parameterSync: { phoneStyle: 'feature-phone', standStyle: 'flat', screenInches: 3.2, thicknessMeters: 0.019, cameraLayout: 'single-lens' },
+    },
+    {
+      id: 'flip-foldable',
+      familyId: 'electronics.smartphone',
+      label: 'Dobrável Clamshell Flip',
+      description: 'Aparelho dobrável com dobradiça central articulada e tela externa auxiliar.',
+      parameterSync: { phoneStyle: 'flip-foldable', standStyle: 'flat', screenInches: 6.6, thicknessMeters: 0.009, foldAngleDegrees: 125 },
+    },
+    {
+      id: 'rugged-armor',
+      familyId: 'electronics.smartphone',
+      label: 'Blindado de Campo',
+      description: 'Chassi emborrachado com cantoneiras reforçadas contra impactos e proteção de lente.',
+      parameterSync: { phoneStyle: 'rugged-armor', standStyle: 'kickstand', screenInches: 6.1, thicknessMeters: 0.017, hasProtectionCase: true },
+    },
+    {
+      id: 'slider-retro',
+      familyId: 'electronics.smartphone',
+      label: 'Slider Comunicador Retrô',
+      description: 'Mecanismo deslizante revelando teclado numérico inferior sob a tela.',
+      parameterSync: { phoneStyle: 'slider-retro', standStyle: 'charging-dock', screenInches: 4.8, thicknessMeters: 0.016, cameraLayout: 'single-lens' },
+    },
+  ],
+  'electronics.tablet': [
+    {
+      id: 'pro-slim',
+      familyId: 'electronics.tablet',
+      label: 'Tablet Pro Fino',
+      description: 'Prancheta anodizada fina com módulo de câmera e caneta magnética.',
+      parameterSync: { tabletStyle: 'pro-slim', standStyle: 'folio-easel', diagonalInches: 11, thicknessMeters: 0.007 },
+    },
+    {
+      id: 'e-reader',
+      familyId: 'electronics.tablet',
+      label: 'Leitor Digital E-Ink',
+      description: 'Leitor compacto de pegada assimétrica com botões táteis de virar página.',
+      parameterSync: { tabletStyle: 'e-reader', standStyle: 'flat', orientation: 'portrait', diagonalInches: 7, thicknessMeters: 0.008 },
+    },
+    {
+      id: 'drawing-display',
+      familyId: 'electronics.tablet',
+      label: 'Display Criativo com Caneta',
+      description: 'Mesa digitalizadora portátil com teclas laterais de atalho e dial rotativo.',
+      parameterSync: { tabletStyle: 'drawing-display', standStyle: 'desk-cradle', diagonalInches: 13, thicknessMeters: 0.014, hasStylus: true },
+    },
+    {
+      id: 'rugged-field',
+      familyId: 'electronics.tablet',
+      label: 'Tablet Blindado de Campo',
+      description: 'Prancheta industrial com cantoneiras reforçadas e apoio kickstand traseiro.',
+      parameterSync: { tabletStyle: 'rugged-field', standStyle: 'kickstand', diagonalInches: 10, thicknessMeters: 0.019 },
+    },
+    {
+      id: 'vintage-slate',
+      familyId: 'electronics.tablet',
+      label: 'Slate Clássico Anos 2000',
+      description: 'Prancheta espessa clássica com botões direcionais frontais e base pesada.',
+      parameterSync: { tabletStyle: 'vintage-slate', standStyle: 'desk-cradle', diagonalInches: 11, thicknessMeters: 0.018 },
+    },
+  ],
+  'electronics.router': [
+    {
+      id: 'consumer-desktop',
+      familyId: 'electronics.router',
+      label: 'Roteador Desktop Dual-Band',
+      description: 'Corpo em cunha fosca com aletas de ventilação, LEDs frontais e 4 antenas.',
+      parameterSync: { routerStyle: 'consumer-desktop', widthMeters: 0.24, depthMeters: 0.16, heightMeters: 0.044, antennaCount: 4 },
+    },
+    {
+      id: 'mesh-cylinder',
+      familyId: 'electronics.router',
+      label: 'Nó Wi-Fi Mesh Cilíndrico',
+      description: 'Torre cilíndrica limpa com anel luminoso superior e antenas internas.',
+      parameterSync: { routerStyle: 'mesh-cylinder', widthMeters: 0.12, depthMeters: 0.12, heightMeters: 0.21, antennaCount: 0 },
+    },
+    {
+      id: 'gaming-spider',
+      familyId: 'electronics.router',
+      label: 'Roteador Gamer Multi-Antena',
+      description: 'Chassi octogonal angular com antenas paddle inclinadas e faixa LED em V.',
+      parameterSync: { routerStyle: 'gaming-spider', widthMeters: 0.28, depthMeters: 0.24, heightMeters: 0.06, antennaCount: 6 },
+    },
+    {
+      id: 'rackmount-1u',
+      familyId: 'electronics.router',
+      label: 'Switch / Roteador Rack 1U',
+      description: 'Chassi metálico 19" com abas de fixação L e fileira frontal de portas RJ45.',
+      parameterSync: { routerStyle: 'rackmount-1u', widthMeters: 0.45, depthMeters: 0.22, heightMeters: 0.044, antennaCount: 2 },
+    },
+    {
+      id: 'retro-modem',
+      familyId: 'electronics.router',
+      label: 'Modem Vertical Clássico',
+      description: 'Torre vertical estreita sobre base larga com matriz vertical de LEDs.',
+      parameterSync: { routerStyle: 'retro-modem', widthMeters: 0.08, depthMeters: 0.16, heightMeters: 0.19, antennaCount: 1 },
+    },
+  ],
+  'electronics.game-console': [
+    {
+      id: 'modern-tower',
+      familyId: 'electronics.game-console',
+      label: 'Torre Moderna Aletada',
+      description: 'Torre vertical ou horizontal com placas laterais chanfradas e barra de luz LED.',
+      parameterSync: { consoleStyle: 'modern-tower', orientation: 'vertical', widthMeters: 0.11, depthMeters: 0.26, heightMeters: 0.36 },
+    },
+    {
+      id: 'slim-horizontal',
+      familyId: 'electronics.game-console',
+      label: 'Deck Slim Horizontal',
+      description: 'Console de sala horizontal escalonado com leitor frontal e faixa de status.',
+      parameterSync: { consoleStyle: 'slim-horizontal', orientation: 'horizontal', widthMeters: 0.31, depthMeters: 0.23, heightMeters: 0.064 },
+    },
+    {
+      id: 'retro-cartridge',
+      familyId: 'electronics.game-console',
+      label: 'Cartucho Clássico Anos 90',
+      description: 'Console clássico horizontal com slot superior e cartucho encaixado.',
+      parameterSync: { consoleStyle: 'retro-cartridge', orientation: 'horizontal', widthMeters: 0.26, depthMeters: 0.21, heightMeters: 0.068 },
+    },
+    {
+      id: 'retro-box',
+      familyId: 'electronics.game-console',
+      label: 'Caixa Clássica Anos 2000',
+      description: 'Gabinete robusto com tampo em relevo X, leitor ótico e anel frontal iluminado.',
+      parameterSync: { consoleStyle: 'retro-box', orientation: 'horizontal', widthMeters: 0.32, depthMeters: 0.25, heightMeters: 0.096 },
+    },
+    {
+      id: 'handheld-docked',
+      familyId: 'electronics.game-console',
+      label: 'Portátil em Dock de Mesa',
+      description: 'Console portátil híbrido com tela e controles encaixado no dock de carga.',
+      parameterSync: { consoleStyle: 'handheld-docked', orientation: 'horizontal', widthMeters: 0.25, depthMeters: 0.07, heightMeters: 0.132 },
+    },
+  ],
+  'electronics.remote-control': [
+    {
+      id: 'streaming-minimal',
+      familyId: 'electronics.remote-control',
+      label: 'Controle Minimalista Streaming',
+      description: 'Bastão ergonômico esguio com anel direcional circular e poucas teclas de atalho.',
+      parameterSync: { remoteStyle: 'streaming-minimal', lengthMeters: 0.15, widthMeters: 0.042, buttonRows: 2, hasScreen: false },
+    },
+    {
+      id: 'tv-standard',
+      familyId: 'electronics.remote-control',
+      label: 'Controle Padrão Smart TV',
+      description: 'Controle alongado de TV com teclas numéricas 3x4, barras de volume e canal.',
+      parameterSync: { remoteStyle: 'tv-standard', lengthMeters: 0.21, widthMeters: 0.048, buttonRows: 5, hasScreen: false },
+    },
+    {
+      id: 'universal-pro',
+      familyId: 'electronics.remote-control',
+      label: 'Universal Pro com Visor',
+      description: 'Controle avançado de home theater com tela OLED superior e base opcional.',
+      parameterSync: { remoteStyle: 'universal-pro', lengthMeters: 0.225, widthMeters: 0.056, buttonRows: 5, hasScreen: true },
+    },
+    {
+      id: 'ac-climate',
+      familyId: 'electronics.remote-control',
+      label: 'Controle de Climatização LCD',
+      description: 'Controle largo com amplo visor LCD monocromático de temperatura.',
+      parameterSync: { remoteStyle: 'ac-climate', lengthMeters: 0.165, widthMeters: 0.058, buttonRows: 3, hasScreen: true },
+    },
+    {
+      id: 'retro-clicker',
+      familyId: 'electronics.remote-control',
+      label: 'Clicker Mecânico Anos 70',
+      description: 'Controle retangular clássico em madeira e metal com alavancas táteis.',
+      parameterSync: { remoteStyle: 'retro-clicker', lengthMeters: 0.155, widthMeters: 0.056, buttonRows: 1, hasScreen: false },
+    },
+  ],
+  'appliances.microwave': [
+    {
+      id: 'countertop-handle',
+      familyId: 'appliances.microwave',
+      label: 'Bancada Puxador Vertical',
+      description: 'Micro-ondas contemporâneo com puxador vertical em barra e visor fumê.',
+      parameterSync: { microwaveStyle: 'countertop-handle', widthMeters: 0.5, depthMeters: 0.38, heightMeters: 0.3 },
+    },
+    {
+      id: 'push-button-latch',
+      familyId: 'appliances.microwave',
+      label: 'Trava por Botão Mecânico',
+      description: 'Modelo clássico com grande botão inferior de destravamento da porta.',
+      parameterSync: { microwaveStyle: 'push-button-latch', widthMeters: 0.48, depthMeters: 0.36, heightMeters: 0.28 },
+    },
+    {
+      id: 'retro-dial',
+      familyId: 'appliances.microwave',
+      label: 'Retrô Anos 50 Duplo Dial',
+      description: 'Gabinete arredondado com moldura cromada na janela e dois seletores giratórios.',
+      parameterSync: { microwaveStyle: 'retro-dial', widthMeters: 0.48, depthMeters: 0.36, heightMeters: 0.3 },
+    },
+    {
+      id: 'built-in-trim',
+      familyId: 'appliances.microwave',
+      label: 'De Embutir com Moldura',
+      description: 'Aparelho largo para torre de cozinha com moldura perimetral contínua.',
+      parameterSync: { microwaveStyle: 'built-in-trim', widthMeters: 0.6, depthMeters: 0.42, heightMeters: 0.36 },
+    },
+    {
+      id: 'compact-solo',
+      familyId: 'appliances.microwave',
+      label: 'Compacto Solo Analógico',
+      description: 'Modelo compacto de bancada com acabamento suave e controles rotativos simples.',
+      parameterSync: { microwaveStyle: 'compact-solo', widthMeters: 0.44, depthMeters: 0.34, heightMeters: 0.26 },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -872,6 +1413,66 @@ export function inferStructuralArchetype(
     case 'furniture.ottoman': {
       const ottomanStyle = readStr('ottomanStyle') ?? 'cube';
       return findArchetypeDescriptor(familyId, ottomanStyle)?.id ?? 'cube';
+    }
+    case 'furniture.counter': {
+      const counterStyle = readStr('counterStyle') ?? 'kitchen';
+      return findArchetypeDescriptor(familyId, counterStyle)?.id ?? 'kitchen';
+    }
+    case 'furniture.wardrobe-rack': {
+      const rackStyle = readStr('rackStyle') ?? 'single-rail';
+      return findArchetypeDescriptor(familyId, rackStyle)?.id ?? 'single-rail';
+    }
+    case 'electronics.television': {
+      const tvType = readStr('tvType') ?? 'flat-led';
+      return findArchetypeDescriptor(familyId, tvType)?.id ?? 'flat-led';
+    }
+    case 'electronics.laptop': {
+      const laptopType = readStr('laptopType') ?? 'ultrabook';
+      return findArchetypeDescriptor(familyId, laptopType)?.id ?? 'ultrabook';
+    }
+    case 'electronics.desktop-computer': {
+      const caseFormat = readStr('caseFormat') ?? 'mid-tower';
+      return findArchetypeDescriptor(familyId, caseFormat)?.id ?? 'mid-tower';
+    }
+    case 'electronics.radio': {
+      const radioStyle = readStr('radioStyle') ?? 'vintage-cathedral';
+      return findArchetypeDescriptor(familyId, radioStyle)?.id ?? 'vintage-cathedral';
+    }
+    case 'electronics.keyboard': {
+      const keyboardLayout = readStr('keyboardLayout') ?? 'tkl';
+      return findArchetypeDescriptor(familyId, keyboardLayout)?.id ?? 'tkl';
+    }
+    case 'electronics.mouse': {
+      const mouseStyle = readStr('mouseStyle') ?? 'ergonomic';
+      return findArchetypeDescriptor(familyId, mouseStyle)?.id ?? 'ergonomic';
+    }
+    case 'electronics.speaker': {
+      const speakerStyle = readStr('speakerStyle') ?? 'studio-monitor';
+      return findArchetypeDescriptor(familyId, speakerStyle)?.id ?? 'studio-monitor';
+    }
+    case 'electronics.smartphone': {
+      const phoneStyle = readStr('phoneStyle') ?? 'modern-slab';
+      return findArchetypeDescriptor(familyId, phoneStyle)?.id ?? 'modern-slab';
+    }
+    case 'electronics.tablet': {
+      const tabletStyle = readStr('tabletStyle') ?? 'pro-slim';
+      return findArchetypeDescriptor(familyId, tabletStyle)?.id ?? 'pro-slim';
+    }
+    case 'electronics.router': {
+      const routerStyle = readStr('routerStyle') ?? 'consumer-desktop';
+      return findArchetypeDescriptor(familyId, routerStyle)?.id ?? 'consumer-desktop';
+    }
+    case 'electronics.game-console': {
+      const consoleStyle = readStr('consoleStyle') ?? 'modern-tower';
+      return findArchetypeDescriptor(familyId, consoleStyle)?.id ?? 'modern-tower';
+    }
+    case 'electronics.remote-control': {
+      const remoteStyle = readStr('remoteStyle') ?? 'streaming-minimal';
+      return findArchetypeDescriptor(familyId, remoteStyle)?.id ?? 'streaming-minimal';
+    }
+    case 'appliances.microwave': {
+      const microwaveStyle = readStr('microwaveStyle') ?? 'countertop-handle';
+      return findArchetypeDescriptor(familyId, microwaveStyle)?.id ?? 'countertop-handle';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

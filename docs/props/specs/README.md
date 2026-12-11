@@ -29,5 +29,20 @@ Fichas iniciais para as 12 famílias P0. Nenhuma é implementação; ranges e pr
 | [Criado-mudo](nightstand.md) | `furniture.nightstand` | Panel + Bevel + Revolution + Assembly + Motion | simples |
 | [Cômoda](dresser.md) | `furniture.dresser` | Panel + Bevel + Revolution + Assembly + Motion | médio |
 | [Pufe](ottoman.md) | `furniture.ottoman` | Loft + Revolution + Panel + Assembly + Motion | simples |
+| [Balcão](counter.md) | `furniture.counter` | Panel + Bevel + Sweep + Assembly | médio |
+| [Arara](wardrobe-rack.md) | `furniture.wardrobe-rack` | Sweep + Panel + Revolution + Assembly | simples |
+| [Televisor](television.md) | `electronics.television` | Panel + Bevel + Revolution + Sweep + Assembly | médio |
+| [Notebook](laptop.md) | `electronics.laptop` | Panel + Bevel + Revolution + Assembly | simples |
+| [Computador de Mesa](desktop-computer.md) | `electronics.desktop-computer` | Panel + Bevel + Revolution + Assembly | médio |
+| [Rádio / Boombox](radio.md) | `electronics.radio` | Panel + Revolution + Sweep + Assembly | simples |
+| [Teclado](keyboard.md) | `electronics.keyboard` | Panel + Bevel + Sweep + Assembly | simples |
+| [Mouse](mouse.md) | `electronics.mouse` | Loft + Revolution + Sweep + Assembly | simples |
+| [Caixa de Som](speaker.md) | `electronics.speaker` | Panel + Revolution + Bevel + Assembly | simples |
+| [Smartphone](smartphone.md) | `electronics.smartphone` | Panel + Bevel + Revolution + Assembly | simples |
+| [Tablet](tablet.md) | `electronics.tablet` | Panel + Bevel + Revolution + Assembly | simples |
+| [Roteador Wi-Fi](router.md) | `electronics.router` | Panel + Bevel + Revolution + Assembly | simples |
+| [Console de Videogame](game-console.md) | `electronics.game-console` | Panel + Bevel + Revolution + Assembly | simples |
+| [Controle Remoto](remote-control.md) | `electronics.remote-control` | Panel + Bevel + Revolution + Assembly | simples |
+| [Micro-ondas](microwave.md) | `appliances.microwave` | Panel + Bevel + Revolution + Assembly + Motion | simples |
 
 Manter detalhes e limites aqui, não duplicar nas tabelas L2. Status pertence ao roadmap e registry. Revisar schema, compatibilidade e testes quando modificar contrato.

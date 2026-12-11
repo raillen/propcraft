@@ -237,8 +237,8 @@ describe('Prop Family 5: electronics.monitor', () => {
     }
   });
 
-  it('validates and generates all 17 official monitor presets including Modelo Base (Neutro) and 4 articulated multi-monitor rigs', () => {
-    assert.equal(MONITOR_PRESETS.length, 18);
+  it('validates and generates all 20 official monitor presets including Modelo Base (Neutro) and articulated multi-monitor rigs', () => {
+    assert.equal(MONITOR_PRESETS.length, 20);
     assert.equal(MONITOR_PRESETS[0]?.id, 'base-neutral');
     const agent = createStudioAgent();
 
@@ -327,6 +327,24 @@ describe('Prop Family 5: electronics.monitor', () => {
       monitor3Orientation: 'portrait',
     });
     assert.ok(curvedMultiPortrait.some((d) => d.code === 'MONITOR_CURVED_PORTRAIT_UNSUPPORTED'));
+
+    // 8. Top accessory conflicting with glare-shield hood
+    const hoodAccessory = validateMonitorSemantics({
+      ...base,
+      hasHood: true,
+      topAccessory: 'webcam',
+    });
+    assert.ok(hoodAccessory.some((d) => d.code === 'MONITOR_ACCESSORY_HOOD_CONFLICT'));
+
+    // 9. Light-bar unsupported on deep CRT monitors
+    const lightBarCrt = validateMonitorSemantics({
+      ...base,
+      displayType: 'crt',
+      aspectRatio: '4:3',
+      bodyDepthMeters: 0.36,
+      topAccessory: 'light-bar',
+    });
+    assert.ok(lightBarCrt.some((d) => d.code === 'MONITOR_LIGHTBAR_CRT_UNSUPPORTED'));
   });
 
   it('differentiates all 4 implemented artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

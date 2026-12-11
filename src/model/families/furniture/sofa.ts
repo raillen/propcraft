@@ -22,9 +22,10 @@ export type SofaFrameStyle =
   | 'wood-slatted'
   | 'bamboo';
 export type SofaLayout = 'standard' | 'chaise-left' | 'chaise-right' | 'sectional-l';
-export type SofaArmStyle = 'track' | 'rolled' | 'sloped' | 'armless';
+export type SofaArmStyle = 'track' | 'rolled' | 'sloped' | 'tuxedo' | 'armless';
 export type SofaBackStyle = 'loose-cushions' | 'tight-tufted' | 'channel-ribbed';
 export type SofaBaseStyle = 'tapered-wood' | 'metal-sled' | 'plinth' | 'bun-feet';
+export type SofaSeatStyle = 'individual' | 'bench-single';
 
 export interface SofaParameters extends ParameterRecord {
   readonly frameStyle: SofaFrameStyle;
@@ -39,8 +40,10 @@ export interface SofaParameters extends ParameterRecord {
   readonly armWidthMeters: number;
   readonly backStyle: SofaBackStyle;
   readonly baseStyle: SofaBaseStyle;
+  readonly seatStyle: SofaSeatStyle;
   readonly chaiseLengthMeters: number;
   readonly hasCushions: boolean;
+  readonly hasPiping: boolean;
   readonly hasThrowPillows: boolean;
   readonly upholsteryMaterial: MaterialPresetId;
   readonly upholsteryColor: string;
@@ -225,14 +228,16 @@ export const SOFA_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Sculptural profile of the side armrests.',
     defaultValue: 'track',
     choices: [
-      { value: 'track', label: 'Track (Architectural)', weight: 3.0 },
-      { value: 'rolled', label: 'Rolled (Chesterfield)', weight: 2.0 },
-      { value: 'sloped', label: 'Sloped (Mid-Century)', weight: 2.2 },
+      { value: 'track', label: 'Track (Architectural)', weight: 2.8 },
+      { value: 'rolled', label: 'Rolled (Chesterfield)', weight: 1.9 },
+      { value: 'sloped', label: 'Sloped (Mid-Century)', weight: 2.1 },
+      { value: 'tuxedo', label: 'Tuxedo (Full Back Height)', weight: 1.5 },
       { value: 'armless', label: 'Armless Minimal', weight: 1.0 },
     ],
     group: 'geometry',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    dependencies: ['frameStyle'],
     subSeedComponent: 'topology',
   },
   {
@@ -316,6 +321,40 @@ export const SOFA_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'modules',
+  },
+  {
+    key: 'seatStyle',
+    type: 'enum',
+    label: 'Seat Cushion Split',
+    description: 'Separate bay seat cushions or a clean unified single-bench cushion.',
+    defaultValue: 'individual',
+    choices: [
+      { value: 'individual', label: 'Individual Bay Cushions', weight: 3.0 },
+      { value: 'bench-single', label: 'Single Bench Cushion', weight: 1.8 },
+    ],
+    group: 'geometry',
+    visibleWhen: (p) =>
+      p['hasCushions'] !== false &&
+      p['frameStyle'] !== 'wood-slatted' &&
+      p['frameStyle'] !== 'bamboo',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['hasCushions', 'frameStyle'],
+    subSeedComponent: 'topology',
+  },
+  {
+    key: 'hasPiping',
+    type: 'bool',
+    label: 'Tailored Welt Piping',
+    description: 'Adds crisp tailored welt cord trim outlining the seat cushion borders.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    visibleWhen: (p) => p['frameStyle'] === 'upholstered' || p['frameStyle'] === undefined,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['frameStyle'],
+    subSeedComponent: 'details',
   },
   {
     key: 'hasThrowPillows',
@@ -494,8 +533,10 @@ export const SOFA_DEFAULT_PARAMETERS: SofaParameters = {
   armWidthMeters: 0.15,
   backStyle: 'loose-cushions',
   baseStyle: 'tapered-wood',
+  seatStyle: 'individual',
   chaiseLengthMeters: 1.55,
   hasCushions: true,
+  hasPiping: false,
   hasThrowPillows: true,
   upholsteryMaterial: 'fabric-woven',
   upholsteryColor: '#5c6f7e',
@@ -934,6 +975,80 @@ export const SOFA_PRESETS: readonly SofaPresetDefinition[] = [
       colorVariation: 0.08,
     },
   },
+  {
+    id: 'tuxedo-velvet-emerald',
+    name: 'Sofá Tuxedo Veludo Esmeralda',
+    description: 'Sofá Tuxedo contemporâneo com braços nivelados ao encosto capitonado, assento contínuo em bloco único com vivo sob medida e base trenó dourada.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'sofa-tuxedo-velvet-emerald',
+    parameters: {
+      frameStyle: 'upholstered',
+      layout: 'standard',
+      seatCount: 3,
+      widthMeters: 2.15,
+      depthMeters: 0.9,
+      seatHeightMeters: 0.44,
+      backHeightMeters: 0.8,
+      legHeightMeters: 0.15,
+      armStyle: 'tuxedo',
+      armWidthMeters: 0.15,
+      backStyle: 'tight-tufted',
+      baseStyle: 'metal-sled',
+      seatStyle: 'bench-single',
+      hasCushions: true,
+      hasPiping: true,
+      hasThrowPillows: true,
+      upholsteryMaterial: 'fabric-woven',
+      upholsteryColor: '#1e4f42',
+      frameMaterial: 'metal-steel',
+      frameColor: '#c8a24b',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c8a24b',
+      roughness: 0.78,
+      textureScale: 1.7,
+      finish: 'matte',
+      wearRatio: 0.03,
+      colorVariation: 0.04,
+    },
+  },
+  {
+    id: 'midcentury-bench-boucle',
+    name: 'Sofá Mid-Century Assento Único Bouclé',
+    description: 'Sofá escandinavo/mid-century em bouclé marfim com almofada única contínua com acabamento em vivo, braços inclinados e pés palito em carvalho.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'sofa-midcentury-bench-boucle',
+    parameters: {
+      frameStyle: 'upholstered',
+      layout: 'standard',
+      seatCount: 3,
+      widthMeters: 2.05,
+      depthMeters: 0.88,
+      seatHeightMeters: 0.44,
+      backHeightMeters: 0.84,
+      legHeightMeters: 0.17,
+      armStyle: 'sloped',
+      armWidthMeters: 0.13,
+      backStyle: 'loose-cushions',
+      baseStyle: 'tapered-wood',
+      seatStyle: 'bench-single',
+      hasCushions: true,
+      hasPiping: true,
+      hasThrowPillows: false,
+      upholsteryMaterial: 'fabric-woven',
+      upholsteryColor: '#e2d8c7',
+      frameMaterial: 'wood-light',
+      frameColor: '#b88c58',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#98a1ac',
+      roughness: 0.86,
+      textureScale: 2.0,
+      finish: 'matte',
+      wearRatio: 0.03,
+      colorVariation: 0.04,
+    },
+  },
 ] as const;
 
 export function createDefaultSofaRecipe(
@@ -1004,6 +1119,18 @@ export function validateSofaSemantics(parameters: ParameterRecord): readonly Dia
   }
 
   const frameStyle = String(parameters['frameStyle'] ?? 'upholstered');
+  if (armStyle === 'tuxedo' && frameStyle !== 'upholstered') {
+    diagnostics.push({
+      code: 'SOFA_TUXEDO_UPHOLSTERED_ONLY',
+      severity: 'error',
+      path: 'parameters.armStyle',
+      relatedPaths: ['parameters.frameStyle'],
+      message:
+        'O perfil de braço Tuxedo (alinhado à mesma altura total do encosto) só é compatível com a arquitetura Estofada Moderna (Upholstered).',
+      hint: 'Mude a Arquitetura da Estrutura (Frame Architecture) para Estofado Moderno ou escolha outro perfil de braço.',
+    });
+  }
+
   if (frameStyle === 'upholstered' && layout !== 'standard' && chaiseL < depth + 0.25) {
     diagnostics.push({
       code: 'SOFA_CHAISE_TOO_SHORT',

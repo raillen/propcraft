@@ -30,6 +30,21 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'furniture.nightstand': 'Criados-Mudos',
   'furniture.dresser': 'Cômodas',
   'furniture.ottoman': 'Pufes',
+  'furniture.counter': 'Balcões',
+  'furniture.wardrobe-rack': 'Araras',
+  'electronics.television': 'Televisores',
+  'electronics.laptop': 'Notebooks',
+  'electronics.desktop-computer': 'Computadores de Mesa',
+  'electronics.radio': 'Rádios e Boomboxes',
+  'electronics.keyboard': 'Teclados',
+  'electronics.mouse': 'Mouses',
+  'electronics.speaker': 'Caixas de Som',
+  'electronics.smartphone': 'Celulares',
+  'electronics.tablet': 'Tablets',
+  'electronics.router': 'Roteadores Wi-Fi',
+  'electronics.game-console': 'Consoles de Videogame',
+  'electronics.remote-control': 'Controles Remotos',
+  'appliances.microwave': 'Micro-ondas',
 };
 
 const ARM_SHORT_PT: Readonly<Record<string, string>> = {

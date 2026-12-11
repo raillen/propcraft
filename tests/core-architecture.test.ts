@@ -245,6 +245,21 @@ describe('Architecture & Clean Code Gates', () => {
       'furniture.nightstand',
       'furniture.dresser',
       'furniture.ottoman',
+      'furniture.counter',
+      'furniture.wardrobe-rack',
+      'electronics.television',
+      'electronics.laptop',
+      'electronics.desktop-computer',
+      'electronics.radio',
+      'electronics.keyboard',
+      'electronics.mouse',
+      'electronics.speaker',
+      'electronics.smartphone',
+      'electronics.tablet',
+      'electronics.router',
+      'electronics.game-console',
+      'electronics.remote-control',
+      'appliances.microwave',
     ]);
     const plannedFamilies = PROP_CATALOG.filter((f) => f.status === 'planned');
     assert.ok(plannedFamilies.length >= 3, 'Catalog should clearly list planned future families');

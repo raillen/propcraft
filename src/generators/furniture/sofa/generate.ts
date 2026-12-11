@@ -261,7 +261,10 @@ export function generateSofaAsset(
       : 1.0;
 
   let effectiveSeatTopY = seatTopY;
-  let armTopY = Math.min(backH - 0.05, seatTopY + 0.2);
+  let armTopY =
+    params.armStyle === 'tuxedo' && frameStyle === 'upholstered'
+      ? backH - 0.008
+      : Math.min(backH - 0.05, seatTopY + 0.2);
   const hardwareParts: MeshData[] = [];
 
   if (frameStyle !== 'upholstered') {
@@ -730,30 +733,81 @@ export function generateSofaAsset(
       mesh: mergeMeshes(backShellParts),
     });
 
-    // 4. Individual Seat Cushions
+    // 4. Seat Cushions (individual bays or continuous single bench cushion + optional chaise)
     const cushionGap = 0.014;
+    const isBench = params.seatStyle === 'bench-single';
     const seatCushions: MeshData[] = [];
-    for (let i = 0; i < bayCount; i += 1) {
-      const bayCenterX = -usableW * 0.5 + (i + 0.5) * bayW;
-      const isChaiseBay = hasChaise && i === chaiseBayIdx;
-      const cWidth = Math.max(0.36, bayW - cushionGap);
-      const cDepth = isChaiseBay
-        ? seatDepthUsable + chaiseExtraD - 0.02
-        : seatDepthUsable - 0.02;
-      const cCenterZ = isChaiseBay
-        ? seatCenterZ + chaiseExtraD * 0.5
-        : seatCenterZ;
+    const cushionSpecs: { cx: number; cz: number; width: number; depth: number }[] = [];
+
+    if (isBench && !hasChaise) {
+      cushionSpecs.push({
+        cx: 0,
+        cz: seatCenterZ,
+        width: Math.max(0.42, usableW - cushionGap),
+        depth: seatDepthUsable - 0.02,
+      });
+    } else if (isBench && hasChaise) {
+      const regularWidth = Math.max(0.42, (bayCount - 1) * bayW - cushionGap);
+      const regularCenterX = chaiseIsLeft
+        ? -usableW * 0.5 + (bayCount + 1) * 0.5 * bayW
+        : -usableW * 0.5 + (bayCount - 1) * 0.5 * bayW;
+      cushionSpecs.push(
+        {
+          cx: regularCenterX,
+          cz: seatCenterZ,
+          width: regularWidth,
+          depth: seatDepthUsable - 0.02,
+        },
+        {
+          cx: -usableW * 0.5 + (chaiseBayIdx + 0.5) * bayW,
+          cz: seatCenterZ + chaiseExtraD * 0.5,
+          width: Math.max(0.36, bayW - cushionGap),
+          depth: seatDepthUsable + chaiseExtraD - 0.02,
+        },
+      );
+    } else {
+      for (let i = 0; i < bayCount; i += 1) {
+        const bayCenterX = -usableW * 0.5 + (i + 0.5) * bayW;
+        const isChaiseBay = hasChaise && i === chaiseBayIdx;
+        cushionSpecs.push({
+          cx: bayCenterX,
+          cz: isChaiseBay ? seatCenterZ + chaiseExtraD * 0.5 : seatCenterZ,
+          width: Math.max(0.36, bayW - cushionGap),
+          depth: isChaiseBay ? seatDepthUsable + chaiseExtraD - 0.02 : seatDepthUsable - 0.02,
+        });
+      }
+    }
+
+    for (const spec of cushionSpecs) {
+      const cornerR = Math.min(0.065, spec.width * 0.14);
       const cMesh = buildCushionLoftMesh({
-        widthMeters: cWidth,
-        depthMeters: cDepth,
+        widthMeters: spec.width,
+        depthMeters: spec.depth,
         thicknessMeters: cushionThick,
-        cornerRadiusMeters: Math.min(0.065, cWidth * 0.14),
+        cornerRadiusMeters: cornerR,
         crownHeightMeters: cushionCrown,
         yBottomMeters: deckTopY - 0.003,
         lod,
         style,
       });
-      seatCushions.push(translateMesh(cMesh, bayCenterX, 0, cCenterZ));
+      seatCushions.push(translateMesh(cMesh, spec.cx, 0, spec.cz));
+
+      if (params.hasPiping && lod === 0) {
+        const piping = buildPerimeterTrimComponent({
+          widthMeters: spec.width - 0.006,
+          spanMeters: spec.depth - 0.006,
+          trimThicknessMeters: 0.0055,
+          trimDepthMeters: 0.007,
+          cornerRadiusMeters: Math.max(0.015, cornerR - 0.004),
+          orientation: 'xz',
+          profile: 'rounded',
+          lod: 1,
+          style,
+        });
+        hardwareParts.push(
+          translateMesh(piping, spec.cx, deckTopY + cushionThick - 0.009, spec.cz),
+        );
+      }
     }
 
     builder.addPart({

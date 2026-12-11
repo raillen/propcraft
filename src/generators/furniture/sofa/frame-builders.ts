@@ -513,6 +513,7 @@ function buildSmallButtonMesh(radiusMeters: number, depthMeters: number, radialS
  */
 export function buildChesterfieldFrame(ctx: SofaFrameBuildContext): SofaSpecializedFrameResult {
   const {
+    params,
     lod,
     style,
     totalW,
@@ -825,10 +826,8 @@ export function buildChesterfieldFrame(ctx: SofaFrameBuildContext): SofaSpeciali
   }
 
   // 6. Plump leather seat cushions nestled between scrolled arms
-  const cBayW = innerW / bayCount;
-  for (let i = 0; i < bayCount; i += 1) {
-    const cx = -innerHalfW + (i + 0.5) * cBayW;
-    const cWidth = Math.max(0.36, cBayW - 0.016);
+  if (params.seatStyle === 'bench-single') {
+    const cWidth = Math.max(0.42, innerW - 0.016);
     const cDepth = Math.max(0.42, seatDepthUsable - 0.03);
     const cMesh = buildCushionLoftMesh({
       widthMeters: cWidth,
@@ -840,7 +839,25 @@ export function buildChesterfieldFrame(ctx: SofaFrameBuildContext): SofaSpeciali
       lod,
       style,
     });
-    seatCushionParts.push(translateMesh(cMesh, cx, 0, seatCenterZ + 0.01));
+    seatCushionParts.push(translateMesh(cMesh, 0, 0, seatCenterZ + 0.01));
+  } else {
+    const cBayW = innerW / bayCount;
+    for (let i = 0; i < bayCount; i += 1) {
+      const cx = -innerHalfW + (i + 0.5) * cBayW;
+      const cWidth = Math.max(0.36, cBayW - 0.016);
+      const cDepth = Math.max(0.42, seatDepthUsable - 0.03);
+      const cMesh = buildCushionLoftMesh({
+        widthMeters: cWidth,
+        depthMeters: cDepth,
+        thicknessMeters: cushionThick * 1.06,
+        cornerRadiusMeters: Math.min(0.068, cWidth * 0.14),
+        crownHeightMeters: Math.max(0.022, cushionCrown * 1.25),
+        yBottomMeters: deckTopY - 0.003,
+        lod,
+        style,
+      });
+      seatCushionParts.push(translateMesh(cMesh, cx, 0, seatCenterZ + 0.01));
+    }
   }
 
   return {
@@ -1125,9 +1142,8 @@ export function buildWoodFrameSofa(ctx: SofaFrameBuildContext): SofaSpecializedF
   if (params.hasCushions) {
     const cBayW = innerW / bayCount;
     const seatDepth = Math.max(0.45, mainD - 0.12);
-    for (let i = 0; i < bayCount; i += 1) {
-      const cx = -innerHalfW + (i + 0.5) * cBayW;
-      const cWidth = Math.max(0.36, cBayW - 0.012);
+    if (params.seatStyle === 'bench-single') {
+      const cWidth = Math.max(0.42, innerW - 0.012);
       seatCushionParts.push(
         translateMesh(
           buildCushionLoftMesh({
@@ -1140,11 +1156,33 @@ export function buildWoodFrameSofa(ctx: SofaFrameBuildContext): SofaSpecializedF
             lod,
             style,
           }),
-          cx,
+          0,
           0,
           0.02,
         ),
       );
+    } else {
+      for (let i = 0; i < bayCount; i += 1) {
+        const cx = -innerHalfW + (i + 0.5) * cBayW;
+        const cWidth = Math.max(0.36, cBayW - 0.012);
+        seatCushionParts.push(
+          translateMesh(
+            buildCushionLoftMesh({
+              widthMeters: cWidth,
+              depthMeters: seatDepth,
+              thicknessMeters: cushionThick,
+              cornerRadiusMeters: Math.min(0.055, cWidth * 0.13),
+              crownHeightMeters: cushionCrown * 1.1,
+              yBottomMeters: deckTopY - 0.002,
+              lod,
+              style,
+            }),
+            cx,
+            0,
+            0.02,
+          ),
+        );
+      }
     }
 
     const backClearH = Math.max(0.32, backH - seatTopY + 0.03);

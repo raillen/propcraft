@@ -72,15 +72,19 @@ function assertHealthyStove(
 }
 
 describe('Prop Family: appliances.stove', () => {
-  it('supports all 3 cooktop types, 4-6 burners, articulated oven door, and BLEND oven glass export', () => {
-    const cooktops: readonly StoveCooktopType[] = ['gas', 'electric-coil', 'induction'];
+  it('supports all 4 cooktop types, grate styles, backsplash modes, 4-6 burners, articulated oven door, and BLEND oven glass export', () => {
+    const cooktops: readonly StoveCooktopType[] = ['gas', 'electric-coil', 'induction', 'hybrid'];
 
     for (const cooktopType of cooktops) {
       for (const burnerCount of [4, 5, 6] as const) {
+        if (cooktopType === 'hybrid' && burnerCount === 5) continue;
         assertHealthyStove({
           cooktopType,
           burnerCount,
-          widthMeters: burnerCount === 6 ? 0.92 : burnerCount === 5 ? 0.8 : 0.72,
+          grateStyle: cooktopType === 'gas' || cooktopType === 'hybrid' ? 'continuous' : 'spider',
+          backsplashMode: burnerCount === 6 ? 'pro-high-shelf' : 'standard',
+          hasBacksplash: burnerCount === 6,
+          widthMeters: burnerCount === 6 ? 0.92 : burnerCount === 5 ? 0.8 : cooktopType === 'hybrid' ? 0.8 : 0.72,
         });
       }
     }
@@ -106,8 +110,8 @@ describe('Prop Family: appliances.stove', () => {
     assert.equal(hasGlassBlend, true, 'Stove oven window GLB must preserve BLEND opacity');
   });
 
-  it('validates and generates all 8 official stove presets within medium LOD0 budgets', () => {
-    assert.equal(STOVE_PRESETS.length, 8);
+  it('validates and generates all 10 official stove presets within medium LOD0 budgets', () => {
+    assert.equal(STOVE_PRESETS.length, 10);
     assert.equal(STOVE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of STOVE_PRESETS) {
@@ -151,6 +155,22 @@ describe('Prop Family: appliances.stove', () => {
       depthMeters: 0.48,
     });
     assert.ok(shallowDepth.some((d) => d.code === 'STOVE_DEPTH_TOO_SHALLOW'));
+
+    const narrowHybrid = validateStoveSemantics({
+      ...STOVE_DEFAULT_PARAMETERS,
+      cooktopType: 'hybrid',
+      burnerCount: 4,
+      widthMeters: 0.65,
+    });
+    assert.ok(narrowHybrid.some((d) => d.code === 'STOVE_HYBRID_TOO_NARROW'));
+
+    const oddHybrid = validateStoveSemantics({
+      ...STOVE_DEFAULT_PARAMETERS,
+      cooktopType: 'hybrid',
+      burnerCount: 5,
+      widthMeters: 0.84,
+    });
+    assert.ok(oddHybrid.some((d) => d.code === 'STOVE_HYBRID_ODD_BURNERS'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

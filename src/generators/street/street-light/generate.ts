@@ -39,6 +39,7 @@ import {
 } from '../../shared/material-resolver';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
+  buildCoopedStavesMesh,
   buildRevolutionSurfaceMesh,
   buildTubularRingMesh,
   type RadialProfilePoint,
@@ -211,46 +212,65 @@ function buildHeadGeometry(
       };
     }
 
-    // Sleek cobra-head aluminum luminaire housing pointing along +X (rotated by azimuth later)
-    const len = hw * 1.9;
-    const h = Math.max(0.065, hw * 0.34);
+    // Sculpted cobra-head die-cast aluminum luminaire pointing along +X
+    const len = hw * 2.05;
+    const h = Math.max(0.068, hw * 0.34);
+    const neckCollar = rotateMeshEulerXYZ(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: -len * 0.46, radius: Math.max(0.022, hw * 0.13) },
+          { y: -len * 0.24, radius: Math.max(0.026, hw * 0.16) },
+          { y: -len * 0.14, radius: Math.max(0.034, hw * 0.2) },
+        ],
+        radialSegments: Math.max(8, Math.floor(radialSegs * 0.65)),
+        capBottom: true,
+        capTop: true,
+      }),
+      0,
+      0,
+      -Math.PI * 0.5,
+    );
     const housingParts: MeshData[] = [
-      // Tapered rear mounting collar
-      buildBox(len * 0.28, h * 0.78, hw * 0.56, -len * 0.36, 0, 0, bevel, lod, style),
-      // Main aerodynamic head shell
-      buildBox(len * 0.76, h, hw, len * 0.1, -h * 0.08, 0, bevel * 1.4, lod, style),
+      translateMesh(neckCollar, 0, h * 0.36, 0),
+      // Rear tapered ballast transition hump
+      buildBox(len * 0.3, h * 0.62, hw * 0.64, -len * 0.12, h * 0.04, 0, bevel, lod, style),
+      // Main aerodynamic cobra canopy shell + forward brow overhang
+      buildBox(len * 0.64, h * 0.78, hw, len * 0.16, 0, 0, bevel * 1.4, lod, style),
+      buildBox(len * 0.48, h * 0.42, hw * 0.84, len * 0.16, h * 0.7, 0, bevel, lod, style),
+      // Forward rounded nose bumper
+      buildBox(len * 0.14, h * 0.52, hw * 0.76, len * 0.46, h * 0.08, 0, bevel * 1.2, lod, style),
     ];
 
-    // Cooling heat-sink fins on top of LED hood (LOD0–1)
+    // Dorsal longitudinal aluminum cooling heat-sink fins (LOD0–1)
     if (lod <= 1) {
       const finCount = lod === 0 ? 5 : 3;
-      const finSpacing = (hw * 0.72) / Math.max(1, finCount - 1);
+      const finSpacing = (hw * 0.7) / Math.max(1, finCount - 1);
       for (let f = 0; f < finCount; f += 1) {
-        const fz = -hw * 0.36 + f * finSpacing;
+        const fz = -hw * 0.35 + f * finSpacing;
         housingParts.push(
-          buildBox(len * 0.54, h * 0.24, 0.008, len * 0.12, h * 0.88, fz, 0, lod, style),
+          buildBox(len * 0.42, h * 0.26, 0.008, len * 0.14, h * 1.06, fz, 0, lod, style),
         );
       }
     }
 
-    // Downward glowing LED lens panel
+    // Downward glowing prismatic LED lens panel & SMD array plate
     const diffuserMesh = buildBox(
-      len * 0.62,
-      0.014,
+      len * 0.54,
+      0.015,
       hw * 0.78,
-      len * 0.12,
-      -h * 0.16,
+      len * 0.17,
+      -0.014,
       0,
-      0.002,
+      0.003,
       lod,
       style,
     );
     const emissiveMesh = buildBox(
-      len * 0.56,
+      len * 0.46,
       0.01,
-      hw * 0.7,
-      len * 0.12,
-      -h * 0.18,
+      hw * 0.68,
+      len * 0.17,
+      -0.016,
       0,
       0,
       lod,
@@ -261,7 +281,119 @@ function buildHeadGeometry(
       headMesh: mergeMeshes(housingParts),
       diffuserMesh,
       emissiveMesh,
-      heightAboveSocket: h * 1.15,
+      heightAboveSocket: h * 1.32,
+    };
+  }
+
+  if (p.headStyle === 'acorn') {
+    // Classic municipal architectural ribbed acorn post-top / teardrop luminaire
+    const maxR = hw * 0.48;
+    const baseH = hw * 0.32;
+    const glassH = hw * 1.28;
+    const capH = hw * 0.32;
+    const fitterMesh = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0, radius: Math.max(0.028, maxR * 0.34) },
+        { y: baseH * 0.42, radius: maxR * 0.48 },
+        { y: baseH * 0.8, radius: maxR * 0.78 },
+        { y: baseH, radius: maxR * 0.74 },
+      ],
+      radialSegments: radialSegs,
+      capBottom: true,
+      capTop: true,
+    });
+    const waistCollar = buildTubularRingMesh({
+      yCenterMeters: baseH,
+      majorRadiusMeters: maxR * 0.78,
+      tubeRadiusMeters: Math.max(0.008, hw * 0.032),
+      radialSegments: radialSegs,
+      tubeSegments: lod === 2 ? 4 : 6,
+    });
+    const capApexY = baseH + glassH;
+    const crownCap = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: capApexY - capH * 0.18, radius: maxR * 0.44 },
+        { y: capApexY, radius: maxR * 0.5 },
+        { y: capApexY + capH * 0.32, radius: maxR * 0.24 },
+        { y: capApexY + capH * 0.68, radius: maxR * 0.14 },
+        { y: capApexY + capH, radius: 0.004 },
+      ],
+      radialSegments: Math.max(10, Math.floor(radialSegs * 0.75)),
+      capBottom: true,
+      capTop: true,
+    });
+
+    const headParts: MeshData[] = [fitterMesh, waistCollar, crownCap];
+    if (lod === 0) {
+      // Four slender decorative bronze meridian straps framing the acorn bowl
+      for (let s = 0; s < 4; s += 1) {
+        const theta = (s / 4) * Math.PI * 2;
+        headParts.push(
+          buildStrutMesh({
+            start: [maxR * 0.74 * Math.cos(theta), baseH, -maxR * 0.74 * Math.sin(theta)],
+            end: [maxR * 0.96 * Math.cos(theta), baseH + glassH * 0.46, -maxR * 0.96 * Math.sin(theta)],
+            widthMeters: Math.max(0.008, hw * 0.032),
+            isRound: true,
+            lod,
+            style,
+          }),
+          buildStrutMesh({
+            start: [maxR * 0.96 * Math.cos(theta), baseH + glassH * 0.46, -maxR * 0.96 * Math.sin(theta)],
+            end: [maxR * 0.42 * Math.cos(theta), capApexY - capH * 0.12, -maxR * 0.42 * Math.sin(theta)],
+            widthMeters: Math.max(0.008, hw * 0.032),
+            isRound: true,
+            lod,
+            style,
+          }),
+        );
+      }
+    }
+
+    const acornProfile: RadialProfilePoint[] = [
+      { y: baseH, radius: maxR * 0.7 },
+      { y: baseH + glassH * 0.18, radius: maxR * 0.96 },
+      { y: baseH + glassH * 0.44, radius: maxR },
+      { y: baseH + glassH * 0.72, radius: maxR * 0.78 },
+      { y: capApexY - capH * 0.14, radius: maxR * 0.42 },
+    ];
+    const diffuserMesh =
+      lod < 2
+        ? buildCoopedStavesMesh({
+            profile: acornProfile,
+            staveCount: lod === 0 ? 14 : 8,
+            grooveDepthMeters: Math.max(0.004, maxR * 0.05),
+            grooveWidthRatio: 0.16,
+            radiusJitterPerStave: [],
+          })
+        : buildRevolutionSurfaceMesh({
+            profile: acornProfile,
+            radialSegments: radialSegs,
+            capBottom: true,
+            capTop: true,
+          });
+
+    const bulbR = maxR * 0.38;
+    const bulbY = baseH + glassH * 0.45;
+    const bulbProfile: RadialProfilePoint[] = [];
+    for (let i = 0; i <= 5; i += 1) {
+      const phi = -Math.PI * 0.42 + (i / 5) * Math.PI * 0.84;
+      bulbProfile.push({
+        y: bulbY + Math.sin(phi) * bulbR * 1.4,
+        radius: Math.max(0.004, Math.cos(phi) * bulbR),
+      });
+    }
+    const emissiveMesh = buildRevolutionSurfaceMesh({
+      profile: bulbProfile,
+      radialSegments: lod === 2 ? 6 : 10,
+      capBottom: true,
+      capTop: true,
+    });
+
+    return {
+      headMesh: mergeMeshes(headParts),
+      diffuserMesh,
+      emissiveMesh,
+      heightAboveSocket: capApexY + capH,
     };
   }
 
@@ -570,23 +702,36 @@ export function generateStreetLightAsset(
   );
   const armMat = isSteampunk ? headMat : poleMat;
   const glowNorm = clamp(p.emissionStrength / 2.2, 0, 1.8);
+  const isGlazedClear = p.headStyle === 'lantern' || p.headStyle === 'acorn';
   const baseDiffuserMat = buildMaterialSpec(
-    p.headStyle === 'lantern' ? 'glass-clear' : 'plastic-molded',
+    isGlazedClear ? 'glass-clear' : 'plastic-molded',
     p.diffuserColor,
-    p.headStyle === 'lantern' ? 0.1 : 0.24,
+    p.headStyle === 'lantern' ? 0.1 : p.headStyle === 'acorn' ? 0.18 : 0.24,
     0,
     p,
     'vertical',
     rng.nextInt(1, 9999),
     {
-      opacity: p.headStyle === 'lantern' ? 0.38 : p.headStyle === 'globe' ? 0.88 : 0.94,
-      emissiveIntensity: p.headStyle === 'lantern' ? glowNorm * 0.25 : glowNorm * 0.75,
+      opacity:
+        p.headStyle === 'lantern'
+          ? 0.38
+          : p.headStyle === 'acorn'
+            ? 0.62
+            : p.headStyle === 'globe'
+              ? 0.88
+              : 0.94,
+      emissiveIntensity:
+        p.headStyle === 'lantern'
+          ? glowNorm * 0.25
+          : p.headStyle === 'acorn'
+            ? glowNorm * 0.45
+            : glowNorm * 0.75,
     },
   );
   const diffuserMat = isRetro
     ? {
         ...baseDiffuserMat,
-        preset: p.headStyle === 'lantern' ? ('glass-clear' as const) : ('plastic-molded' as const),
+        preset: isGlazedClear ? ('glass-clear' as const) : ('plastic-molded' as const),
         baseColor:
           p.diffuserColor.toLowerCase() !== STREET_LIGHT_DEFAULT_PARAMETERS.diffuserColor.toLowerCase()
             ? p.diffuserColor
@@ -594,13 +739,13 @@ export function generateStreetLightAsset(
         roughness: 0.16,
         wear: 0,
         finish: 'gloss' as const,
-        opacity: p.headStyle === 'lantern' ? 0.56 : 0.92,
+        opacity: p.headStyle === 'lantern' ? 0.56 : p.headStyle === 'acorn' ? 0.72 : 0.92,
         emissiveIntensity: Math.max(0.65, glowNorm * 0.85),
       }
     : isSteampunk
       ? {
           ...baseDiffuserMat,
-          preset: p.headStyle === 'lantern' ? ('glass-clear' as const) : ('plastic-molded' as const),
+          preset: isGlazedClear ? ('glass-clear' as const) : ('plastic-molded' as const),
           baseColor:
             p.diffuserColor.toLowerCase() !== STREET_LIGHT_DEFAULT_PARAMETERS.diffuserColor.toLowerCase()
               ? p.diffuserColor
@@ -608,7 +753,7 @@ export function generateStreetLightAsset(
           roughness: 0.14,
           wear: 0.04,
           finish: 'gloss' as const,
-          opacity: p.headStyle === 'lantern' ? 0.52 : 0.9,
+          opacity: p.headStyle === 'lantern' ? 0.52 : p.headStyle === 'acorn' ? 0.7 : 0.9,
           emissiveIntensity: Math.max(0.7, glowNorm * 0.85),
         }
       : baseDiffuserMat;
@@ -639,11 +784,19 @@ export function generateStreetLightAsset(
   const radialSegs = resolveCurveSegments(24, lod, style, 8, designStyle);
   const headGeom = buildHeadGeometry(p, lod, style, designStyle, radialSegs, headTrimEnabled, headTrimWidth);
 
+  const isPostTop = p.armProfile === 'post-top';
+  const effectiveArmCount = isPostTop ? 1 : p.armCount;
+  const effectiveReach = isPostTop ? 0 : p.armReachMeters;
+
   // Reserve head envelope so the total asset height respects p.heightMeters accurately
-  const armDropRise = Math.min(0.45, Math.max(0.14, p.armReachMeters * 0.34));
+  const armDropRise = isPostTop ? 0.08 : Math.min(0.45, Math.max(0.14, effectiveReach * 0.34));
   const headSocketY = Math.max(0.9, p.heightMeters - headGeom.heightAboveSocket);
   const armAttachY = Math.max(0.65, headSocketY - armDropRise);
-  const poleTopY = p.headStyle === 'led' ? armAttachY + 0.12 : headSocketY + 0.08;
+  const poleTopY = isPostTop
+    ? headSocketY - 0.01
+    : p.headStyle === 'led'
+      ? armAttachY + 0.12
+      : headSocketY + 0.08;
 
   const baseH = Math.min(0.75, Math.max(0.22, p.heightMeters * 0.14));
   const topPoleR = Math.max(0.018, p.poleRadiusMeters * p.taperRatio);
@@ -690,11 +843,14 @@ export function generateStreetLightAsset(
       }),
     );
 
-    // Anchor hex bolts around flange plate at LOD0–1
+    // Anchor hex bolts (at 45°) & welded triangular flange gussets (at 0°/90°) at LOD0–1
     if (lod <= 1) {
       const boltCount = 4;
       const boltOrbit = (p.baseRadiusMeters + p.baseRadiusMeters * 0.78) * 0.48;
       const boltR = Math.max(0.01, p.baseRadiusMeters * 0.075);
+      const gussetH = Math.max(0.05, baseH * 0.56);
+      const gussetRadialSpan = Math.max(0.025, p.baseRadiusMeters * 0.92 - p.baseRadiusMeters * 0.62);
+      const gussetCenterR = p.baseRadiusMeters * 0.62 + gussetRadialSpan * 0.45;
       for (let b = 0; b < boltCount; b += 1) {
         const theta = (b / boltCount) * Math.PI * 2 + Math.PI * 0.25;
         const bx = Math.cos(theta) * boltOrbit;
@@ -702,6 +858,13 @@ export function generateStreetLightAsset(
         baseParts.push(
           buildBox(boltR * 2, 0.018, boltR * 2, bx, plateH, bz, 0.002, lod, style),
         );
+
+        const gussetAngle = (b / boltCount) * Math.PI * 2;
+        const rawGusset = mergeMeshes([
+          buildBox(gussetRadialSpan, gussetH * 0.55, 0.012, gussetCenterR, plateH, 0, 0.001, lod, style),
+          buildBox(gussetRadialSpan * 0.55, gussetH, 0.012, gussetCenterR - gussetRadialSpan * 0.22, plateH, 0, 0.001, lod, style),
+        ]);
+        baseParts.push(rotateMeshEulerXYZ(rawGusset, 0, gussetAngle, 0));
       }
     }
   } else {
@@ -728,49 +891,185 @@ export function generateStreetLightAsset(
     label: isRetro
       ? 'Space-Age Chrome Pedestal'
       : p.mountStyle === 'flanged'
-        ? 'Flanged Pedestal Base'
+        ? 'Gusseted Flange Base'
         : 'Embedded Pedestal Base',
     materialSlot: 'base',
     material: baseMat,
     mesh: mergeMeshes(baseParts),
   });
 
-  // 2. Tapered main pole shaft + capital collar + finial cap
-  const poleParts: MeshData[] = [
-    buildRevolutionSurfaceMesh({
-      profile: [
-        { y: baseH - 0.01, radius: p.poleRadiusMeters },
-        { y: armAttachY - 0.06, radius: topPoleR * 1.04 },
-        { y: armAttachY, radius: topPoleR * 1.24 },
-        { y: armAttachY + 0.04, radius: topPoleR * 1.24 },
-        { y: armAttachY + 0.06, radius: topPoleR },
-        { y: poleTopY, radius: topPoleR * 0.94 },
-        { y: poleTopY + 0.05, radius: 0.006 },
-      ],
-      radialSegments: radialSegs,
-      capBottom: false,
-      capTop: true,
-    }),
-  ];
+  // 2. Tapered main pole shaft (circular, octagonal, or fluted) + capital collar + finial cap
+  const useFlutedShaft = p.poleProfile === 'fluted' && lod < 2 && armAttachY - baseH > 0.3;
+  const shaftSegs = p.poleProfile === 'octagonal' ? 8 : radialSegs;
+  const lowerAstragalY = baseH + 0.04;
+  const upperAstragalY = armAttachY - 0.06;
+  const poleParts: MeshData[] = [];
 
-  // Mid-lower maintenance access hatch panel at LOD0 (or non-retro)
+  if (useFlutedShaft) {
+    // Lower pedestal sleeve
+    poleParts.push(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: baseH - 0.01, radius: p.poleRadiusMeters * 1.04 },
+          { y: lowerAstragalY + 0.01, radius: p.poleRadiusMeters },
+        ],
+        radialSegments: radialSegs,
+        capBottom: false,
+        capTop: false,
+      }),
+      // Fluted classical column trunk
+      buildCoopedStavesMesh({
+        profile: [
+          { y: lowerAstragalY, radius: p.poleRadiusMeters },
+          { y: (lowerAstragalY + upperAstragalY) * 0.5, radius: (p.poleRadiusMeters + topPoleR) * 0.51 },
+          { y: upperAstragalY, radius: topPoleR * 1.04 },
+        ],
+        staveCount: lod === 0 ? 12 : 8,
+        grooveDepthMeters: Math.max(0.003, p.poleRadiusMeters * 0.11),
+        grooveWidthRatio: 0.18,
+        radiusJitterPerStave: [],
+      }),
+      // Astragal termination rings
+      buildTubularRingMesh({
+        yCenterMeters: lowerAstragalY,
+        majorRadiusMeters: p.poleRadiusMeters * 1.06,
+        tubeRadiusMeters: Math.max(0.006, p.poleRadiusMeters * 0.12),
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.7)),
+        tubeSegments: 5,
+      }),
+      buildTubularRingMesh({
+        yCenterMeters: upperAstragalY,
+        majorRadiusMeters: topPoleR * 1.1,
+        tubeRadiusMeters: Math.max(0.006, topPoleR * 0.14),
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.7)),
+        tubeSegments: 5,
+      }),
+      // Capital collar + finial cap above upper astragal
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: upperAstragalY, radius: topPoleR * 1.04 },
+          { y: armAttachY, radius: topPoleR * 1.24 },
+          { y: armAttachY + 0.04, radius: topPoleR * 1.24 },
+          { y: armAttachY + 0.06, radius: topPoleR },
+          { y: poleTopY, radius: topPoleR * 0.94 },
+          ...(isPostTop ? [] : [{ y: poleTopY + 0.05, radius: 0.006 }]),
+        ],
+        radialSegments: radialSegs,
+        capBottom: false,
+        capTop: true,
+      }),
+    );
+  } else {
+    poleParts.push(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: baseH - 0.01, radius: p.poleRadiusMeters },
+          { y: upperAstragalY, radius: topPoleR * 1.04 },
+        ],
+        radialSegments: shaftSegs,
+        capBottom: false,
+        capTop: false,
+      }),
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: upperAstragalY, radius: topPoleR * 1.04 },
+          { y: armAttachY, radius: topPoleR * 1.24 },
+          { y: armAttachY + 0.04, radius: topPoleR * 1.24 },
+          { y: armAttachY + 0.06, radius: topPoleR },
+          { y: poleTopY, radius: topPoleR * 0.94 },
+          ...(isPostTop ? [] : [{ y: poleTopY + 0.05, radius: 0.006 }]),
+        ],
+        radialSegments: radialSegs,
+        capBottom: false,
+        capTop: true,
+      }),
+    );
+  }
+
+  // Mid-lower gasketed maintenance access hatch panel at LOD0 (or non-retro)
   if (!isRetro && lod === 0 && p.heightMeters >= 2.2) {
     const hatchY = baseH + 0.35;
     const hatchH = Math.min(0.28, (armAttachY - baseH) * 0.16);
-    const hatchW = p.poleRadiusMeters * 1.15;
+    const hatchW = p.poleRadiusMeters * 1.12;
+    const hatchZ = p.poleRadiusMeters * 0.94;
     poleParts.push(
-      buildBox(hatchW, hatchH, 0.012, 0, hatchY, p.poleRadiusMeters * 0.96, 0.002, lod, style),
+      buildBox(hatchW, hatchH, 0.014, 0, hatchY, hatchZ, 0.003, lod, style),
+      buildBox(hatchW * 0.72, hatchH * 0.76, 0.016, 0, hatchY + hatchH * 0.12, hatchZ + 0.002, 0.002, lod, style),
+      buildBox(0.014, 0.014, 0.02, 0, hatchY + hatchH * 0.82, hatchZ + 0.003, 0.002, lod, style),
     );
   }
 
   builder.addPart({
     partId: 'pole',
     parentId: 'base',
-    label: 'Tapered Pole Shaft',
+    label:
+      p.poleProfile === 'octagonal'
+        ? 'Octagonal Pole Shaft'
+        : p.poleProfile === 'fluted'
+          ? 'Fluted Cast-Iron Shaft'
+          : 'Tapered Pole Shaft',
     materialSlot: 'pole',
     material: poleMat,
     mesh: mergeMeshes(poleParts),
   });
+
+  // Optional heritage horizontal ladder-rest crossbar cleanly below brace collar
+  if (p.hasCrossbar && lod < 2) {
+    const braceDropEstimate = isPostTop ? 0.14 : Math.min(0.32, effectiveReach * 0.42);
+    const crossY = Math.max(baseH + 0.25, armAttachY - braceDropEstimate - 0.1);
+    const barSpan = clamp(p.poleRadiusMeters * 6.5, 0.36, 0.62);
+    const halfSpan = barSpan * 0.5;
+    const barR = Math.max(0.01, topPoleR * 0.34);
+    const crossAxis = rotateMeshEulerXYZ(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: -halfSpan, radius: barR },
+          { y: halfSpan, radius: barR },
+        ],
+        radialSegments: lod === 0 ? 10 : 6,
+        capBottom: true,
+        capTop: true,
+      }),
+      Math.PI * 0.5,
+      0,
+      0,
+    );
+    const finialSphereR = barR * 1.85;
+    const rawFinial = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: -finialSphereR * 0.9, radius: finialSphereR * 0.45 },
+        { y: 0, radius: finialSphereR },
+        { y: finialSphereR * 0.9, radius: finialSphereR * 0.45 },
+        { y: finialSphereR * 1.35, radius: 0.004 },
+      ],
+      radialSegments: lod === 0 ? 10 : 6,
+      capBottom: true,
+      capTop: true,
+    });
+    const crossbarMesh = mergeMeshes([
+      translateMesh(crossAxis, 0, crossY, 0),
+      // Central clamp boss collar
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: crossY - barR * 1.6, radius: topPoleR * 1.32 },
+          { y: crossY + barR * 1.6, radius: topPoleR * 1.32 },
+        ],
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.6)),
+        capBottom: true,
+        capTop: true,
+      }),
+      translateMesh(rotateMeshEulerXYZ(rawFinial, Math.PI * 0.5, 0, 0), 0, crossY, halfSpan),
+      translateMesh(rotateMeshEulerXYZ(rawFinial, -Math.PI * 0.5, 0, 0), 0, crossY, -halfSpan),
+    ]);
+    builder.addPart({
+      partId: 'crossbar',
+      parentId: 'pole',
+      label: 'Ladder Rest Crossbar',
+      materialSlot: 'pole',
+      material: poleMat,
+      mesh: crossbarMesh,
+    });
+  }
 
   const beaconEnabled = isComponentInstanceEnabled(recipe, 'beacon-strip', isRetro);
   if (isRetro && beaconEnabled && lod < 2) {
@@ -914,7 +1213,7 @@ export function generateStreetLightAsset(
     id: 'head-rim',
     ownerPartId: 'pole',
     socketType: 'edge',
-    position: [p.armReachMeters, headSocketY, 0],
+    position: [effectiveReach, headSocketY, 0],
     normal: [0, 1, 0],
     compatibleTags: ['perimeter-trim'],
     isRequired: false,
@@ -938,78 +1237,136 @@ export function generateStreetLightAsset(
     isRequired: false,
   });
 
-  // 3. Symmetrical radial luminaire arms & heads (azimuths = 2*pi*i / armCount)
-  const armTubeR = Math.max(0.014, Math.min(0.032, topPoleR * 0.62, p.armReachMeters * 0.14));
+  // 3. Symmetrical radial luminaire arms & heads (or coaxial post-top fitter)
+  const armTubeR = Math.max(0.014, Math.min(0.032, topPoleR * 0.62, Math.max(0.3, effectiveReach) * 0.14));
   const armSteps = lod === 0 ? 12 : lod === 1 ? 8 : 5;
-  for (let i = 0; i < p.armCount; i += 1) {
-    // Orient 1 arm toward +X (profile visible in 3/4 view), 2 arms opposite (-X/+X), 3 arms at 120°
-    const azimuth = (i / p.armCount) * Math.PI * 2;
-    const armReach = p.armReachMeters;
+  for (let i = 0; i < effectiveArmCount; i += 1) {
+    const azimuth = (i / effectiveArmCount) * Math.PI * 2;
+    const armReach = effectiveReach;
+    const armParts: MeshData[] = [];
 
-    const armLocalPts: VectorTuple[] = [];
-    const p0x = topPoleR * 0.45;
-    const p0y = armAttachY;
-    const p3x = armReach;
-    const p3y = headSocketY + 0.008;
-
-    if (p.headStyle === 'led') {
-      const cx = armReach * 0.38;
-      const cy = headSocketY + 0.05;
-      for (let s = 0; s <= armSteps; s += 1) {
-        const t = s / armSteps;
-        const omt = 1 - t;
-        armLocalPts.push([
-          omt * omt * p0x + 2 * omt * t * cx + t * t * p3x,
-          omt * omt * p0y + 2 * omt * t * cy + t * t * p3y,
-          0,
-        ]);
-      }
-    } else {
-      const c1x = p0x + (p3x - p0x) * 0.68;
-      const c1y = p0y + (p3y - p0y) * 0.12;
-      const c2x = p3x;
-      const c2y = p0y + (p3y - p0y) * 0.48;
-      for (let s = 0; s <= armSteps; s += 1) {
-        const t = s / armSteps;
-        const omt = 1 - t;
-        armLocalPts.push([
-          omt * omt * omt * p0x + 3 * omt * omt * t * c1x + 3 * omt * t * t * c2x + t * t * t * p3x,
-          omt * omt * omt * p0y + 3 * omt * omt * t * c1y + 3 * omt * t * t * c2y + t * t * t * p3y,
-          0,
-        ]);
-      }
-    }
-
-    const armParts: MeshData[] = [
-      buildSweepTubeMesh({
-        path: armLocalPts,
-        radiusXMeters: armTubeR,
-        crossSection: 'round',
-        lod,
-        style,
-      }),
-    ];
-
-    // Structural diagonal knee brace under arm (LOD0–1)
-    if (lod <= 1 && armReach >= 0.32) {
-      const braceDrop = Math.min(0.32, armReach * 0.42);
+    if (isPostTop) {
+      // Ornamental turned coaxial post-top fitter sleeve seating the central luminaire onto the column
       armParts.push(
-        buildStrutMesh({
-          start: [topPoleR * 0.8, Math.max(baseH + 0.1, armAttachY - braceDrop), 0],
-          end: [armReach * 0.52, armAttachY + armDropRise * 0.48, 0],
-          widthMeters: armTubeR * 0.52 * 2,
-          isRound: true,
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: armAttachY, radius: topPoleR * 1.15 },
+            { y: armAttachY + armDropRise * 0.55, radius: topPoleR * 1.38 },
+            { y: headSocketY + 0.008, radius: topPoleR * 1.25 },
+          ],
+          radialSegments: radialSegs,
+          capBottom: true,
+          capTop: true,
+        }),
+      );
+    } else {
+      const armLocalPts: VectorTuple[] = [];
+      const p0x = topPoleR * 0.45;
+      const p0y = armAttachY;
+      const p3x = armReach;
+      const p3y = headSocketY + 0.008;
+
+      if (p.armProfile === 'straight') {
+        armLocalPts.push([p0x, p0y, 0], [p3x, p3y, 0]);
+      } else if (p.armProfile === 'swan-neck') {
+        const apexY = Math.max(p3y, p0y) + clamp(armReach * 0.38, 0.14, 0.34);
+        const c1x = p0x + (p3x - p0x) * 0.28;
+        const c1y = apexY;
+        const c2x = p0x + (p3x - p0x) * 0.82;
+        const c2y = apexY + 0.06;
+        for (let s = 0; s <= armSteps; s += 1) {
+          const t = s / armSteps;
+          const omt = 1 - t;
+          armLocalPts.push([
+            omt * omt * omt * p0x + 3 * omt * omt * t * c1x + 3 * omt * t * t * c2x + t * t * t * p3x,
+            omt * omt * omt * p0y + 3 * omt * omt * t * c1y + 3 * omt * t * t * c2y + t * t * t * p3y,
+            0,
+          ]);
+        }
+      } else if (p.headStyle === 'led') {
+        const cx = armReach * 0.38;
+        const cy = headSocketY + 0.05;
+        for (let s = 0; s <= armSteps; s += 1) {
+          const t = s / armSteps;
+          const omt = 1 - t;
+          armLocalPts.push([
+            omt * omt * p0x + 2 * omt * t * cx + t * t * p3x,
+            omt * omt * p0y + 2 * omt * t * cy + t * t * p3y,
+            0,
+          ]);
+        }
+      } else {
+        const c1x = p0x + (p3x - p0x) * 0.68;
+        const c1y = p0y + (p3y - p0y) * 0.12;
+        const c2x = p3x;
+        const c2y = p0y + (p3y - p0y) * 0.48;
+        for (let s = 0; s <= armSteps; s += 1) {
+          const t = s / armSteps;
+          const omt = 1 - t;
+          armLocalPts.push([
+            omt * omt * omt * p0x + 3 * omt * omt * t * c1x + 3 * omt * t * t * c2x + t * t * t * p3x,
+            omt * omt * omt * p0y + 3 * omt * omt * t * c1y + 3 * omt * t * t * c2y + t * t * t * p3y,
+            0,
+          ]);
+        }
+      }
+
+      armParts.push(
+        buildSweepTubeMesh({
+          path: armLocalPts,
+          radiusXMeters: armTubeR,
+          crossSection: 'round',
           lod,
           style,
         }),
       );
+
+      // Structural diagonal knee brace / heritage scroll strut anchored cleanly onto sampled arm curve
+      if (lod <= 1 && armReach >= 0.32 && armLocalPts.length >= 2) {
+        const braceDrop = Math.min(0.32, armReach * 0.42);
+        const braceStartY = Math.max(baseH + 0.1, armAttachY - braceDrop);
+        const midIdx = Math.min(
+          armLocalPts.length - 1,
+          Math.max(1, Math.floor(armLocalPts.length * (p.armProfile === 'swan-neck' ? 0.42 : 0.52))),
+        );
+        const targetPt = armLocalPts[midIdx] ?? [armReach * 0.5, armAttachY + armDropRise * 0.5, 0];
+        armParts.push(
+          buildStrutMesh({
+            start: [topPoleR * 0.78, braceStartY, 0],
+            end: targetPt,
+            widthMeters: armTubeR * 0.52 * 2,
+            isRound: true,
+            lod,
+            style,
+          }),
+        );
+        if (p.armProfile === 'swan-neck' && lod === 0) {
+          // Decorative forged-iron clasp ring tucked inside the triangle between pole, arm, and brace
+          const ringCenterX = (topPoleR * 0.8 + targetPt[0] * 0.75) * 0.48;
+          const ringCenterY = (armAttachY + braceStartY + targetPt[1]) / 3;
+          const ringR = clamp(armReach * 0.068, 0.026, 0.052);
+          const scrollRing = rotateMeshEulerXYZ(
+            buildTubularRingMesh({
+              yCenterMeters: 0,
+              majorRadiusMeters: ringR,
+              tubeRadiusMeters: armTubeR * 0.34,
+              radialSegments: 12,
+              tubeSegments: 5,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          );
+          armParts.push(translateMesh(scrollRing, ringCenterX, ringCenterY, 0));
+        }
+      }
     }
 
     const rotatedArm = rotateMeshEulerXYZ(mergeMeshes(armParts), 0, azimuth, 0);
     builder.addPart({
       partId: `arm-${i}`,
       parentId: 'pole',
-      label: `Luminaire Arm ${i + 1}`,
+      label: isPostTop ? 'Post-Top Coaxial Fitter' : `Luminaire Arm ${i + 1}`,
       materialSlot: isSteampunk ? 'head' : 'pole',
       material: armMat,
       mesh: rotatedArm,

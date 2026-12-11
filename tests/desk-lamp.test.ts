@@ -72,14 +72,23 @@ function assertHealthyDeskLamp(
 }
 
 describe('Prop Family: lighting-decor.desk-lamp', () => {
-  it('supports all 4 lamp styles, 4 shade shapes, 3 base shapes, and emissive on/off lighting', () => {
+  it('supports all 6 lamp styles, 6 shade shapes, 3 base shapes, and emissive on/off lighting', () => {
     const lampStyles: readonly DeskLampStyle[] = [
       'articulated-architect',
       'classic-shade',
       'mushroom-dome',
       'banker',
+      'gooseneck',
+      'linear-bar',
     ];
-    const shadeShapes: readonly DeskLampShadeShape[] = ['cone', 'cylinder', 'dome', 'banker-trough'];
+    const shadeShapes: readonly DeskLampShadeShape[] = [
+      'cone',
+      'cylinder',
+      'dome',
+      'banker-trough',
+      'pleated',
+      'linear-bar',
+    ];
     const baseShapes: readonly DeskLampBaseShape[] = ['round', 'weighted-square', 'clamp'];
 
     for (const lampStyle of lampStyles) {
@@ -90,15 +99,26 @@ describe('Prop Family: lighting-decor.desk-lamp', () => {
         ) {
           continue;
         }
-        assertHealthyDeskLamp({ lampStyle, baseShape });
+        assertHealthyDeskLamp({
+          lampStyle,
+          baseShape,
+          shadeShape: lampStyle === 'linear-bar' ? 'linear-bar' : 'cone',
+          hasExposedSprings: lampStyle === 'articulated-architect',
+          hasPullChain: lampStyle === 'classic-shade' || lampStyle === 'banker',
+        });
       }
     }
 
     for (const shadeShape of shadeShapes) {
+      if (shadeShape === 'linear-bar') {
+        assertHealthyDeskLamp({ lampStyle: 'linear-bar', shadeShape });
+        continue;
+      }
       assertHealthyDeskLamp({ shadeShape });
       assertHealthyDeskLamp({ lampStyle: 'classic-shade', baseShape: 'round', shadeShape });
       assertHealthyDeskLamp({ lampStyle: 'mushroom-dome', baseShape: 'round', shadeShape });
       assertHealthyDeskLamp({ lampStyle: 'banker', baseShape: 'clamp', shadeShape });
+      assertHealthyDeskLamp({ lampStyle: 'gooseneck', baseShape: 'round', shadeShape });
     }
 
     // Verify joint inclination customization visibly articulates upper/lower/head joints cleanly
@@ -147,8 +167,8 @@ describe('Prop Family: lighting-decor.desk-lamp', () => {
     assert.ok(objBundle.mtl.includes('Ke '), 'MTL export must preserve Ke emissive term when lamp is lit');
   });
 
-  it('validates and generates all 8 official desk-lamp presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(DESK_LAMP_PRESETS.length, 8);
+  it('validates and generates all 10 official desk-lamp presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(DESK_LAMP_PRESETS.length, 10);
     assert.equal(DESK_LAMP_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of DESK_LAMP_PRESETS) {

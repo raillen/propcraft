@@ -1,13 +1,27 @@
 import { REFRIGERATOR_GENERATOR_ID, REFRIGERATOR_GENERATOR_VERSION } from './families/appliances/refrigerator';
 import { STOVE_GENERATOR_ID, STOVE_GENERATOR_VERSION } from './families/appliances/stove';
+import { MICROWAVE_GENERATOR_ID, MICROWAVE_GENERATOR_VERSION } from './families/appliances/microwave';
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
 import { MONITOR_GENERATOR_ID, MONITOR_GENERATOR_VERSION } from './families/electronics/monitor';
+import { TELEVISION_GENERATOR_ID, TELEVISION_GENERATOR_VERSION } from './families/electronics/television';
+import { LAPTOP_GENERATOR_ID, LAPTOP_GENERATOR_VERSION } from './families/electronics/laptop';
+import { DESKTOP_COMPUTER_GENERATOR_ID, DESKTOP_COMPUTER_GENERATOR_VERSION } from './families/electronics/desktop-computer';
+import { RADIO_GENERATOR_ID, RADIO_GENERATOR_VERSION } from './families/electronics/radio';
+import { KEYBOARD_GENERATOR_ID, KEYBOARD_GENERATOR_VERSION } from './families/electronics/keyboard';
+import { MOUSE_GENERATOR_ID, MOUSE_GENERATOR_VERSION } from './families/electronics/mouse';
+import { SPEAKER_GENERATOR_ID, SPEAKER_GENERATOR_VERSION } from './families/electronics/speaker';
+import { SMARTPHONE_GENERATOR_ID, SMARTPHONE_GENERATOR_VERSION } from './families/electronics/smartphone';
+import { TABLET_GENERATOR_ID, TABLET_GENERATOR_VERSION } from './families/electronics/tablet';
+import { ROUTER_GENERATOR_ID, ROUTER_GENERATOR_VERSION } from './families/electronics/router';
+import { GAME_CONSOLE_GENERATOR_ID, GAME_CONSOLE_GENERATOR_VERSION } from './families/electronics/game-console';
+import { REMOTE_CONTROL_GENERATOR_ID, REMOTE_CONTROL_GENERATOR_VERSION } from './families/electronics/remote-control';
 import { ARMCHAIR_GENERATOR_ID, ARMCHAIR_GENERATOR_VERSION } from './families/furniture/armchair';
 import { BED_GENERATOR_ID, BED_GENERATOR_VERSION } from './families/furniture/bed';
 import { CABINET_GENERATOR_ID, CABINET_GENERATOR_VERSION } from './families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID, CHAIR_GENERATOR_VERSION } from './families/furniture/chair';
+import { COUNTER_GENERATOR_ID, COUNTER_GENERATOR_VERSION } from './families/furniture/counter';
 import { DESK_GENERATOR_ID, DESK_GENERATOR_VERSION } from './families/furniture/desk';
 import { DRESSER_GENERATOR_ID, DRESSER_GENERATOR_VERSION } from './families/furniture/dresser';
 import { OTTOMAN_GENERATOR_ID, OTTOMAN_GENERATOR_VERSION } from './families/furniture/ottoman';
@@ -16,6 +30,7 @@ import { SHELF_GENERATOR_ID, SHELF_GENERATOR_VERSION } from './families/furnitur
 import { SOFA_GENERATOR_ID, SOFA_GENERATOR_VERSION } from './families/furniture/sofa';
 import { STOOL_GENERATOR_ID, STOOL_GENERATOR_VERSION } from './families/furniture/stool';
 import { TABLE_GENERATOR_ID, TABLE_GENERATOR_VERSION } from './families/furniture/table';
+import { WARDROBE_RACK_GENERATOR_ID, WARDROBE_RACK_GENERATOR_VERSION } from './families/furniture/wardrobe-rack';
 import { DESK_LAMP_GENERATOR_ID, DESK_LAMP_GENERATOR_VERSION } from './families/lighting-decor/desk-lamp';
 import { FLOOR_LAMP_GENERATOR_ID, FLOOR_LAMP_GENERATOR_VERSION } from './families/lighting-decor/floor-lamp';
 import { PARK_BENCH_GENERATOR_ID, PARK_BENCH_GENERATOR_VERSION } from './families/street/park-bench';
@@ -153,7 +168,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: CABINET_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Cabinet',
-    summary: 'Modular storage cabinet with 1-4 articulated hinged doors, 0-4 sliding drawers with real drawer boxes, interior shelves, and brass/steel hardware.',
+    summary: 'Modular storage cabinet with Shaker/flat/glazed-vitrine/louvered doors, 5 base architectures (toe-kick, tapered, bun feet, hairpin, metal frame), crown molding, articulated doors/drawers, and 4 hardware handle profiles.',
     generatorVersion: CABINET_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'assembly'],
@@ -163,7 +178,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: PARK_BENCH_GENERATOR_ID,
     categoryId: 'street',
     name: 'Park Bench',
-    summary: 'Slatted urban park bench with cast-iron scroll frames, timber A-frames, or concrete piers, automatic center support above 1.80 m, tilted backrest, and optional armrests.',
+    summary: 'Slatted urban park bench with cast-iron scroll frames, timber A-frames, or concrete piers, lumbar-contoured or arched backrests, scroll/loop/straight arms, optional center anti-lie divider, and automatic center support.',
     generatorVersion: PARK_BENCH_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'sweep', 'assembly'],
@@ -173,7 +188,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: STREET_BIN_GENERATOR_ID,
     categoryId: 'street',
     name: 'Street Bin',
-    summary: 'Urban waste and selective recycling bin with cylindrical, multi-slot rectangular, and pole-mounted variants, real hollow cavity, inner bag liner, swing canopy, and hinged lid.',
+    summary: 'Urban waste and selective recycling bin with cylindrical, multi-slot rectangular, and pole-mounted variants, smooth/slatted-wood/perforated/fluted cladding, service door, top ashtray snuffer, swing canopy, and hinged lid.',
     generatorVersion: STREET_BIN_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['revolution', 'panel', 'assembly'],
@@ -183,7 +198,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: STREET_LIGHT_GENERATOR_ID,
     categoryId: 'street',
     name: 'Street Light',
-    summary: 'Municipal street lamp post with tapered column, bolted flange or embedded plinth base, 1-3 curved radial arms, LED/lantern/globe luminaires, and calibrated light glow.',
+    summary: 'Municipal street lamp post with circular, octagonal, or fluted shaft sections, gusseted flange or embedded plinth, arched/swan-neck/straight/post-top arms, ladder crossbar, and sculpted LED/lantern/globe/acorn luminaires.',
     generatorVersion: STREET_LIGHT_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['revolution', 'sweep', 'panel', 'assembly'],
@@ -193,7 +208,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: REFRIGERATOR_GENERATOR_ID,
     categoryId: 'appliances',
     name: 'Refrigerator',
-    summary: 'Insulated kitchen refrigerator with single-door, top-freezer duplex, and side-by-side layouts, articulated hinged doors, magnetic gaskets, glass interior shelves, crisper drawer, and optional ice dispenser.',
+    summary: 'Insulated kitchen refrigerator with single-door, duplex, side-by-side, bottom-freezer, and French door layouts, retro-rounded corners, interior door bottle bins, glass shelves, crisper drawer, and optional dispenser.',
     generatorVersion: REFRIGERATOR_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'sweep', 'assembly'],
@@ -203,7 +218,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: MONITOR_GENERATOR_ID,
     categoryId: 'electronics',
     name: 'Monitor',
-    summary: 'Parametric display generator supporting flat LCD, ultra-thin OLED, curved ultrawide, portrait vertical, classic CRT, green/amber phosphor terminals, Fallout/Jetsons retrofuturist pods, and broadcast PVM monitors.',
+    summary: 'Parametric display generator supporting flat LCD, ultra-thin OLED, curved ultrawide, portrait vertical, classic CRT, retro terminals, optional webcam/light-bar top accessory, rear cable channel, and broadcast PVM monitors.',
     generatorVersion: MONITOR_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'revolution', 'sweep', 'assembly'],
@@ -213,7 +228,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: SOFA_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Sofa',
-    summary: 'Modular upholstered sofa with 2-4 seats, straight/chaise/L-sectional layouts, track/rolled/sloped/armless arms, loose/tufted/ribbed backs, and lofted cushions.',
+    summary: 'Modular upholstered sofa with 2-4 seats, straight/chaise/L-sectional layouts, track/rolled/sloped/tuxedo/armless arms, individual or continuous bench seats, seam piping trim, loose/tufted/ribbed backs, and lofted cushions.',
     generatorVersion: SOFA_GENERATOR_VERSION,
     budgetClass: 'complex',
     engines: ['loft', 'panel', 'assembly'],
@@ -223,7 +238,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: DESK_LAMP_GENERATOR_ID,
     categoryId: 'lighting-decor',
     name: 'Desk Lamp',
-    summary: 'Desk lamp and bedside abajur with articulated architect, classic shade, mushroom dome, and emerald banker archetypes, tilted head, and calibrated emissive core.',
+    summary: 'Desk lamp and bedside abajur with articulated architect (optional exposed tension springs), classic shade, mushroom dome, banker, flexible gooseneck, and linear LED task bar silhouettes, tilted head, and pull-chain detail.',
     generatorVersion: DESK_LAMP_GENERATOR_VERSION,
     budgetClass: 'simple',
     engines: ['revolution', 'sweep', 'assembly'],
@@ -233,7 +248,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: STOVE_GENERATOR_ID,
     categoryId: 'appliances',
     name: 'Stove',
-    summary: 'Kitchen range with 4-6 gas, electric-coil, or induction burners, cast grates, control dials, real oven cavity with wire rack, and articulated hinged oven door.',
+    summary: 'Kitchen range with 4-6 gas, electric-coil, induction, or hybrid gas+induction zones, continuous or spider cast grates, standard/island-trim/pro high-shelf risers, dual oven racks, and articulated hinged oven door.',
     generatorVersion: STOVE_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'revolution', 'assembly'],
@@ -320,33 +335,183 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'furniture.counter',
+    id: COUNTER_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Counter',
-    summary: 'Planned P1: modular kitchen, bar, and reception counter with overhang top, toe-kick plinth, rear shelving, and snap-ready sides.',
-    generatorVersion: 1,
+    summary: 'Modular kitchen, bar, reception, and L-corner counter with overhanging countertop, recessed toe-kick plinth, rear storage shelves, optional foot rail, and snap-ready side connectors.',
+    generatorVersion: COUNTER_GENERATOR_VERSION,
     budgetClass: 'medium',
-    engines: ['panel', 'bevel', 'assembly'],
-    status: 'planned',
+    engines: ['panel', 'bevel', 'sweep', 'assembly'],
+    status: 'implemented',
   },
   {
-    id: 'furniture.wardrobe-rack',
+    id: WARDROBE_RACK_GENERATOR_ID,
     categoryId: 'furniture',
     name: 'Wardrobe Rack',
-    summary: 'Planned P1: open garment rack with single or double hanging rail, uprights, base shelf, and optional casters.',
-    generatorVersion: 1,
+    summary: 'Open garment rack with single-rail, staggered double-rail, A-frame, and boutique arch silhouettes, rolling casters or plinth base, bottom shelf, and deterministic coat hangers.',
+    generatorVersion: WARDROBE_RACK_GENERATOR_VERSION,
     budgetClass: 'simple',
-    engines: ['panel', 'sweep', 'assembly'],
+    engines: ['panel', 'sweep', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: TELEVISION_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Television',
+    summary: 'Flat-LED Smart TV, classic CRT box, mid-century walnut console, and Space-Age capsule television with twin V-feet, pedestal, console legs, or VESA wall mount, rabbit-ear antenna, and soundbar.',
+    generatorVersion: TELEVISION_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'revolution', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: LAPTOP_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Laptop',
+    summary: 'Clamshell laptop with ultrabook, gaming, and retro-90s silhouettes, articulated lid angle, sculpted keyboard deck, trackpad, ports, and 5 procedural screen states.',
+    generatorVersion: LAPTOP_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: DESKTOP_COMPUTER_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Desktop Computer',
+    summary: 'ATX Mid-Tower, Mini-ITX, and 90s horizontal PC case with mesh/slatted/solid front fascia, tempered-glass interior chamber option, optical bay, front fans, and LED accents.',
+    generatorVersion: DESKTOP_COMPUTER_GENERATOR_VERSION,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: RADIO_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Radio / Boombox',
+    summary: 'Vintage cathedral wood radio, 60s transistor portable, and 80s stereo boombox with speaker grilles, illuminated tuning dial, knobs, bail handle, and telescoping whip antenna.',
+    generatorVersion: RADIO_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'revolution', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: KEYBOARD_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Keyboard',
+    summary: 'Mechanical and retro desktop keyboard with full-size, TKL, 60%, stepped 1980s terminal, and split Alice ergonomic layouts, sculpted keycaps, wrist rest, incline feet, and coiled aviator cable.',
+    generatorVersion: KEYBOARD_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: MOUSE_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Computer Mouse',
+    summary: 'Ergonomic sculpted, gaming, ambidextrous, retro 90s ball, and upright 58° vertical mouse with lofted hull, knurled scroll wheel, side thumb buttons, PTFE skates, and wired/wireless modes.',
+    generatorVersion: MOUSE_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['loft', 'revolution', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: SPEAKER_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Speaker',
+    summary: 'Studio monitor, walnut bookshelf, 3-way floorstanding tower, portable Bluetooth cylinder, and vintage 70s hi-fi monitor with revolved cones, waveguides, acoustic grilles, bass port, and isolation stands.',
+    generatorVersion: SPEAKER_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'revolution', 'bevel', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: SMARTPHONE_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Smartphone',
+    summary: 'Modern flagship slab, classic 2000s keypad feature phone, articulated flip foldable, armored rugged phone, and retro slider communicator with charging dock, kickstand, camera modules, and 5 display states.',
+    generatorVersion: SMARTPHONE_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: TABLET_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Tablet',
+    summary: 'Pro slim aluminum slate, asymmetric grip e-reader, artist pen drawing display with shortcut dial, rugged survey tablet, and 2000s slate with folio origami easel, desk cradle, kickstand, and docked stylus.',
+    generatorVersion: TABLET_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: ROUTER_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Wi-Fi Router',
+    summary: 'Dual-band consumer wedge router, vertical cylindrical mesh node, faceted spider gaming router, 19-inch 1U rackmount switch, and vertical retro ADSL modem with articulated antennas, RJ45 port bays, cooling louvers, and status LEDs.',
+    generatorVersion: ROUTER_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: GAME_CONSOLE_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Game Console',
+    summary: 'Modern finned tower, slim horizontal deck, 1990s cartridge deck with seated cartridge, 2000s disc box, and docked handheld with controller ports and LED bar.',
+    generatorVersion: GAME_CONSOLE_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: REMOTE_CONTROL_GENERATOR_ID,
+    categoryId: 'electronics',
+    name: 'Remote Control',
+    summary: 'Streaming minimal wand, smart TV IR remote, LCD universal pro controller, HVAC climate unit, and 1970s woodgrain clicker with D-pad ring and charging cradle.',
+    generatorVersion: REMOTE_CONTROL_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: MICROWAVE_GENERATOR_ID,
+    categoryId: 'appliances',
+    name: 'Microwave',
+    summary: 'Countertop handle, push-button latch, retro 1950s twin-dial, built-in stainless trim, and compact microwave with hollow cavity, turntable platter, and articulated viewing door.',
+    generatorVersion: MICROWAVE_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly', 'motion'],
+    status: 'implemented',
+  },
+  {
+    id: 'appliances.washing-machine',
+    categoryId: 'appliances',
+    name: 'Washing Machine',
+    summary: 'Planned P1: front-load and top-load laundry washer with internal drum, hinged porthole/lid, detergent drawer, and rotary program selector.',
+    generatorVersion: 1,
+    budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'revolution', 'assembly', 'motion'],
     status: 'planned',
   },
   {
-    id: 'electronics.television',
-    categoryId: 'electronics',
-    name: 'Television',
-    summary: 'Planned P1: CRT, flat-panel, and wall-mounted television with screen, bezel, and stand or wall socket.',
+    id: 'appliances.toaster',
+    categoryId: 'appliances',
+    name: 'Toaster',
+    summary: 'Planned P1: two-slot and four-slot countertop toaster with chrome/enamel shell, eject carriage lever, browning dial, and crumb tray.',
     generatorVersion: 1,
-    budgetClass: 'medium',
-    engines: ['panel', 'bevel', 'assembly'],
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'appliances.blender',
+    categoryId: 'appliances',
+    name: 'Blender',
+    summary: 'Planned P1: countertop glass/polymer pitcher blender with motor base, rotary speed dial/buttons, lid cap, and side handle.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['revolution', 'panel', 'sweep', 'assembly'],
     status: 'planned',
   },
 ] as const;

@@ -8,16 +8,30 @@ import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
 import { exportAssetToObj } from '../src/export/asset-obj';
 import { exportAssetToPresentationHtml } from '../src/export/asset-presentation';
 import { parseRecipeJsonText, serializeRecipeToJson } from '../src/export/serialize';
+import { MICROWAVE_GENERATOR_ID } from '../src/model/families/appliances/microwave';
 import { REFRIGERATOR_GENERATOR_ID } from '../src/model/families/appliances/refrigerator';
 import { STOVE_GENERATOR_ID } from '../src/model/families/appliances/stove';
 import { BARREL_GENERATOR_ID } from '../src/model/families/containers/barrel';
 import { BOTTLE_GENERATOR_ID } from '../src/model/families/containers/bottle';
 import { CRATE_GENERATOR_ID } from '../src/model/families/containers/crate';
+import { DESKTOP_COMPUTER_GENERATOR_ID } from '../src/model/families/electronics/desktop-computer';
+import { GAME_CONSOLE_GENERATOR_ID } from '../src/model/families/electronics/game-console';
+import { KEYBOARD_GENERATOR_ID } from '../src/model/families/electronics/keyboard';
+import { LAPTOP_GENERATOR_ID } from '../src/model/families/electronics/laptop';
 import { MONITOR_GENERATOR_ID } from '../src/model/families/electronics/monitor';
+import { MOUSE_GENERATOR_ID } from '../src/model/families/electronics/mouse';
+import { RADIO_GENERATOR_ID } from '../src/model/families/electronics/radio';
+import { REMOTE_CONTROL_GENERATOR_ID } from '../src/model/families/electronics/remote-control';
+import { SPEAKER_GENERATOR_ID } from '../src/model/families/electronics/speaker';
+import { SMARTPHONE_GENERATOR_ID } from '../src/model/families/electronics/smartphone';
+import { TABLET_GENERATOR_ID } from '../src/model/families/electronics/tablet';
+import { ROUTER_GENERATOR_ID } from '../src/model/families/electronics/router';
+import { TELEVISION_GENERATOR_ID } from '../src/model/families/electronics/television';
 import { ARMCHAIR_GENERATOR_ID } from '../src/model/families/furniture/armchair';
 import { BED_GENERATOR_ID } from '../src/model/families/furniture/bed';
 import { CABINET_GENERATOR_ID } from '../src/model/families/furniture/cabinet';
 import { CHAIR_GENERATOR_ID } from '../src/model/families/furniture/chair';
+import { COUNTER_GENERATOR_ID } from '../src/model/families/furniture/counter';
 import { DESK_GENERATOR_ID } from '../src/model/families/furniture/desk';
 import { DRESSER_GENERATOR_ID } from '../src/model/families/furniture/dresser';
 import { OTTOMAN_GENERATOR_ID } from '../src/model/families/furniture/ottoman';
@@ -26,6 +40,7 @@ import { SHELF_GENERATOR_ID } from '../src/model/families/furniture/shelf';
 import { SOFA_GENERATOR_ID } from '../src/model/families/furniture/sofa';
 import { STOOL_GENERATOR_ID } from '../src/model/families/furniture/stool';
 import { TABLE_GENERATOR_ID } from '../src/model/families/furniture/table';
+import { WARDROBE_RACK_GENERATOR_ID } from '../src/model/families/furniture/wardrobe-rack';
 import { DESK_LAMP_GENERATOR_ID } from '../src/model/families/lighting-decor/desk-lamp';
 import { FLOOR_LAMP_GENERATOR_ID } from '../src/model/families/lighting-decor/floor-lamp';
 import { PARK_BENCH_GENERATOR_ID } from '../src/model/families/street/park-bench';
@@ -33,7 +48,7 @@ import { STREET_BIN_GENERATOR_ID } from '../src/model/families/street/street-bin
 import { STREET_LIGHT_GENERATOR_ID } from '../src/model/families/street/street-light';
 
 describe('Exporters & Round-Trip Validation', () => {
-  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 23 implemented prop families', () => {
+  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 38 implemented prop families', () => {
     const agent = createStudioAgent();
 
     for (const familyId of [
@@ -60,6 +75,21 @@ describe('Exporters & Round-Trip Validation', () => {
       NIGHTSTAND_GENERATOR_ID,
       DRESSER_GENERATOR_ID,
       OTTOMAN_GENERATOR_ID,
+      COUNTER_GENERATOR_ID,
+      WARDROBE_RACK_GENERATOR_ID,
+      TELEVISION_GENERATOR_ID,
+      LAPTOP_GENERATOR_ID,
+      DESKTOP_COMPUTER_GENERATOR_ID,
+      RADIO_GENERATOR_ID,
+      KEYBOARD_GENERATOR_ID,
+      MOUSE_GENERATOR_ID,
+      SPEAKER_GENERATOR_ID,
+      SMARTPHONE_GENERATOR_ID,
+      TABLET_GENERATOR_ID,
+      ROUTER_GENERATOR_ID,
+      GAME_CONSOLE_GENERATOR_ID,
+      REMOTE_CONTROL_GENERATOR_ID,
+      MICROWAVE_GENERATOR_ID,
     ]) {
       assert.equal(agent.registry.dispatch('recipe.create', { familyId, lod: 0 }).ok, true);
       const snap = agent.getSnapshot();

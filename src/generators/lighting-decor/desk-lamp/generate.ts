@@ -6,6 +6,7 @@ import {
 } from '../../../core/geometry/mesh-math';
 import { deriveSubSeedInt } from '../../../core/random/prng';
 import type {
+  AssetLod,
   AssetRecipe,
   AssetResult,
   Diagnostic,
@@ -47,6 +48,7 @@ import {
   createSteampunkMaterial,
   harmonizeSteampunkMaterial,
 } from '../../shared/steampunk';
+import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : 0;
@@ -176,6 +178,94 @@ function buildHollowFrustumShadeMesh(
   });
 
   return mergeMeshes([outerWall, innerWall, topRim, botRim]);
+}
+
+function buildPleatedShadeMesh(
+  bottomR: number,
+  topR: number,
+  yBottom: number,
+  yTop: number,
+  shadeWall: number,
+  radialSegs: number,
+  closedVentTop: boolean,
+  lod: AssetLod,
+): MeshData {
+  if (lod === 2) {
+    return buildHollowFrustumShadeMesh(
+      bottomR,
+      topR,
+      yBottom,
+      yTop,
+      shadeWall,
+      Math.max(8, radialSegs),
+      closedVentTop,
+    );
+  }
+  const pleatCount = lod === 0 ? 14 : 10;
+  const steps = pleatCount * 2;
+  const pleatAmp = Math.min(0.011, bottomR * 0.085);
+  const parts: MeshData[] = [];
+  const wallT = Math.max(0.004, shadeWall);
+  const segWBot = (2 * Math.PI * bottomR) / steps;
+  const segWTop = (2 * Math.PI * topR) / steps;
+
+  // Build crisp pleated shell using staggered angled panel flutes around perimeter
+  for (let i = 0; i < steps; i += 1) {
+    const a0 = (i / steps) * Math.PI * 2;
+    const a1 = ((i + 1) / steps) * Math.PI * 2;
+    const r0B = bottomR + (i % 2 === 0 ? pleatAmp : -pleatAmp * 0.55);
+    const r1B = bottomR + ((i + 1) % 2 === 0 ? pleatAmp : -pleatAmp * 0.55);
+    const r0T = topR + (i % 2 === 0 ? pleatAmp * 0.55 : -pleatAmp * 0.35);
+    const r1T = topR + ((i + 1) % 2 === 0 ? pleatAmp * 0.55 : -pleatAmp * 0.35);
+
+    const p0B: VectorTuple = [Math.cos(a0) * r0B, yBottom, Math.sin(a0) * r0B];
+    const p1B: VectorTuple = [Math.cos(a1) * r1B, yBottom, Math.sin(a1) * r1B];
+    const p0T: VectorTuple = [Math.cos(a0) * r0T, yTop, Math.sin(a0) * r0T];
+    const p1T: VectorTuple = [Math.cos(a1) * r1T, yTop, Math.sin(a1) * r1T];
+
+    const midBot: VectorTuple = [
+      (p0B[0] + p1B[0]) * 0.5,
+      yBottom,
+      (p0B[2] + p1B[2]) * 0.5,
+    ];
+    const midTop: VectorTuple = [
+      (p0T[0] + p1T[0]) * 0.5,
+      yTop,
+      (p0T[2] + p1T[2]) * 0.5,
+    ];
+    parts.push(
+      buildStrutMesh({
+        start: midBot,
+        end: midTop,
+        widthMeters: Math.max(0.012, (segWBot + segWTop) * 0.52),
+        depthMeters: wallT,
+        isRound: false,
+        lod: 2,
+        style: 'realistic-pbr',
+      }),
+    );
+  }
+  // Bottom and top binding trim rings to close perimeter silhouette cleanly
+  const botRing = buildHollowFrustumShadeMesh(
+    bottomR + pleatAmp * 0.5,
+    bottomR + pleatAmp * 0.3,
+    yBottom,
+    yBottom + 0.012,
+    wallT + pleatAmp * 0.5,
+    pleatCount,
+    false,
+  );
+  const topRing = buildHollowFrustumShadeMesh(
+    topR + pleatAmp * 0.35,
+    topR + pleatAmp * 0.2,
+    yTop - 0.012,
+    yTop,
+    wallT + pleatAmp * 0.35,
+    pleatCount,
+    closedVentTop,
+  );
+  parts.push(botRing, topRing);
+  return mergeMeshes(parts);
 }
 
 export function generateDeskLampAsset(
@@ -528,11 +618,13 @@ export function generateDeskLampAsset(
 
   // 2. Stem, Linkage & Head Pivot
   // Upright styles: classic-shade, mushroom-dome (stem rises from below into upright socket & upward bulb).
-  // Hanging styles: articulated-architect (swivel joint at exterior top apex), banker (external forked U-yoke).
+  // Hanging styles: articulated-architect, banker, gooseneck, linear-bar.
   const isArchitect = params.lampStyle === 'articulated-architect';
   const isBanker = params.lampStyle === 'banker';
   const isMushroom = params.lampStyle === 'mushroom-dome';
-  const isHangingBulb = isArchitect || isBanker;
+  const isGooseneck = params.lampStyle === 'gooseneck';
+  const isLinearBar = params.lampStyle === 'linear-bar';
+  const isHangingBulb = isArchitect || isBanker || isGooseneck || isLinearBar;
 
   let headPivot: VectorTuple = [0, totalH - shadeH * 0.5, 0];
   let headPitchRad = 0;
@@ -627,6 +719,167 @@ export function generateDeskLampAsset(
       hardwareParts.push(
         translateMesh(jointKnob, 0, elbowY, elbowZ),
         translateMesh(jointKnob, 0, wristY, wristZ),
+      );
+    }
+
+    // Optional exposed parallel tension spring coils flanking the twin lower struts
+    if (params.hasExposedSprings && lod < 2) {
+      const springSpread = 0.024;
+      for (const sx of [-1, 1] as const) {
+        const sStart: VectorTuple = [sx * springSpread, baseTopY + 0.022, stemBaseZ - 0.008];
+        const sEnd: VectorTuple = [
+          sx * springSpread,
+          baseTopY + (elbowY - baseTopY) * 0.68,
+          stemBaseZ + (elbowZ - stemBaseZ) * 0.68 - 0.008,
+        ];
+        hardwareParts.push(
+          buildStrutMesh({
+            start: sStart,
+            end: sEnd,
+            widthMeters: 0.0075,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [sx * lowerSpread, sStart[1], stemBaseZ],
+            end: sStart,
+            widthMeters: 0.0045,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [sx * lowerSpread, sEnd[1], stemBaseZ + (elbowZ - stemBaseZ) * 0.68],
+            end: sEnd,
+            widthMeters: 0.0045,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
+  } else if (isGooseneck) {
+    // Graceful continuous curved flexible gooseneck sweep tube from base ferrule to top swivel wrist
+    const reach = Math.max(0.06, params.armReachMeters);
+    const stemBaseZ = isClamp ? clampBlockZ : -Math.min(baseR * 0.35, 0.028);
+    const armTiltRad = degreesToRadians(params.armAngleDegrees);
+    const loopBackZ = stemBaseZ - Math.max(0.055, (totalH - baseTopY) * 0.32 * Math.sin(armTiltRad) + 0.045);
+    const loopMidY = baseTopY + (totalH - baseTopY) * 0.56;
+    const wristY = Math.max(baseTopY + shadeH + 0.055, totalH - 0.035);
+    const wristZ = stemBaseZ + reach * 0.72;
+    elbowPos = [0, loopMidY, loopBackZ];
+    headPivot = [0, wristY, wristZ];
+    headPitchRad = -degreesToRadians(params.headTiltDegrees);
+
+    if (lod < 2) {
+      hardwareParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.017 },
+              { y: 0.026, radius: 0.013 },
+            ],
+            radialSegments: 10,
+            capBottom: true,
+            capTop: true,
+          }),
+          0,
+          baseTopY - 0.004,
+          stemBaseZ,
+        ),
+      );
+    }
+
+    const neckPath = buildFilletedPolyline({
+      points: [
+        [0, baseTopY + 0.01, stemBaseZ],
+        [0, loopMidY, loopBackZ],
+        [0, wristY + 0.048, (loopBackZ + wristZ) * 0.52],
+        [0, wristY + 0.022, wristZ],
+        [0, wristY, wristZ],
+      ],
+      bendRadiusMeters: 0.045,
+      segmentsPerBend: lod === 2 ? 2 : 4,
+    });
+    bodyParts.push(
+      buildSweepTubeMesh({
+        path: neckPath,
+        radiusXMeters: 0.0095,
+        crossSection: 'round',
+        capEnds: true,
+        lod: lod === 2 ? 2 : 1,
+        style,
+      }),
+    );
+  } else if (isLinearBar) {
+    // Sleek modern cantilevered architectural aluminum LED light bar arm
+    const reach = Math.max(0.1, params.armReachMeters);
+    const stemBaseZ = isClamp ? clampBlockZ : -Math.min(baseR * 0.42, 0.036);
+    const armTiltRad = degreesToRadians(params.armAngleDegrees);
+    const elbowY = Math.max(baseTopY + 0.16, totalH - 0.05);
+    const elbowZ = stemBaseZ - Math.max(0.035, (elbowY - baseTopY) * Math.sin(armTiltRad) * 0.65);
+    const wristY = elbowY - 0.012;
+    const wristZ = elbowZ + Math.max(0.14, reach);
+    elbowPos = [0, elbowY, elbowZ];
+    headPivot = [0, wristY, wristZ];
+    headPitchRad = -degreesToRadians(params.headTiltDegrees);
+
+    bodyParts.push(
+      buildStrutMesh({
+        start: [0, baseTopY - 0.003, stemBaseZ],
+        end: [0, elbowY, elbowZ],
+        widthMeters: 0.016,
+        depthMeters: 0.022,
+        isRound: false,
+        lod: lod === 0 ? 1 : lod,
+        style,
+      }),
+      buildStrutMesh({
+        start: [0, elbowY, elbowZ],
+        end: [0, wristY, wristZ],
+        widthMeters: 0.014,
+        depthMeters: 0.018,
+        isRound: false,
+        lod: lod === 0 ? 1 : lod,
+        style,
+      }),
+    );
+    if (lod < 2) {
+      hardwareParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.024,
+            depthMeters: 0.028,
+            thicknessMeters: 0.022,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.005,
+            bevelMeters: 0.002,
+            lod,
+            style,
+            yBottomMeters: -0.011,
+          }),
+          0,
+          elbowY,
+          elbowZ,
+        ),
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.028,
+            depthMeters: 0.024,
+            thicknessMeters: 0.018,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.005,
+            bevelMeters: 0.002,
+            lod,
+            style,
+            yBottomMeters: -0.009,
+          }),
+          0,
+          wristY,
+          wristZ,
+        ),
       );
     }
   } else if (isBanker) {
@@ -900,11 +1153,12 @@ export function generateDeskLampAsset(
   let bulbSocketLocalY = 0;
   const bulbOrientation: 'up' | 'down' = isHangingBulb ? 'down' : 'up';
 
-  if (isArchitect) {
-    // In architect mode, local origin [0, 0, 0] is the EXTERIOR TOP SWIVEL KNUCKLE.
-    // A turned neck collar lifts the swivel knuckle cleanly ABOVE the shade roof so the upper arm
-    // NEVER grazes a wide dome shoulder or pierces the shade/bulb at any tilt angle!
-    const topCapY = -0.024;
+  let isLinearLedStrip = isLinearBar || params.shadeShape === 'linear-bar';
+  let linearBarWidth = Math.max(0.24, shadeR * 2.1);
+
+  if (isArchitect || isGooseneck || isLinearBar) {
+    // In architect/gooseneck/linear-bar mode, local origin [0, 0, 0] is the EXTERIOR TOP SWIVEL KNUCKLE.
+    const topCapY = isLinearBar ? -0.012 : -0.024;
     const mouthY = topCapY - shadeH;
 
     // External swivel neck stem & internal downward E26 socket housing strictly above the bulb
@@ -912,9 +1166,9 @@ export function generateDeskLampAsset(
       localHeadHardwareParts.push(
         buildRevolutionSurfaceMesh({
           profile: [
-            { y: topCapY - 0.032, radius: 0.016 },
-            { y: topCapY - 0.008, radius: 0.02 },
-            { y: topCapY + 0.006, radius: 0.016 },
+            { y: topCapY - (isLinearBar ? 0.012 : 0.032), radius: isLinearBar ? 0.01 : 0.016 },
+            { y: topCapY - 0.006, radius: isLinearBar ? 0.012 : 0.02 },
+            { y: topCapY + 0.006, radius: isLinearBar ? 0.01 : 0.016 },
             { y: -0.004, radius: 0.011 },
             { y: 0.006, radius: 0.011 },
           ],
@@ -925,7 +1179,22 @@ export function generateDeskLampAsset(
       );
     }
 
-    if (params.shadeShape === 'banker-trough') {
+    if (isLinearLedStrip) {
+      const barD = 0.042;
+      const barH = Math.min(0.034, Math.max(0.018, shadeH * 0.42));
+      localShade = buildExtrudedPanelMesh({
+        widthMeters: linearBarWidth,
+        depthMeters: barD,
+        thicknessMeters: barH,
+        shape: 'rounded-rectangle',
+        cornerRadiusMeters: 0.009,
+        bevelMeters: lod === 2 ? 0 : 0.003,
+        lod,
+        style,
+        yBottomMeters: topCapY - barH,
+      });
+      bulbSocketLocalY = topCapY - barH;
+    } else if (params.shadeShape === 'banker-trough') {
       const archSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(14, lod, style, 8)));
       const banker = buildBankerArchTroughMesh({
         widthMeters: troughW,
@@ -955,7 +1224,6 @@ export function generateDeskLampAsset(
         drumSegs,
         false,
       );
-      // Top 3-spoke metallic spider wire fitter holding cylinder shade to top socket neck!
       localHeadHardwareParts.push(
         buildShadeSpiderFitterMesh({
           innerYMeters: topCapY - 0.016,
@@ -970,6 +1238,20 @@ export function generateDeskLampAsset(
         }),
       );
       bulbSocketLocalY = topCapY - 0.028;
+    } else if (params.shadeShape === 'pleated') {
+      const topR = Math.max(0.032, shadeR * 0.42);
+      const coneTopY = topCapY - shadeH * 0.14;
+      localShade = buildPleatedShadeMesh(
+        shadeR,
+        topR,
+        mouthY,
+        coneTopY,
+        shadeWall,
+        radialSegs,
+        lod < 2,
+        lod,
+      );
+      bulbSocketLocalY = topCapY - 0.03;
     } else {
       // Classic ventilated architect cone shade with closed stepped vent cap around top swivel neck
       const coneSegs = lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
@@ -1191,6 +1473,49 @@ export function generateDeskLampAsset(
           style,
         }),
       );
+    } else if (params.shadeShape === 'pleated') {
+      const topR = Math.max(0.038, shadeR * 0.48);
+      localShade = buildPleatedShadeMesh(
+        shadeR,
+        topR,
+        -shadeH * 0.5,
+        shadeH * 0.5,
+        shadeWall,
+        radialSegs,
+        false,
+        lod,
+      );
+      const spiderOuterY = Math.min(shadeH * 0.25, spiderInnerY + 0.012);
+      const frac = Math.max(0, Math.min(1, (spiderOuterY + shadeH * 0.5) / Math.max(0.01, shadeH)));
+      const innerRAtSpider = shadeR + (topR - shadeR) * frac - shadeWall;
+      localHeadHardwareParts.push(
+        buildShadeSpiderFitterMesh({
+          innerYMeters: spiderInnerY,
+          outerYMeters: spiderOuterY,
+          innerCollarRadiusMeters: 0.022,
+          outerRimRadiusMeters: innerRAtSpider,
+          wireRadiusMeters: 0.0024,
+          spokeCount: 3,
+          includeOuterHoop: true,
+          lod,
+          style,
+        }),
+      );
+    } else if (isLinearLedStrip) {
+      const barD = 0.042;
+      const barH = Math.min(0.034, Math.max(0.018, shadeH * 0.42));
+      localShade = buildExtrudedPanelMesh({
+        widthMeters: linearBarWidth,
+        depthMeters: barD,
+        thicknessMeters: barH,
+        shape: 'rounded-rectangle',
+        cornerRadiusMeters: 0.009,
+        bevelMeters: lod === 2 ? 0 : 0.003,
+        lod,
+        style,
+        yBottomMeters: -barH * 0.5,
+      });
+      bulbSocketLocalY = -barH * 0.5;
     } else {
       // Classic tapered cone shade (open top & bottom) + physical 3-spoke metallic Uno spider fitter!
       const coneSegs = Math.max(12, Math.round(resolveCurveSegments(22, lod, style, 10)));
@@ -1261,7 +1586,21 @@ export function generateDeskLampAsset(
   let localBulbMesh: MeshData;
   let bulbCenterLocalY = bulbSocketLocalY + (bulbOrientation === 'up' ? bulbR * 1.4 : -bulbR * 1.4);
 
-  if (designStyle === 'steampunk' && lod < 2) {
+  if (isLinearLedStrip) {
+    // Continuous recessed LED optical diffuser bar along X on underside of linear light bar
+    localBulbMesh = buildExtrudedPanelMesh({
+      widthMeters: linearBarWidth * 0.88,
+      depthMeters: 0.024,
+      thicknessMeters: 0.006,
+      shape: 'rounded-rectangle',
+      cornerRadiusMeters: 0.004,
+      bevelMeters: 0,
+      lod: 2,
+      style,
+      yBottomMeters: bulbSocketLocalY - 0.004,
+    });
+    bulbCenterLocalY = bulbSocketLocalY - 0.002;
+  } else if (designStyle === 'steampunk' && lod < 2) {
     const edisonH = Math.min(shadeH * 0.58, 0.075, uprightDomeHeadroom * 0.85);
     const edison = buildEdisonFilamentTubeMesh({
       radiusMeters: Math.max(0.013, bulbR * 0.72),
@@ -1292,6 +1631,39 @@ export function generateDeskLampAsset(
       localHeadHardwareParts.push(translateMesh(bulb.screwBaseMesh, 0, bulbSocketLocalY, 0));
     }
     localBulbMesh = translateMesh(bulb.glassBulbMesh, 0, bulbSocketLocalY, 0);
+  }
+
+  // Classic brass beaded pull chain hanging beside socket collar (LOD0 only, clear of bulb glass)
+  if (params.hasPullChain && lod === 0 && !isLinearLedStrip) {
+    const chainX = 0.022;
+    const chainZ = 0.012;
+    const chainTopY = bulbSocketLocalY - 0.004;
+    const chainLen = Math.min(0.085, shadeH * 0.45);
+    localHeadHardwareParts.push(
+      buildStrutMesh({
+        start: [chainX, chainTopY, chainZ],
+        end: [chainX, chainTopY - chainLen, chainZ],
+        widthMeters: 0.0024,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -0.014, radius: 0.002 },
+            { y: -0.007, radius: 0.0055 },
+            { y: 0, radius: 0.003 },
+          ],
+          radialSegments: 7,
+          capBottom: true,
+          capTop: true,
+        }),
+        chainX,
+        chainTopY - chainLen,
+        chainZ,
+      ),
+    );
   }
 
   for (const part of localHeadHardwareParts) {

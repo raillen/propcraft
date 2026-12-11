@@ -137,6 +137,7 @@ function buildArticulatedArmRig(
   const primaryTarget = targets[0];
   const isSingle = targets.length === 1;
   const armModel = params.armModel;
+  const showCableChannel = (params.hasCableChannel ?? true) && lod < 2;
 
   // Build every monitor's angled VESA 100x100 mounting plate & tilt knuckle first
   for (const t of targets) {
@@ -193,6 +194,12 @@ function buildArticulatedArmRig(
     parts.push(
       buildBoxPanel(0.088, 0.068, 0.062, 0, railY, hubZ + 0.006, bevel, lod, style, 0.008),
     );
+    if (showCableChannel) {
+      // Snap-on vertical rear cable organizer loop on the central mast
+      parts.push(
+        buildBoxPanel(0.036, 0.044, 0.018, 0, Math.max(0.09, railY * 0.52), hubZ - 0.028, 0, lod, style, 0.004),
+      );
+    }
 
     const railBeamZ = hubZ + 0.022;
     if (isSingle && primaryTarget) {
@@ -360,6 +367,12 @@ function buildArticulatedArmRig(
       capTop: true,
     });
     parts.push(translateMesh(pole, poleX, 0, hubZ));
+    if (showCableChannel) {
+      // Mid-pole clip ring & rear channel guide
+      parts.push(
+        buildBoxPanel(0.048, 0.026, 0.024, poleX, Math.max(0.09, poleTopY * 0.45), hubZ - 0.022, 0, lod, style, 0.005),
+      );
+    }
 
     // Individual sliding collar + 2-segment articulated knuckle arm per monitor at exact vesaY
     for (const t of targets) {
@@ -518,6 +531,22 @@ function buildArticulatedArmRig(
           style,
         }),
       );
+      if (showCableChannel) {
+        parts.push(
+          buildBoxPanel(
+            0.032,
+            0.022,
+            0.028,
+            elbowPt[0] * 0.5,
+            (turretY + elbowPt[1]) * 0.5 - 0.018,
+            (hubZ + elbowPt[2]) * 0.5,
+            0,
+            lod,
+            style,
+            0.004,
+          ),
+        );
+      }
 
       // Industrial bolted elbow knuckle housing
       parts.push(
@@ -676,6 +705,23 @@ function buildArticulatedArmRig(
         }),
       );
     }
+    if (showCableChannel) {
+      // Under-arm cable routing sleeve tucked along the lower arm
+      parts.push(
+        buildBoxPanel(
+          0.026,
+          0.018,
+          0.034,
+          elbowPt[0] * 0.52,
+          (startY + safeElbowY) * 0.5 - 0.02,
+          (hubZ + elbowPt[2]) * 0.5 - 0.008,
+          0,
+          lod,
+          style,
+          0.004,
+        ),
+      );
+    }
 
     // Cylindrical swivel elbow barrel with machined top/bottom caps
     const elbowBarrel = buildRevolutionSurfaceMesh({
@@ -745,6 +791,7 @@ export function buildMonitorStandGeometry(input: StandBuildInput): StandGeometry
   const bevel = lod === 2 || style === 'retro-ps1' ? 0 : 0.0025;
   const headBottomY = headCenterY - outerHeight * 0.5;
   const mountY = isCrt ? headBottomY + 0.015 : headCenterY;
+  const showCableChannel = (params.hasCableChannel ?? true) && lod < 2;
   const parts: MeshData[] = [];
 
   if (params.standStyle === 'wall') {
@@ -1092,6 +1139,12 @@ export function buildMonitorStandGeometry(input: StandBuildInput): StandGeometry
     parts.push(
       buildUprightPanel(0.11, 0.11, 0.014, 0, colTopY, rearMountZ - 0.014, bevel, lod, style, 0.01),
     );
+    if (showCableChannel && !isCrt) {
+      // Rear vertical cable routing clip sleeve along the central riser column
+      parts.push(
+        buildBoxPanel(0.038, 0.048, 0.018, 0, colTopY * 0.44, (rearHubZ + colTopZ) * 0.5 - 0.022, 0, lod, style, 0.004),
+      );
+    }
 
     const contacts: VectorTuple[] = [
       [-legSpanX, 0, frontFootZ],
@@ -1206,6 +1259,23 @@ export function buildMonitorStandGeometry(input: StandBuildInput): StandGeometry
       parts.push(
         buildUprightPanel(0.1, 0.1, 0.014, 0, headCenterY, rearMountZ - 0.014, bevel, lod, style, 0.01),
       );
+      if (showCableChannel) {
+        // Integrated rear cable pass-through collar loop along lower neck column
+        parts.push(
+          buildBoxPanel(
+            0.038,
+            0.036,
+            0.018,
+            0,
+            baseThick + (headCenterY - baseThick) * 0.38,
+            neckBotZ + (neckTopZ - neckBotZ) * 0.38 - 0.02,
+            0,
+            lod,
+            style,
+            0.005,
+          ),
+        );
+      }
     }
   }
 

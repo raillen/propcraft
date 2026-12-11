@@ -14,16 +14,19 @@ ID canônico: `street.street-light`. Gerador v1 proposto; schemaVersion 1. Prior
 | `taperRatio` | float | 0.65 | 0.35–1.0 / 0.05 | raio superior relativo |
 | `armCount` | int | 1 | 1–3 / 1 | braços |
 | `armReachMeters` | float | 0.8 | 0.2–2.0 / 0.05 | alcance |
-| `headStyle` | enum | led | led, lantern, globe | cabeçote |
+| `headStyle` | enum | led | led, lantern, globe, acorn | cabeçote |
 | `headWidthMeters` | float | 0.26 | 0.12–0.60 / 0.01 | largura |
 | `emissionStrength` | float | 1.0 | 0–4 / 0.1 | emissão visual |
 | `mountStyle` | enum | flanged | flanged, embedded | base |
+| `poleProfile` | enum | round | round, octagonal, fluted | seção do fuste |
+| `armProfile` | enum | arched | arched, swan-neck, straight, post-top | perfil do braço |
+| `hasCrossbar` | bool | false | true, false | travessa horizontal de escada |
 
 Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
 
 ## Presets iniciais
 
-Urbano LED: default. Praça clássica: 2.8 m, lantern, 2 braços, alcance 0.45 m. Boulevard: 6.5 m, LED, 2 braços, alcance 1.2 m.
+Urbano LED: default. Praça clássica: 2.8 m, lantern, fuste `fluted`, 2 braços, alcance 0.45 m, `hasCrossbar`. Boulevard: 6.5 m, LED, fuste `octagonal`, 2 braços, alcance 1.2 m. Haussmann Pescoço-de-Cisne: 4.10 m, `acorn`, `fluted`, `swan-neck`, `hasCrossbar`. Rodoviário Octogonal Duplo: 7.50 m, `octagonal`, `straight`, 2 cabeçotes LED. (10 presets oficiais no total, incluindo Atompunk e Steampunk.)
 
 ## Construção modular
 

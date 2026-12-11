@@ -3,19 +3,34 @@ import { describe, it } from 'node:test';
 import { createStudioAgent } from '../src/agent/commands';
 import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
 import { exportAssetToObj } from '../src/export/asset-obj';
+import { generateMicrowaveAsset } from '../src/generators/appliances/microwave/generate';
 import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
 import { generateStoveAsset } from '../src/generators/appliances/stove/generate';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
+import { generateDesktopComputerAsset } from '../src/generators/electronics/desktop-computer/generate';
+import { generateGameConsoleAsset } from '../src/generators/electronics/game-console/generate';
+import { generateKeyboardAsset } from '../src/generators/electronics/keyboard/generate';
+import { generateLaptopAsset } from '../src/generators/electronics/laptop/generate';
 import { generateMonitorAsset } from '../src/generators/electronics/monitor/generate';
+import { generateMouseAsset } from '../src/generators/electronics/mouse/generate';
+import { generateRadioAsset } from '../src/generators/electronics/radio/generate';
+import { generateRemoteControlAsset } from '../src/generators/electronics/remote-control/generate';
+import { generateRouterAsset } from '../src/generators/electronics/router/generate';
+import { generateSmartphoneAsset } from '../src/generators/electronics/smartphone/generate';
+import { generateSpeakerAsset } from '../src/generators/electronics/speaker/generate';
+import { generateTabletAsset } from '../src/generators/electronics/tablet/generate';
+import { generateTelevisionAsset } from '../src/generators/electronics/television/generate';
 import { generateArmchairAsset } from '../src/generators/furniture/armchair/generate';
 import { generateBedAsset } from '../src/generators/furniture/bed/generate';
 import { generateCabinetAsset } from '../src/generators/furniture/cabinet/generate';
 import { generateChairAsset } from '../src/generators/furniture/chair/generate';
+import { generateCounterAsset } from '../src/generators/furniture/counter/generate';
 import { generateDeskAsset } from '../src/generators/furniture/desk/generate';
 import { generateDresserAsset } from '../src/generators/furniture/dresser/generate';
 import { generateOttomanAsset } from '../src/generators/furniture/ottoman/generate';
+import { generateWardrobeRackAsset } from '../src/generators/furniture/wardrobe-rack/generate';
 import { generateNightstandAsset } from '../src/generators/furniture/nightstand/generate';
 import { generateShelfAsset } from '../src/generators/furniture/shelf/generate';
 import { generateSofaAsset } from '../src/generators/furniture/sofa/generate';
@@ -30,41 +45,71 @@ import {
   BOTTLE_FAMILY_DESCRIPTOR,
   CABINET_FAMILY_DESCRIPTOR,
   CHAIR_FAMILY_DESCRIPTOR,
+  COUNTER_FAMILY_DESCRIPTOR,
   CRATE_FAMILY_DESCRIPTOR,
   DESK_FAMILY_DESCRIPTOR,
   DESK_LAMP_FAMILY_DESCRIPTOR,
+  DESKTOP_COMPUTER_FAMILY_DESCRIPTOR,
   DRESSER_FAMILY_DESCRIPTOR,
   FLOOR_LAMP_FAMILY_DESCRIPTOR,
+  GAME_CONSOLE_FAMILY_DESCRIPTOR,
+  KEYBOARD_FAMILY_DESCRIPTOR,
+  LAPTOP_FAMILY_DESCRIPTOR,
+  MICROWAVE_FAMILY_DESCRIPTOR,
   MONITOR_FAMILY_DESCRIPTOR,
+  MOUSE_FAMILY_DESCRIPTOR,
   NIGHTSTAND_FAMILY_DESCRIPTOR,
   OTTOMAN_FAMILY_DESCRIPTOR,
   PARK_BENCH_FAMILY_DESCRIPTOR,
+  RADIO_FAMILY_DESCRIPTOR,
   REFRIGERATOR_FAMILY_DESCRIPTOR,
+  REMOTE_CONTROL_FAMILY_DESCRIPTOR,
+  ROUTER_FAMILY_DESCRIPTOR,
   SHELF_FAMILY_DESCRIPTOR,
+  SMARTPHONE_FAMILY_DESCRIPTOR,
   SOFA_FAMILY_DESCRIPTOR,
+  SPEAKER_FAMILY_DESCRIPTOR,
   STOOL_FAMILY_DESCRIPTOR,
   STOVE_FAMILY_DESCRIPTOR,
   STREET_BIN_FAMILY_DESCRIPTOR,
   STREET_LIGHT_FAMILY_DESCRIPTOR,
   TABLE_FAMILY_DESCRIPTOR,
+  TABLET_FAMILY_DESCRIPTOR,
+  TELEVISION_FAMILY_DESCRIPTOR,
+  WARDROBE_RACK_FAMILY_DESCRIPTOR,
 } from '../src/generators/registry';
 import { generateParkBenchAsset } from '../src/generators/street/park-bench/generate';
 import { generateStreetBinAsset } from '../src/generators/street/street-bin/generate';
 import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
 import type { AssetLod, AssetResult, ParameterRecord } from '../src/model/assets/contract';
+import { createDefaultMicrowaveRecipe } from '../src/model/families/appliances/microwave';
 import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
 import { createDefaultStoveRecipe } from '../src/model/families/appliances/stove';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
+import { createDefaultDesktopComputerRecipe } from '../src/model/families/electronics/desktop-computer';
+import { createDefaultGameConsoleRecipe } from '../src/model/families/electronics/game-console';
+import { createDefaultKeyboardRecipe } from '../src/model/families/electronics/keyboard';
+import { createDefaultLaptopRecipe } from '../src/model/families/electronics/laptop';
 import { createDefaultMonitorRecipe } from '../src/model/families/electronics/monitor';
+import { createDefaultMouseRecipe } from '../src/model/families/electronics/mouse';
+import { createDefaultRadioRecipe } from '../src/model/families/electronics/radio';
+import { createDefaultRemoteControlRecipe } from '../src/model/families/electronics/remote-control';
+import { createDefaultRouterRecipe } from '../src/model/families/electronics/router';
+import { createDefaultSmartphoneRecipe } from '../src/model/families/electronics/smartphone';
+import { createDefaultSpeakerRecipe } from '../src/model/families/electronics/speaker';
+import { createDefaultTabletRecipe } from '../src/model/families/electronics/tablet';
+import { createDefaultTelevisionRecipe } from '../src/model/families/electronics/television';
 import { createDefaultArmchairRecipe } from '../src/model/families/furniture/armchair';
 import { createDefaultBedRecipe } from '../src/model/families/furniture/bed';
 import { createDefaultCabinetRecipe } from '../src/model/families/furniture/cabinet';
 import { createDefaultChairRecipe } from '../src/model/families/furniture/chair';
+import { createDefaultCounterRecipe } from '../src/model/families/furniture/counter';
 import { createDefaultDeskRecipe } from '../src/model/families/furniture/desk';
 import { createDefaultDresserRecipe } from '../src/model/families/furniture/dresser';
 import { createDefaultOttomanRecipe } from '../src/model/families/furniture/ottoman';
+import { createDefaultWardrobeRackRecipe } from '../src/model/families/furniture/wardrobe-rack';
 import { createDefaultNightstandRecipe } from '../src/model/families/furniture/nightstand';
 import { createDefaultShelfRecipe } from '../src/model/families/furniture/shelf';
 import { createDefaultSofaRecipe } from '../src/model/families/furniture/sofa';
@@ -314,11 +359,158 @@ const RETRO_FAMILY_CASES: readonly RetroFamilyCase[] = [
     maxLod2Triangles: 500,
     expectAmberGlow: true,
   },
+  {
+    id: 'furniture.counter',
+    generate: (lod, seed = 'retro-counter') => {
+      const base = createDefaultCounterRecipe(lod, seed);
+      return generateCounterAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'furniture.wardrobe-rack',
+    generate: (lod, seed = 'retro-wardrobe-rack') => {
+      const base = createDefaultWardrobeRackRecipe(lod, seed);
+      return generateWardrobeRackAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.television',
+    generate: (lod, seed = 'retro-television') => {
+      const base = createDefaultTelevisionRecipe(lod, seed);
+      return generateTelevisionAsset({
+        ...base,
+        designStyle: 'atompunk',
+        parameters: {
+          ...base.parameters,
+          tvType: 'retro-space',
+          mountStyle: 'pedestal',
+          diagonalInches: 22,
+          bodyDepthMeters: 0.34,
+          bezelMeters: 0.032,
+          screenState: 'off',
+        },
+      });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.laptop',
+    generate: (lod, seed = 'retro-laptop') => {
+      const base = createDefaultLaptopRecipe(lod, seed);
+      return generateLaptopAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.desktop-computer',
+    generate: (lod, seed = 'retro-desktop-computer') => {
+      const base = createDefaultDesktopComputerRecipe(lod, seed);
+      return generateDesktopComputerAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 1500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.radio',
+    generate: (lod, seed = 'retro-radio') => {
+      const base = createDefaultRadioRecipe(lod, seed);
+      return generateRadioAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.keyboard',
+    generate: (lod, seed = 'retro-keyboard') => {
+      const base = createDefaultKeyboardRecipe(lod, seed);
+      return generateKeyboardAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.mouse',
+    generate: (lod, seed = 'retro-mouse') => {
+      const base = createDefaultMouseRecipe(lod, seed);
+      return generateMouseAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.speaker',
+    generate: (lod, seed = 'retro-speaker') => {
+      const base = createDefaultSpeakerRecipe(lod, seed);
+      return generateSpeakerAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.smartphone',
+    generate: (lod, seed = 'retro-smartphone') => {
+      const base = createDefaultSmartphoneRecipe(lod, seed);
+      return generateSmartphoneAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.tablet',
+    generate: (lod, seed = 'retro-tablet') => {
+      const base = createDefaultTabletRecipe(lod, seed);
+      return generateTabletAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.router',
+    generate: (lod, seed = 'retro-router') => {
+      const base = createDefaultRouterRecipe(lod, seed);
+      return generateRouterAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.game-console',
+    generate: (lod, seed = 'retro-game-console') => {
+      const base = createDefaultGameConsoleRecipe(lod, seed);
+      return generateGameConsoleAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'electronics.remote-control',
+    generate: (lod, seed = 'retro-remote-control') => {
+      const base = createDefaultRemoteControlRecipe(lod, seed);
+      return generateRemoteControlAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
+  {
+    id: 'appliances.microwave',
+    generate: (lod, seed = 'retro-microwave') => {
+      const base = createDefaultMicrowaveRecipe(lod, seed);
+      return generateMicrowaveAsset({ ...base, designStyle: 'atompunk' });
+    },
+    maxLod2Triangles: 500,
+    expectAmberGlow: true,
+  },
 ];
 
 describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', () => {
-  it('generates all 23 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
-    assert.equal(RETRO_FAMILY_CASES.length, 23);
+  it('generates all 38 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, and determinism', () => {
+    assert.equal(RETRO_FAMILY_CASES.length, 38);
 
     for (const entry of RETRO_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -406,6 +598,21 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
       NIGHTSTAND_FAMILY_DESCRIPTOR,
       DRESSER_FAMILY_DESCRIPTOR,
       OTTOMAN_FAMILY_DESCRIPTOR,
+      COUNTER_FAMILY_DESCRIPTOR,
+      WARDROBE_RACK_FAMILY_DESCRIPTOR,
+      TELEVISION_FAMILY_DESCRIPTOR,
+      LAPTOP_FAMILY_DESCRIPTOR,
+      DESKTOP_COMPUTER_FAMILY_DESCRIPTOR,
+      RADIO_FAMILY_DESCRIPTOR,
+      KEYBOARD_FAMILY_DESCRIPTOR,
+      MOUSE_FAMILY_DESCRIPTOR,
+      SPEAKER_FAMILY_DESCRIPTOR,
+      SMARTPHONE_FAMILY_DESCRIPTOR,
+      TABLET_FAMILY_DESCRIPTOR,
+      ROUTER_FAMILY_DESCRIPTOR,
+      GAME_CONSOLE_FAMILY_DESCRIPTOR,
+      REMOTE_CONTROL_FAMILY_DESCRIPTOR,
+      MICROWAVE_FAMILY_DESCRIPTOR,
     ];
     for (const desc of allDescriptors) {
       const recipe = { ...desc.createDefaultRecipe(0, `retro-val-${desc.id}`), designStyle: 'atompunk' as const };
@@ -472,8 +679,8 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
 
   it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 23);
-    assert.equal(ALL_PRESETS.length, 224);
+    assert.equal(implementedFamilies.length, 38);
+    assert.equal(ALL_PRESETS.length, 368);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

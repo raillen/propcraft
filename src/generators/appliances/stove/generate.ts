@@ -450,50 +450,181 @@ export function generateStoveAsset(
     );
   }
 
-  // Optional rear backsplash rising above heightMeters at -Z
+  // Optional rear backsplash (standard, low island vent trim, or pro high warming shelf) rising above heightMeters at -Z
+  const bsMode = params.backsplashMode ?? 'standard';
   if (params.hasBacksplash) {
-    const bsH = params.backsplashHeightMeters;
-    const bsD = 0.075;
-    bodyParts.push(
-      translateMesh(
-        buildExtrudedPanelMesh({
-          widthMeters: w,
-          depthMeters: bsD,
-          thicknessMeters: bsH,
-          shape: panelShape,
-          cornerRadiusMeters: designStyle === 'atompunk' ? 0.02 : 0.008,
-          bevelMeters: lod === 2 ? 0 : 0.006,
-          lod,
-          style,
-          yBottomMeters: h - 0.004,
-        }),
-        0,
-        0,
-        -halfD + bsD * 0.5,
-      ),
-    );
-    // Integrated digital/analog clock faceplate centered on backsplash (LOD0/1)
-    if (lod < 2) {
-      const clockW = Math.min(0.22, w * 0.32);
-      const clockH = Math.min(0.06, bsH * 0.45);
-      grateParts.push(
+    if (bsMode === 'island-trim') {
+      const trimH = 0.045;
+      const bsD = 0.08;
+      bodyParts.push(
         translateMesh(
           buildExtrudedPanelMesh({
-            widthMeters: clockW,
-            depthMeters: 0.012,
-            thicknessMeters: clockH,
-            shape: 'rounded-rectangle',
-            cornerRadiusMeters: 0.006,
-            bevelMeters: 0.002,
+            widthMeters: w,
+            depthMeters: bsD,
+            thicknessMeters: trimH,
+            shape: panelShape,
+            cornerRadiusMeters: designStyle === 'atompunk' ? 0.016 : 0.006,
+            bevelMeters: lod === 2 ? 0 : 0.004,
             lod,
             style,
-            yBottomMeters: h + bsH * 0.35,
+            yBottomMeters: h - 0.004,
           }),
           0,
           0,
-          -halfD + bsD + 0.004,
+          -halfD + bsD * 0.5,
         ),
       );
+      if (lod < 2) {
+        const slotCount = 4;
+        const slotW = (w - 0.14) / slotCount - 0.014;
+        for (let i = 0; i < slotCount; i += 1) {
+          const sx = -w * 0.5 + 0.08 + ((w - 0.16) * (i + 0.5)) / slotCount;
+          grateParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: Math.max(0.04, slotW),
+                depthMeters: 0.026,
+                thicknessMeters: 0.006,
+                shape: 'rectangle',
+                bevelMeters: 0,
+                lod: 2,
+                style,
+                yBottomMeters: h + trimH - 0.005,
+              }),
+              sx,
+              0,
+              -halfD + bsD * 0.5,
+            ),
+          );
+        }
+      }
+    } else if (bsMode === 'pro-high-shelf') {
+      const bsH = Math.max(0.26, params.backsplashHeightMeters + 0.12);
+      const bsD = 0.068;
+      const shelfD = Math.min(0.24, d * 0.34);
+      const shelfT = 0.022;
+      bodyParts.push(
+        // Tall stainless riser panel
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: w,
+            depthMeters: bsD,
+            thicknessMeters: bsH,
+            shape: panelShape,
+            cornerRadiusMeters: designStyle === 'atompunk' ? 0.02 : 0.006,
+            bevelMeters: lod === 2 ? 0 : 0.005,
+            lod,
+            style,
+            yBottomMeters: h - 0.004,
+          }),
+          0,
+          0,
+          -halfD + bsD * 0.5,
+        ),
+        // Cantilevered upper warming shelf
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: w,
+            depthMeters: shelfD,
+            thicknessMeters: shelfT,
+            shape: panelShape,
+            cornerRadiusMeters: 0.006,
+            bevelMeters: lod === 2 ? 0 : 0.004,
+            lod,
+            style,
+            yBottomMeters: h + bsH - shelfT,
+          }),
+          0,
+          0,
+          -halfD + shelfD * 0.5,
+        ),
+      );
+      if (lod < 2) {
+        // Side gusset brackets supporting the warming shelf + lower timer strip
+        for (const sx of [-1, 1] as const) {
+          bodyParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: 0.024,
+                depthMeters: shelfD - 0.02,
+                thicknessMeters: 0.065,
+                shape: 'rectangle',
+                bevelMeters: 0.002,
+                lod: 2,
+                style,
+                yBottomMeters: h + bsH - shelfT - 0.065,
+              }),
+              sx * (halfW - 0.024),
+              0,
+              -halfD + (shelfD - 0.02) * 0.5 + 0.01,
+            ),
+          );
+        }
+        const clockW = Math.min(0.22, w * 0.3);
+        const clockH = 0.052;
+        grateParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: clockW,
+              depthMeters: 0.012,
+              thicknessMeters: clockH,
+              shape: 'rounded-rectangle',
+              cornerRadiusMeters: 0.006,
+              bevelMeters: 0.002,
+              lod,
+              style,
+              yBottomMeters: h + bsH * 0.28,
+            }),
+            0,
+            0,
+            -halfD + bsD + 0.004,
+          ),
+        );
+      }
+    } else {
+      const bsH = params.backsplashHeightMeters;
+      const bsD = 0.075;
+      bodyParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: w,
+            depthMeters: bsD,
+            thicknessMeters: bsH,
+            shape: panelShape,
+            cornerRadiusMeters: designStyle === 'atompunk' ? 0.02 : 0.008,
+            bevelMeters: lod === 2 ? 0 : 0.006,
+            lod,
+            style,
+            yBottomMeters: h - 0.004,
+          }),
+          0,
+          0,
+          -halfD + bsD * 0.5,
+        ),
+      );
+      // Integrated digital/analog clock faceplate centered on backsplash (LOD0/1)
+      if (lod < 2) {
+        const clockW = Math.min(0.22, w * 0.32);
+        const clockH = Math.min(0.06, bsH * 0.45);
+        grateParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: clockW,
+              depthMeters: 0.012,
+              thicknessMeters: clockH,
+              shape: 'rounded-rectangle',
+              cornerRadiusMeters: 0.006,
+              bevelMeters: 0.002,
+              lod,
+              style,
+              yBottomMeters: h + bsH * 0.35,
+            }),
+            0,
+            0,
+            -halfD + bsD + 0.004,
+          ),
+        );
+      }
     }
   }
 
@@ -543,55 +674,56 @@ export function generateStoveAsset(
     ),
   ];
 
-  // Wire rack inside the oven cavity (simplified slab at LOD2)
-  const rackY = ovenBottomY + ovenCavityH * 0.42;
+  // Wire rack(s) inside the oven cavity (primary lower rack + secondary upper rack when tall enough)
+  const rackY = ovenBottomY + ovenCavityH * 0.4;
   const rackW = ovenInnerW - 0.03;
   const rackD = ovenInnerD - 0.05;
   const rackZCenter = -0.01;
-  if (lod === 2) {
+  const buildWireRack = (ry: number, wires: number): void => {
+    if (lod === 2) {
+      hardwareParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: rackW,
+            depthMeters: rackD,
+            thicknessMeters: 0.008,
+            shape: 'rectangle',
+            bevelMeters: 0,
+            lod: 2,
+            style,
+            yBottomMeters: ry - 0.004,
+          }),
+          0,
+          0,
+          rackZCenter,
+        ),
+      );
+      return;
+    }
     hardwareParts.push(
-      translateMesh(
-        buildExtrudedPanelMesh({
-          widthMeters: rackW,
-          depthMeters: rackD,
-          thicknessMeters: 0.008,
-          shape: 'rectangle',
-          bevelMeters: 0,
-          lod: 2,
-          style,
-          yBottomMeters: rackY - 0.004,
-        }),
-        0,
-        0,
-        rackZCenter,
-      ),
+      buildStrutMesh({
+        start: [-rackW * 0.5, ry, rackZCenter - rackD * 0.5],
+        end: [rackW * 0.5, ry, rackZCenter - rackD * 0.5],
+        widthMeters: 0.006,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+      buildStrutMesh({
+        start: [-rackW * 0.5, ry, rackZCenter + rackD * 0.5],
+        end: [rackW * 0.5, ry, rackZCenter + rackD * 0.5],
+        widthMeters: 0.006,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
     );
-  } else {
-    const rackParts: MeshData[] = [
-      buildStrutMesh({
-        start: [-rackW * 0.5, rackY, rackZCenter - rackD * 0.5],
-        end: [rackW * 0.5, rackY, rackZCenter - rackD * 0.5],
-        widthMeters: 0.006,
-        isRound: true,
-        lod: 2,
-        style,
-      }),
-      buildStrutMesh({
-        start: [-rackW * 0.5, rackY, rackZCenter + rackD * 0.5],
-        end: [rackW * 0.5, rackY, rackZCenter + rackD * 0.5],
-        widthMeters: 0.006,
-        isRound: true,
-        lod: 2,
-        style,
-      }),
-    ];
-    const wireCount = lod === 1 ? 6 : 10;
-    for (let i = 0; i < wireCount; i += 1) {
-      const wx = -rackW * 0.5 + (i / Math.max(1, wireCount - 1)) * rackW;
-      rackParts.push(
+    for (let i = 0; i < wires; i += 1) {
+      const wx = -rackW * 0.5 + (i / Math.max(1, wires - 1)) * rackW;
+      hardwareParts.push(
         buildStrutMesh({
-          start: [wx, rackY, rackZCenter - rackD * 0.5],
-          end: [wx, rackY, rackZCenter + rackD * 0.5],
+          start: [wx, ry, rackZCenter - rackD * 0.5],
+          end: [wx, ry, rackZCenter + rackD * 0.5],
           widthMeters: 0.004,
           isRound: true,
           lod: 2,
@@ -599,7 +731,10 @@ export function generateStoveAsset(
         }),
       );
     }
-    hardwareParts.push(...rackParts);
+  };
+  buildWireRack(rackY, lod === 1 ? 6 : 10);
+  if (ovenCavityH >= 0.36 && lod < 2) {
+    buildWireRack(ovenBottomY + ovenCavityH * 0.72, lod === 1 ? 5 : 8);
   }
 
   builder.addPart({
@@ -817,15 +952,33 @@ export function generateStoveAsset(
     0,
     0,
   );
+  const knobBezelRaw =
+    lod === 0
+      ? rotateMeshEulerXYZ(
+          buildTubularRingMesh({
+            yCenterMeters: 0,
+            majorRadiusMeters: 0.025,
+            tubeRadiusMeters: 0.0028,
+            radialSegments: 10,
+            tubeSegments: 4,
+          }),
+          Math.PI * 0.5,
+          0,
+          0,
+        )
+      : null;
   const knobSpan = w - 0.14;
   const knobY = consoleCenterY + consoleH * 0.5;
   for (let i = 0; i < knobCount; i += 1) {
     const kx =
       knobCount === 1 ? 0 : -knobSpan * 0.5 + (i / (knobCount - 1)) * knobSpan;
     hardwareParts.push(translateMesh(knobRaw, kx, knobY, halfD));
+    if (knobBezelRaw) {
+      grateParts.push(translateMesh(knobBezelRaw, kx, knobY, halfD + 0.002));
+    }
   }
 
-  // 6. Cooktop Deck & Heating Zones (4, 5, or 6 burners)
+  // 6. Cooktop Deck & Heating Zones (4, 5, or 6 burners; supports gas, electric-coil, induction, and hybrid)
   const cooktopY = h - cooktopDeckT;
   const cooktopMesh = buildExtrudedPanelMesh({
     widthMeters: w + 0.004,
@@ -848,10 +1001,53 @@ export function generateStoveAsset(
     mesh: cooktopMesh,
   });
 
-  // Compute burner (x, z, radius) coordinates cleanly within usable cooktop footprint
   const usableTopW = w - 0.14;
   const usableTopD = d - (params.hasBacksplash ? 0.14 : 0.1) - 0.08;
   const topCenterZ = params.hasBacksplash ? 0.025 : 0;
+
+  if (params.cooktopType === 'hybrid') {
+    const indPanelW = Math.max(0.24, w * 0.5 - 0.018);
+    const indPanelD = Math.max(0.32, d - (params.hasBacksplash ? 0.11 : 0.04));
+    const indPanelMesh = translateMesh(
+      buildExtrudedPanelMesh({
+        widthMeters: indPanelW,
+        depthMeters: indPanelD,
+        thicknessMeters: 0.007,
+        shape: lod === 2 ? 'rectangle' : 'rounded-rectangle',
+        cornerRadiusMeters: 0.006,
+        bevelMeters: lod === 2 ? 0 : 0.002,
+        lod,
+        style,
+        yBottomMeters: h - 0.003,
+      }),
+      w * 0.25 - 0.004,
+      0,
+      topCenterZ,
+    );
+    builder.addPart({
+      partId: 'stove-induction-zone',
+      parentId: 'stove-cooktop',
+      label: 'Hybrid Right Induction Glass Panel',
+      materialSlot: 'cooktop',
+      material: {
+        preset: 'glass-clear',
+        baseColor: '#13171d',
+        roughness: 0.08,
+        metalness: 0.12,
+        textureScale: params.textureScale,
+        wear: 0,
+        rust: 0,
+        colorVariation: 0,
+        finish: 'gloss',
+        opacity: 1,
+        grainDirection: 'horizontal',
+        tintSeed: cooktopSeed + 19,
+      },
+      mesh: indPanelMesh,
+    });
+  }
+
+  // Compute burner (x, z, radius) coordinates cleanly within usable cooktop footprint
   const burners: { x: number; z: number; r: number }[] = [];
 
   if (params.burnerCount === 6) {
@@ -889,8 +1085,46 @@ export function generateStoveAsset(
 
   const burnerSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(14, lod, style, 8)));
 
+  // Continuous cast-iron modular perimeter frames for gas zones when grateStyle === 'continuous'
+  const isContinuousGrates =
+    (params.cooktopType === 'gas' || params.cooktopType === 'hybrid') &&
+    params.grateStyle === 'continuous' &&
+    lod < 2;
+  if (isContinuousGrates) {
+    const frameY = h + 0.017;
+    const frameHalfD = usableTopD * 0.44;
+    const zMin = topCenterZ - frameHalfD;
+    const zMax = topCenterZ + frameHalfD;
+    const barW = 0.011;
+    const frameZones: readonly [number, number][] =
+      params.cooktopType === 'hybrid'
+        ? [[-usableTopW * 0.48, -0.025]]
+        : params.burnerCount === 6
+          ? [
+              [-usableTopW * 0.5, -usableTopW * 0.18],
+              [-usableTopW * 0.15, usableTopW * 0.15],
+              [usableTopW * 0.18, usableTopW * 0.5],
+            ]
+          : [
+              [-usableTopW * 0.48, -0.02],
+              [0.02, usableTopW * 0.48],
+            ];
+    for (const [fxMin, fxMax] of frameZones) {
+      const fCx = (fxMin + fxMax) * 0.5;
+      grateParts.push(
+        buildStrutMesh({ start: [fxMin, frameY, zMin], end: [fxMax, frameY, zMin], widthMeters: barW, isRound: false, lod: 2, style }),
+        buildStrutMesh({ start: [fxMin, frameY, zMax], end: [fxMax, frameY, zMax], widthMeters: barW, isRound: false, lod: 2, style }),
+        buildStrutMesh({ start: [fxMin, frameY, zMin], end: [fxMin, frameY, zMax], widthMeters: barW, isRound: false, lod: 2, style }),
+        buildStrutMesh({ start: [fxMax, frameY, zMin], end: [fxMax, frameY, zMax], widthMeters: barW, isRound: false, lod: 2, style }),
+        buildStrutMesh({ start: [fCx, frameY, zMin], end: [fCx, frameY, zMax], widthMeters: 0.008, isRound: false, lod: 2, style }),
+      );
+    }
+  }
+
   for (const b of burners) {
-    if (params.cooktopType === 'gas') {
+    const zoneMode =
+      params.cooktopType === 'hybrid' ? (b.x < 0 ? 'gas' : 'induction') : params.cooktopType;
+    if (zoneMode === 'gas') {
       const grateSpan = b.r * 1.48;
       const grateY = h + 0.016;
       const barW = 0.009;
@@ -995,7 +1229,7 @@ export function generateStoveAsset(
             style,
           }),
         );
-        if (lod === 0) {
+        if (lod === 0 && !isContinuousGrates) {
           grateParts.push(
             translateMesh(
               buildTubularRingMesh({
@@ -1012,7 +1246,7 @@ export function generateStoveAsset(
           );
         }
       }
-    } else if (params.cooktopType === 'electric-coil') {
+    } else if (zoneMode === 'electric-coil') {
       if (lod === 2) {
         grateParts.push(
           translateMesh(
@@ -1050,10 +1284,11 @@ export function generateStoveAsset(
       }
     } else {
       // Smooth flush induction glass zone marking ring
+      const indRingY = params.cooktopType === 'hybrid' ? h + 0.005 : h + 0.0015;
       hardwareParts.push(
         translateMesh(
           buildTubularRingMesh({
-            yCenterMeters: h + 0.0015,
+            yCenterMeters: indRingY,
             majorRadiusMeters: b.r * 0.92,
             tubeRadiusMeters: 0.0022,
             radialSegments: burnerSegs,
@@ -1324,7 +1559,11 @@ export function generateStoveAsset(
   builder.addConnector({
     id: 'range-hood-alignment',
     type: 'socket',
-    position: [0, h + 0.72, 0],
+    position: [
+      0,
+      params.hasBacksplash && bsMode === 'pro-high-shelf' ? h + 0.85 : h + 0.72,
+      0,
+    ],
     rotation: [0, 0, 0],
     normal: [0, 1, 0],
     compatibleTags: ['range-hood', 'exhaust'],

@@ -15,6 +15,15 @@ import { DEFAULT_SEED } from '../../assets/seed';
 export const CABINET_GENERATOR_ID = 'furniture.cabinet';
 export const CABINET_GENERATOR_VERSION = 1;
 
+export type CabinetDoorStyle = 'shaker' | 'flat' | 'glazed-vitrine' | 'louvered';
+export type CabinetBaseStyle =
+  | 'toe-kick'
+  | 'tapered-legs'
+  | 'bun-feet'
+  | 'hairpin'
+  | 'metal-frame';
+export type CabinetHandleStyle = 'bar' | 'knob' | 'cup-pull' | 'edge-pull';
+
 export interface CabinetParameters extends ParameterRecord {
   readonly widthMeters: number;
   readonly heightMeters: number;
@@ -24,6 +33,11 @@ export interface CabinetParameters extends ParameterRecord {
   readonly drawerCount: number;
   readonly shelfCount: number;
   readonly gapMeters: number;
+  readonly doorStyle: CabinetDoorStyle;
+  readonly baseStyle: CabinetBaseStyle;
+  readonly handleStyle: CabinetHandleStyle;
+  readonly hasCrownMolding: boolean;
+  readonly hasMullions: boolean;
   readonly doorAngleDegrees: number;
   readonly drawerExtensionRatio: number;
   readonly carcassMaterial: MaterialPresetId;
@@ -64,6 +78,59 @@ const FINISH_CHOICES = [
 ] as const;
 
 export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
+  {
+    key: 'doorStyle',
+    type: 'enum',
+    label: 'Door Joinery Style',
+    description: 'Door construction: classic recessed Shaker frame-and-panel, flush flat slab, glazed display vitrine, or angled louvered slats.',
+    defaultValue: 'shaker',
+    group: 'structure',
+    choices: [
+      { value: 'shaker', label: 'Shaker Frame & Panel', weight: 3.0 },
+      { value: 'flat', label: 'Flush Flat Slab', weight: 2.2 },
+      { value: 'glazed-vitrine', label: 'Glazed Display Vitrine', weight: 1.8 },
+      { value: 'louvered', label: 'Louvered Vented Slats', weight: 1.4 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'cabinet.doorStyle',
+  },
+  {
+    key: 'baseStyle',
+    type: 'enum',
+    label: 'Base / Leg Style',
+    description: 'Lower support architecture: recessed toe-kick plinth, splayed tapered legs, turned bun feet, hairpin rods, or open steel frame.',
+    defaultValue: 'toe-kick',
+    group: 'structure',
+    choices: [
+      { value: 'toe-kick', label: 'Recessed Toe-Kick', weight: 3.0 },
+      { value: 'tapered-legs', label: 'Tapered Mid-Century Legs', weight: 2.0 },
+      { value: 'bun-feet', label: 'Turned Bun Feet', weight: 1.5 },
+      { value: 'hairpin', label: 'Hairpin Steel Legs', weight: 1.2 },
+      { value: 'metal-frame', label: 'Perimeter Steel Frame', weight: 1.3 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['heightMeters', 'drawerCount', 'shelfCount'],
+    subSeedComponent: 'cabinet.baseStyle',
+  },
+  {
+    key: 'handleStyle',
+    type: 'enum',
+    label: 'Hardware Pull Style',
+    description: 'Shape of door and drawer pulls: architectural bar, turned knob, apothecary cup pull, or flush edge tab.',
+    defaultValue: 'bar',
+    group: 'details',
+    choices: [
+      { value: 'bar', label: 'Bar Pull', weight: 3.0 },
+      { value: 'knob', label: 'Turned Knob', weight: 2.2 },
+      { value: 'cup-pull', label: 'Cup / Shell Pull', weight: 1.5 },
+      { value: 'edge-pull', label: 'Minimalist Edge Tab', weight: 1.6 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'cabinet.handles',
+  },
   {
     key: 'widthMeters',
     type: 'float',
@@ -137,7 +204,7 @@ export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
-    dependencies: ['widthMeters', 'gapMeters'],
+    dependencies: ['widthMeters', 'gapMeters', 'doorStyle'],
     subSeedComponent: 'cabinet.doors',
   },
   {
@@ -152,7 +219,7 @@ export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
-    dependencies: ['heightMeters', 'panelThicknessMeters'],
+    dependencies: ['heightMeters', 'panelThicknessMeters', 'baseStyle'],
     subSeedComponent: 'cabinet.drawers',
   },
   {
@@ -167,7 +234,7 @@ export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'triangular',
-    dependencies: ['heightMeters', 'drawerCount'],
+    dependencies: ['heightMeters', 'drawerCount', 'baseStyle'],
     subSeedComponent: 'cabinet.shelves',
   },
   {
@@ -184,6 +251,30 @@ export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     affects: 'geometry',
     randomPolicy: 'triangular',
     subSeedComponent: 'cabinet.gaps',
+  },
+  {
+    key: 'hasCrownMolding',
+    type: 'bool',
+    label: 'Top Crown Cornice',
+    description: 'Adds a stepped architectural cornice molding just beneath the top slab overhang.',
+    defaultValue: false,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'cabinet.crown',
+  },
+  {
+    key: 'hasMullions',
+    type: 'bool',
+    label: 'Vitrine Glass Mullions',
+    description: 'Divides glazed vitrine door panes with slim muntin bars.',
+    defaultValue: true,
+    group: 'details',
+    visibleWhen: (p) => p['doorStyle'] === 'glazed-vitrine',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['doorStyle'],
+    subSeedComponent: 'cabinet.mullions',
   },
   {
     key: 'doorAngleDegrees',
@@ -268,7 +359,7 @@ export const CABINET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'hardwareMaterial',
     type: 'enum',
     label: 'Hardware Material',
-    description: 'Material for door pulls, drawer handles, hinges, and runner rails.',
+    description: 'Material for door pulls, drawer handles, hinges, legs, and runner rails.',
     defaultValue: 'fantasy-ornate',
     group: 'materials',
     choices: CABINET_HARDWARE_MATERIALS,
@@ -381,6 +472,11 @@ export const CABINET_DEFAULT_PARAMETERS: CabinetParameters = {
   drawerCount: 0,
   shelfCount: 2,
   gapMeters: 0.003,
+  doorStyle: 'shaker',
+  baseStyle: 'toe-kick',
+  handleStyle: 'bar',
+  hasCrownMolding: false,
+  hasMullions: true,
   doorAngleDegrees: 0,
   drawerExtensionRatio: 0,
   carcassMaterial: 'wood-dark',
@@ -409,8 +505,19 @@ export interface CabinetLayoutMetrics {
   readonly shelfGapMeters: number;
 }
 
+export function resolveCabinetBaseHeightMeters(p: CabinetParameters): number {
+  const baseStyle = p.baseStyle ?? 'toe-kick';
+  if (baseStyle === 'tapered-legs' || baseStyle === 'hairpin' || baseStyle === 'metal-frame') {
+    return Math.min(0.2, Math.max(0.09, p.heightMeters * 0.13));
+  }
+  if (baseStyle === 'bun-feet') {
+    return Math.min(0.095, Math.max(0.055, p.heightMeters * 0.052));
+  }
+  return Math.min(0.08, Math.max(0.04, p.heightMeters * 0.045));
+}
+
 export function computeCabinetLayoutMetrics(p: CabinetParameters): CabinetLayoutMetrics {
-  const plinthHeightMeters = Math.min(0.08, Math.max(0.04, p.heightMeters * 0.045));
+  const plinthHeightMeters = resolveCabinetBaseHeightMeters(p);
   const innerWidthMeters = p.widthMeters - p.panelThicknessMeters * 2;
   const innerHeightMeters = p.heightMeters - plinthHeightMeters - p.panelThicknessMeters * 2;
   const backPanelThickness = Math.min(0.01, p.panelThicknessMeters * 0.45);
@@ -471,13 +578,14 @@ export function validateCabinetSemantics(parameters: ParameterRecord): readonly 
     });
   }
 
-  if (layout.doorLeafWidthMeters < 0.15) {
+  const minDoorWidth = p.doorStyle === 'glazed-vitrine' ? 0.2 : 0.15;
+  if (layout.doorLeafWidthMeters < minDoorWidth) {
     diagnostics.push({
       code: 'CABINET_DOOR_TOO_NARROW',
       severity: 'error',
       path: 'parameters.doorCount',
-      relatedPaths: ['parameters.widthMeters', 'parameters.gapMeters'],
-      message: `Com ${p.doorCount} portas em ${p.widthMeters.toFixed(2)} m de largura, cada folha ficou com apenas ${(layout.doorLeafWidthMeters * 100).toFixed(1)} cm (mínimo: 15 cm).`,
+      relatedPaths: ['parameters.widthMeters', 'parameters.gapMeters', 'parameters.doorStyle'],
+      message: `Com ${p.doorCount} portas em ${p.widthMeters.toFixed(2)} m de largura, cada folha ficou com apenas ${(layout.doorLeafWidthMeters * 100).toFixed(1)} cm (mínimo: ${(minDoorWidth * 100).toFixed(0)} cm).`,
       hint: 'Reduza a quantidade de Portas (Hinged Doors) ou aumente a Largura do armário.',
     });
   }
@@ -487,9 +595,9 @@ export function validateCabinetSemantics(parameters: ParameterRecord): readonly 
       code: 'CABINET_DRAWER_TOO_SHORT',
       severity: 'error',
       path: 'parameters.drawerCount',
-      relatedPaths: ['parameters.heightMeters'],
+      relatedPaths: ['parameters.heightMeters', 'parameters.baseStyle'],
       message: `Com ${p.drawerCount} gavetas em um armário de ${p.heightMeters.toFixed(2)} m de altura, cada gaveta ficou com apenas ${(Math.max(0, layout.singleDrawerHeightMeters) * 100).toFixed(1)} cm (mínimo: 10 cm).`,
-      hint: 'Diminua o número de Gavetas Inferiores (Lower Drawers) ou aumente a Altura do armário.',
+      hint: 'Diminua o número de Gavetas Inferiores (Lower Drawers), escolha base baixa (Toe-Kick) ou aumente a Altura do armário.',
     });
   }
 
@@ -498,7 +606,7 @@ export function validateCabinetSemantics(parameters: ParameterRecord): readonly 
       code: 'CABINET_SHELF_GAP_TOO_SMALL',
       severity: 'error',
       path: 'parameters.shelfCount',
-      relatedPaths: ['parameters.heightMeters', 'parameters.drawerCount'],
+      relatedPaths: ['parameters.heightMeters', 'parameters.drawerCount', 'parameters.baseStyle'],
       message: `Com ${p.shelfCount} prateleiras internas nessa zona superior, o vão útil ficou com apenas ${(Math.max(0, layout.shelfGapMeters) * 100).toFixed(1)} cm (mínimo: 12 cm).`,
       hint: 'Reduza as Prateleiras Internas (Internal Shelves), diminua as gavetas ou aumente a Altura do armário.',
     });
@@ -534,6 +642,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 0,
       shelfCount: 1,
       gapMeters: 0.003,
+      doorStyle: 'flat',
+      baseStyle: 'toe-kick',
+      handleStyle: 'bar',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-painted',
@@ -553,7 +666,7 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
   {
     id: 'wardrobe-classic',
     name: 'Roupeiro Clássico (2 Portas)',
-    description: 'Roupeiro 1.20 × 0.55 × 1.80 m em nogueira escura com 2 portas molduradas, puxadores em latão e 2 prateleiras.',
+    description: 'Roupeiro 1.20 × 0.55 × 1.80 m em nogueira escura com 2 portas molduradas Shaker, puxadores em latão e 2 prateleiras.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'cabinet-wardrobe-classic',
@@ -566,6 +679,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 0,
       shelfCount: 2,
       gapMeters: 0.003,
+      doorStyle: 'shaker',
+      baseStyle: 'toe-kick',
+      handleStyle: 'bar',
+      hasCrownMolding: true,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-dark',
@@ -585,7 +703,7 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
   {
     id: 'kitchen-base-cabinet',
     name: 'Armário de Cozinha (2 Portas + Gaveta)',
-    description: 'Módulo de cozinha 0.90 × 0.55 × 0.85 m laqueado verde-sálvia com 2 portas superiores, 1 gaveta inferior e tampo.',
+    description: 'Módulo de cozinha 0.90 × 0.55 × 0.85 m laqueado verde-sálvia com 2 portas Shaker, 1 gaveta com puxador concha e tampo.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'cabinet-kitchen-base',
@@ -598,6 +716,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 1,
       shelfCount: 1,
       gapMeters: 0.003,
+      doorStyle: 'shaker',
+      baseStyle: 'toe-kick',
+      handleStyle: 'cup-pull',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-light',
@@ -630,6 +753,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 0,
       shelfCount: 3,
       gapMeters: 0.003,
+      doorStyle: 'flat',
+      baseStyle: 'toe-kick',
+      handleStyle: 'bar',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'metal-painted',
@@ -662,6 +790,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 2,
       shelfCount: 3,
       gapMeters: 0.003,
+      doorStyle: 'shaker',
+      baseStyle: 'toe-kick',
+      handleStyle: 'bar',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 62,
       drawerExtensionRatio: 0.55,
       carcassMaterial: 'wood-light',
@@ -681,7 +814,7 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
   {
     id: 'credenza-four-door',
     name: 'Buffet / Aparador (4 Portas)',
-    description: 'Aparador baixo de 1.80 × 0.48 × 0.84 m em branco acetinado e ferro preto com 4 folhas articuladas.',
+    description: 'Aparador baixo de 1.80 × 0.48 × 0.84 m em branco acetinado com base estrutural em aço preto e 4 folhas articuladas.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'cabinet-credenza-4',
@@ -694,6 +827,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 0,
       shelfCount: 1,
       gapMeters: 0.003,
+      doorStyle: 'flat',
+      baseStyle: 'metal-frame',
+      handleStyle: 'edge-pull',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-light',
@@ -708,6 +846,80 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       finish: 'satin',
       wearRatio: 0.05,
       colorVariation: 0.02,
+    },
+  },
+  {
+    id: 'glazed-display-vitrine',
+    name: 'Cristaleira / Vitrine Envidraçada',
+    description: 'Cristaleira clássica 1.08 × 0.40 × 1.94 m com portas envidraçadas com quadriculado, coroa superior, 1 gaveta e pés torneados.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'cabinet-glazed-vitrine',
+    parameters: {
+      widthMeters: 1.08,
+      heightMeters: 1.94,
+      depthMeters: 0.4,
+      panelThicknessMeters: 0.022,
+      doorCount: 2,
+      drawerCount: 1,
+      shelfCount: 4,
+      gapMeters: 0.003,
+      doorStyle: 'glazed-vitrine',
+      baseStyle: 'bun-feet',
+      handleStyle: 'knob',
+      hasCrownMolding: true,
+      hasMullions: true,
+      doorAngleDegrees: 0,
+      drawerExtensionRatio: 0,
+      carcassMaterial: 'wood-painted',
+      carcassColor: '#2a3642',
+      frontMaterial: 'wood-painted',
+      frontColor: '#313f4d',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c69f4f',
+      carcassRoughness: 0.42,
+      hardwareMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.08,
+      colorVariation: 0.04,
+    },
+  },
+  {
+    id: 'louvered-media-credenza',
+    name: 'Rack Credenza Ripado Mid-Century',
+    description: 'Credenza baixa 1.65 × 0.44 × 0.78 m em carvalho com 3 portas venezianas ripadas, pés cônicos abertos e puxadores embutidos.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'cabinet-louvered-credenza',
+    parameters: {
+      widthMeters: 1.65,
+      heightMeters: 0.78,
+      depthMeters: 0.44,
+      panelThicknessMeters: 0.022,
+      doorCount: 3,
+      drawerCount: 0,
+      shelfCount: 1,
+      gapMeters: 0.003,
+      doorStyle: 'louvered',
+      baseStyle: 'tapered-legs',
+      handleStyle: 'edge-pull',
+      hasCrownMolding: false,
+      hasMullions: false,
+      doorAngleDegrees: 0,
+      drawerExtensionRatio: 0,
+      carcassMaterial: 'wood-light',
+      carcassColor: '#b98955',
+      frontMaterial: 'wood-light',
+      frontColor: '#c49663',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#b89246',
+      carcassRoughness: 0.48,
+      hardwareMetalness: 0.86,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.06,
+      colorVariation: 0.08,
     },
   },
   {
@@ -726,6 +938,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 2,
       shelfCount: 1,
       gapMeters: 0.003,
+      doorStyle: 'flat',
+      baseStyle: 'toe-kick',
+      handleStyle: 'bar',
+      hasCrownMolding: false,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-painted',
@@ -758,6 +975,11 @@ export const CABINET_PRESETS: readonly CabinetPresetDefinition[] = [
       drawerCount: 3,
       shelfCount: 2,
       gapMeters: 0.003,
+      doorStyle: 'shaker',
+      baseStyle: 'toe-kick',
+      handleStyle: 'cup-pull',
+      hasCrownMolding: true,
+      hasMullions: false,
       doorAngleDegrees: 0,
       drawerExtensionRatio: 0,
       carcassMaterial: 'wood-dark',

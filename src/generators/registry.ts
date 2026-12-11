@@ -28,6 +28,15 @@ import {
   type StoveParameters,
 } from '../model/families/appliances/stove';
 import {
+  MICROWAVE_DEFAULT_PARAMETERS,
+  MICROWAVE_GENERATOR_ID,
+  MICROWAVE_GENERATOR_VERSION,
+  MICROWAVE_PARAMETER_SCHEMA,
+  createDefaultMicrowaveRecipe,
+  validateMicrowaveSemantics,
+  type MicrowaveParameters,
+} from '../model/families/appliances/microwave';
+import {
   BARREL_DEFAULT_PARAMETERS,
   BARREL_GENERATOR_ID,
   BARREL_GENERATOR_VERSION,
@@ -63,6 +72,114 @@ import {
   validateMonitorSemantics,
   type MonitorParameters,
 } from '../model/families/electronics/monitor';
+import {
+  TELEVISION_DEFAULT_PARAMETERS,
+  TELEVISION_GENERATOR_ID,
+  TELEVISION_GENERATOR_VERSION,
+  TELEVISION_PARAMETER_SCHEMA,
+  createDefaultTelevisionRecipe,
+  validateTelevisionSemantics,
+  type TelevisionParameters,
+} from '../model/families/electronics/television';
+import {
+  LAPTOP_DEFAULT_PARAMETERS,
+  LAPTOP_GENERATOR_ID,
+  LAPTOP_GENERATOR_VERSION,
+  LAPTOP_PARAMETER_SCHEMA,
+  createDefaultLaptopRecipe,
+  validateLaptopSemantics,
+  type LaptopParameters,
+} from '../model/families/electronics/laptop';
+import {
+  DESKTOP_COMPUTER_DEFAULT_PARAMETERS,
+  DESKTOP_COMPUTER_GENERATOR_ID,
+  DESKTOP_COMPUTER_GENERATOR_VERSION,
+  DESKTOP_COMPUTER_PARAMETER_SCHEMA,
+  createDefaultDesktopComputerRecipe,
+  validateDesktopComputerSemantics,
+  type DesktopComputerParameters,
+} from '../model/families/electronics/desktop-computer';
+import {
+  RADIO_DEFAULT_PARAMETERS,
+  RADIO_GENERATOR_ID,
+  RADIO_GENERATOR_VERSION,
+  RADIO_PARAMETER_SCHEMA,
+  createDefaultRadioRecipe,
+  validateRadioSemantics,
+  type RadioParameters,
+} from '../model/families/electronics/radio';
+import {
+  KEYBOARD_DEFAULT_PARAMETERS,
+  KEYBOARD_GENERATOR_ID,
+  KEYBOARD_GENERATOR_VERSION,
+  KEYBOARD_PARAMETER_SCHEMA,
+  createDefaultKeyboardRecipe,
+  validateKeyboardSemantics,
+  type KeyboardParameters,
+} from '../model/families/electronics/keyboard';
+import {
+  MOUSE_DEFAULT_PARAMETERS,
+  MOUSE_GENERATOR_ID,
+  MOUSE_GENERATOR_VERSION,
+  MOUSE_PARAMETER_SCHEMA,
+  createDefaultMouseRecipe,
+  validateMouseSemantics,
+  type MouseParameters,
+} from '../model/families/electronics/mouse';
+import {
+  SPEAKER_DEFAULT_PARAMETERS,
+  SPEAKER_GENERATOR_ID,
+  SPEAKER_GENERATOR_VERSION,
+  SPEAKER_PARAMETER_SCHEMA,
+  createDefaultSpeakerRecipe,
+  validateSpeakerSemantics,
+  type SpeakerParameters,
+} from '../model/families/electronics/speaker';
+import {
+  SMARTPHONE_DEFAULT_PARAMETERS,
+  SMARTPHONE_GENERATOR_ID,
+  SMARTPHONE_GENERATOR_VERSION,
+  SMARTPHONE_PARAMETER_SCHEMA,
+  createDefaultSmartphoneRecipe,
+  validateSmartphoneSemantics,
+  type SmartphoneParameters,
+} from '../model/families/electronics/smartphone';
+import {
+  TABLET_DEFAULT_PARAMETERS,
+  TABLET_GENERATOR_ID,
+  TABLET_GENERATOR_VERSION,
+  TABLET_PARAMETER_SCHEMA,
+  createDefaultTabletRecipe,
+  validateTabletSemantics,
+  type TabletParameters,
+} from '../model/families/electronics/tablet';
+import {
+  ROUTER_DEFAULT_PARAMETERS,
+  ROUTER_GENERATOR_ID,
+  ROUTER_GENERATOR_VERSION,
+  ROUTER_PARAMETER_SCHEMA,
+  createDefaultRouterRecipe,
+  validateRouterSemantics,
+  type RouterParameters,
+} from '../model/families/electronics/router';
+import {
+  GAME_CONSOLE_DEFAULT_PARAMETERS,
+  GAME_CONSOLE_GENERATOR_ID,
+  GAME_CONSOLE_GENERATOR_VERSION,
+  GAME_CONSOLE_PARAMETER_SCHEMA,
+  createDefaultGameConsoleRecipe,
+  validateGameConsoleSemantics,
+  type GameConsoleParameters,
+} from '../model/families/electronics/game-console';
+import {
+  REMOTE_CONTROL_DEFAULT_PARAMETERS,
+  REMOTE_CONTROL_GENERATOR_ID,
+  REMOTE_CONTROL_GENERATOR_VERSION,
+  REMOTE_CONTROL_PARAMETER_SCHEMA,
+  createDefaultRemoteControlRecipe,
+  validateRemoteControlSemantics,
+  type RemoteControlParameters,
+} from '../model/families/electronics/remote-control';
 import {
   CABINET_DEFAULT_PARAMETERS,
   CABINET_GENERATOR_ID,
@@ -163,6 +280,24 @@ import {
   type OttomanParameters,
 } from '../model/families/furniture/ottoman';
 import {
+  COUNTER_DEFAULT_PARAMETERS,
+  COUNTER_GENERATOR_ID,
+  COUNTER_GENERATOR_VERSION,
+  COUNTER_PARAMETER_SCHEMA,
+  createDefaultCounterRecipe,
+  validateCounterSemantics,
+  type CounterParameters,
+} from '../model/families/furniture/counter';
+import {
+  WARDROBE_RACK_DEFAULT_PARAMETERS,
+  WARDROBE_RACK_GENERATOR_ID,
+  WARDROBE_RACK_GENERATOR_VERSION,
+  WARDROBE_RACK_PARAMETER_SCHEMA,
+  createDefaultWardrobeRackRecipe,
+  validateWardrobeRackSemantics,
+  type WardrobeRackParameters,
+} from '../model/families/furniture/wardrobe-rack';
+import {
   STOOL_DEFAULT_PARAMETERS,
   STOOL_GENERATOR_ID,
   STOOL_GENERATOR_VERSION,
@@ -218,18 +353,33 @@ import {
 } from '../model/families/street/street-light';
 import { generateRefrigeratorAsset } from './appliances/refrigerator/generate';
 import { generateStoveAsset } from './appliances/stove/generate';
+import { generateMicrowaveAsset } from './appliances/microwave/generate';
 import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
 import { generateMonitorAsset } from './electronics/monitor/generate';
+import { generateTelevisionAsset } from './electronics/television/generate';
+import { generateLaptopAsset } from './electronics/laptop/generate';
+import { generateDesktopComputerAsset } from './electronics/desktop-computer/generate';
+import { generateRadioAsset } from './electronics/radio/generate';
+import { generateKeyboardAsset } from './electronics/keyboard/generate';
+import { generateMouseAsset } from './electronics/mouse/generate';
+import { generateSpeakerAsset } from './electronics/speaker/generate';
+import { generateSmartphoneAsset } from './electronics/smartphone/generate';
+import { generateTabletAsset } from './electronics/tablet/generate';
+import { generateRouterAsset } from './electronics/router/generate';
+import { generateGameConsoleAsset } from './electronics/game-console/generate';
+import { generateRemoteControlAsset } from './electronics/remote-control/generate';
 import { generateArmchairAsset } from './furniture/armchair/generate';
 import { generateBedAsset } from './furniture/bed/generate';
 import { generateCabinetAsset } from './furniture/cabinet/generate';
 import { generateChairAsset } from './furniture/chair/generate';
+import { generateCounterAsset } from './furniture/counter/generate';
 import { generateDeskAsset } from './furniture/desk/generate';
 import { generateNightstandAsset } from './furniture/nightstand/generate';
 import { generateDresserAsset } from './furniture/dresser/generate';
 import { generateOttomanAsset } from './furniture/ottoman/generate';
+import { generateWardrobeRackAsset } from './furniture/wardrobe-rack/generate';
 import { generateShelfAsset } from './furniture/shelf/generate';
 import { generateSofaAsset } from './furniture/sofa/generate';
 import { generateStoolAsset } from './furniture/stool/generate';
@@ -247,6 +397,7 @@ import {
   repairBedCandidate,
   repairCabinetCandidate,
   repairChairCandidate,
+  repairCounterCandidate,
   repairDeskCandidate,
   repairNightstandCandidate,
   repairDresserCandidate,
@@ -255,6 +406,7 @@ import {
   repairSofaCandidate,
   repairStoolCandidate,
   repairTableCandidate,
+  repairWardrobeRackCandidate,
 } from './repairs/furniture-repairs';
 import {
   repairParkBenchCandidate,
@@ -263,10 +415,23 @@ import {
 } from './repairs/street-repairs';
 import {
   repairDeskLampCandidate,
+  repairDesktopComputerCandidate,
   repairFloorLampCandidate,
+  repairGameConsoleCandidate,
+  repairKeyboardCandidate,
+  repairLaptopCandidate,
+  repairMicrowaveCandidate,
   repairMonitorCandidate,
+  repairMouseCandidate,
+  repairRadioCandidate,
   repairRefrigeratorCandidate,
+  repairRemoteControlCandidate,
+  repairRouterCandidate,
+  repairSmartphoneCandidate,
+  repairSpeakerCandidate,
   repairStoveCandidate,
+  repairTabletCandidate,
+  repairTelevisionCandidate,
 } from './repairs/tech-repairs';
 import {
   randomizeRecipeParameters,
@@ -642,6 +807,186 @@ export const OTTOMAN_FAMILY_DESCRIPTOR = buildFamilyDescriptor<OttomanParameters
   generate: generateOttomanAsset,
 });
 
+export const COUNTER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<CounterParameters>({
+  id: COUNTER_GENERATOR_ID,
+  version: COUNTER_GENERATOR_VERSION,
+  name: 'Counter',
+  schema: COUNTER_PARAMETER_SCHEMA,
+  defaultParameters: COUNTER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultCounterRecipe,
+  validateSemantics: validateCounterSemantics,
+  repairCandidate: repairCounterCandidate,
+  generate: generateCounterAsset,
+});
+
+export const WARDROBE_RACK_FAMILY_DESCRIPTOR = buildFamilyDescriptor<WardrobeRackParameters>({
+  id: WARDROBE_RACK_GENERATOR_ID,
+  version: WARDROBE_RACK_GENERATOR_VERSION,
+  name: 'Wardrobe Rack',
+  schema: WARDROBE_RACK_PARAMETER_SCHEMA,
+  defaultParameters: WARDROBE_RACK_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultWardrobeRackRecipe,
+  validateSemantics: validateWardrobeRackSemantics,
+  repairCandidate: repairWardrobeRackCandidate,
+  generate: generateWardrobeRackAsset,
+});
+
+export const TELEVISION_FAMILY_DESCRIPTOR = buildFamilyDescriptor<TelevisionParameters>({
+  id: TELEVISION_GENERATOR_ID,
+  version: TELEVISION_GENERATOR_VERSION,
+  name: 'Television',
+  schema: TELEVISION_PARAMETER_SCHEMA,
+  defaultParameters: TELEVISION_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultTelevisionRecipe,
+  validateSemantics: validateTelevisionSemantics,
+  repairCandidate: repairTelevisionCandidate,
+  generate: generateTelevisionAsset,
+});
+
+export const LAPTOP_FAMILY_DESCRIPTOR = buildFamilyDescriptor<LaptopParameters>({
+  id: LAPTOP_GENERATOR_ID,
+  version: LAPTOP_GENERATOR_VERSION,
+  name: 'Laptop',
+  schema: LAPTOP_PARAMETER_SCHEMA,
+  defaultParameters: LAPTOP_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultLaptopRecipe,
+  validateSemantics: validateLaptopSemantics,
+  repairCandidate: repairLaptopCandidate,
+  generate: generateLaptopAsset,
+});
+
+export const DESKTOP_COMPUTER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<DesktopComputerParameters>({
+  id: DESKTOP_COMPUTER_GENERATOR_ID,
+  version: DESKTOP_COMPUTER_GENERATOR_VERSION,
+  name: 'Desktop Computer',
+  schema: DESKTOP_COMPUTER_PARAMETER_SCHEMA,
+  defaultParameters: DESKTOP_COMPUTER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultDesktopComputerRecipe,
+  validateSemantics: validateDesktopComputerSemantics,
+  repairCandidate: repairDesktopComputerCandidate,
+  generate: generateDesktopComputerAsset,
+});
+
+export const RADIO_FAMILY_DESCRIPTOR = buildFamilyDescriptor<RadioParameters>({
+  id: RADIO_GENERATOR_ID,
+  version: RADIO_GENERATOR_VERSION,
+  name: 'Radio / Boombox',
+  schema: RADIO_PARAMETER_SCHEMA,
+  defaultParameters: RADIO_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultRadioRecipe,
+  validateSemantics: validateRadioSemantics,
+  repairCandidate: repairRadioCandidate,
+  generate: generateRadioAsset,
+});
+
+export const KEYBOARD_FAMILY_DESCRIPTOR = buildFamilyDescriptor<KeyboardParameters>({
+  id: KEYBOARD_GENERATOR_ID,
+  version: KEYBOARD_GENERATOR_VERSION,
+  name: 'Keyboard',
+  schema: KEYBOARD_PARAMETER_SCHEMA,
+  defaultParameters: KEYBOARD_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultKeyboardRecipe,
+  validateSemantics: validateKeyboardSemantics,
+  repairCandidate: repairKeyboardCandidate,
+  generate: generateKeyboardAsset,
+});
+
+export const MOUSE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<MouseParameters>({
+  id: MOUSE_GENERATOR_ID,
+  version: MOUSE_GENERATOR_VERSION,
+  name: 'Computer Mouse',
+  schema: MOUSE_PARAMETER_SCHEMA,
+  defaultParameters: MOUSE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultMouseRecipe,
+  validateSemantics: validateMouseSemantics,
+  repairCandidate: repairMouseCandidate,
+  generate: generateMouseAsset,
+});
+
+export const SPEAKER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<SpeakerParameters>({
+  id: SPEAKER_GENERATOR_ID,
+  version: SPEAKER_GENERATOR_VERSION,
+  name: 'Speaker',
+  schema: SPEAKER_PARAMETER_SCHEMA,
+  defaultParameters: SPEAKER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultSpeakerRecipe,
+  validateSemantics: validateSpeakerSemantics,
+  repairCandidate: repairSpeakerCandidate,
+  generate: generateSpeakerAsset,
+});
+
+export const SMARTPHONE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<SmartphoneParameters>({
+  id: SMARTPHONE_GENERATOR_ID,
+  version: SMARTPHONE_GENERATOR_VERSION,
+  name: 'Smartphone',
+  schema: SMARTPHONE_PARAMETER_SCHEMA,
+  defaultParameters: SMARTPHONE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultSmartphoneRecipe,
+  validateSemantics: validateSmartphoneSemantics,
+  repairCandidate: repairSmartphoneCandidate,
+  generate: generateSmartphoneAsset,
+});
+
+export const TABLET_FAMILY_DESCRIPTOR = buildFamilyDescriptor<TabletParameters>({
+  id: TABLET_GENERATOR_ID,
+  version: TABLET_GENERATOR_VERSION,
+  name: 'Tablet',
+  schema: TABLET_PARAMETER_SCHEMA,
+  defaultParameters: TABLET_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultTabletRecipe,
+  validateSemantics: validateTabletSemantics,
+  repairCandidate: repairTabletCandidate,
+  generate: generateTabletAsset,
+});
+
+export const ROUTER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<RouterParameters>({
+  id: ROUTER_GENERATOR_ID,
+  version: ROUTER_GENERATOR_VERSION,
+  name: 'Wi-Fi Router',
+  schema: ROUTER_PARAMETER_SCHEMA,
+  defaultParameters: ROUTER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultRouterRecipe,
+  validateSemantics: validateRouterSemantics,
+  repairCandidate: repairRouterCandidate,
+  generate: generateRouterAsset,
+});
+
+export const GAME_CONSOLE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<GameConsoleParameters>({
+  id: GAME_CONSOLE_GENERATOR_ID,
+  version: GAME_CONSOLE_GENERATOR_VERSION,
+  name: 'Game Console',
+  schema: GAME_CONSOLE_PARAMETER_SCHEMA,
+  defaultParameters: GAME_CONSOLE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultGameConsoleRecipe,
+  validateSemantics: validateGameConsoleSemantics,
+  repairCandidate: repairGameConsoleCandidate,
+  generate: generateGameConsoleAsset,
+});
+
+export const REMOTE_CONTROL_FAMILY_DESCRIPTOR = buildFamilyDescriptor<RemoteControlParameters>({
+  id: REMOTE_CONTROL_GENERATOR_ID,
+  version: REMOTE_CONTROL_GENERATOR_VERSION,
+  name: 'Remote Control',
+  schema: REMOTE_CONTROL_PARAMETER_SCHEMA,
+  defaultParameters: REMOTE_CONTROL_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultRemoteControlRecipe,
+  validateSemantics: validateRemoteControlSemantics,
+  repairCandidate: repairRemoteControlCandidate,
+  generate: generateRemoteControlAsset,
+});
+
+export const MICROWAVE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<MicrowaveParameters>({
+  id: MICROWAVE_GENERATOR_ID,
+  version: MICROWAVE_GENERATOR_VERSION,
+  name: 'Microwave',
+  schema: MICROWAVE_PARAMETER_SCHEMA,
+  defaultParameters: MICROWAVE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultMicrowaveRecipe,
+  validateSemantics: validateMicrowaveSemantics,
+  repairCandidate: repairMicrowaveCandidate,
+  generate: generateMicrowaveAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -696,6 +1041,66 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [
       OTTOMAN_FAMILY_DESCRIPTOR.id,
       OTTOMAN_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      COUNTER_FAMILY_DESCRIPTOR.id,
+      COUNTER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      WARDROBE_RACK_FAMILY_DESCRIPTOR.id,
+      WARDROBE_RACK_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      TELEVISION_FAMILY_DESCRIPTOR.id,
+      TELEVISION_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      LAPTOP_FAMILY_DESCRIPTOR.id,
+      LAPTOP_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      DESKTOP_COMPUTER_FAMILY_DESCRIPTOR.id,
+      DESKTOP_COMPUTER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      RADIO_FAMILY_DESCRIPTOR.id,
+      RADIO_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      KEYBOARD_FAMILY_DESCRIPTOR.id,
+      KEYBOARD_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      MOUSE_FAMILY_DESCRIPTOR.id,
+      MOUSE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      SPEAKER_FAMILY_DESCRIPTOR.id,
+      SPEAKER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      SMARTPHONE_FAMILY_DESCRIPTOR.id,
+      SMARTPHONE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      TABLET_FAMILY_DESCRIPTOR.id,
+      TABLET_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      ROUTER_FAMILY_DESCRIPTOR.id,
+      ROUTER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      GAME_CONSOLE_FAMILY_DESCRIPTOR.id,
+      GAME_CONSOLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      REMOTE_CONTROL_FAMILY_DESCRIPTOR.id,
+      REMOTE_CONTROL_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      MICROWAVE_FAMILY_DESCRIPTOR.id,
+      MICROWAVE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
   ]);
 

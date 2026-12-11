@@ -83,6 +83,17 @@ export function repairParkBenchCandidate(
     candidate['backHeightMeters'] = backHeight;
   }
 
+  if (candidate['hasCenterDivider'] === true) {
+    const w = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.6;
+    if (w < 1.3) {
+      if (!lockedSet.has('widthMeters')) {
+        candidate['widthMeters'] = 1.45;
+      } else if (!lockedSet.has('hasCenterDivider')) {
+        candidate['hasCenterDivider'] = false;
+      }
+    }
+  }
+
   if (frameStyle === 'concrete') {
     if (!lockedSet.has('frameMaterial')) candidate['frameMaterial'] = 'stone-marble';
     if (!lockedSet.has('frameMetalness')) candidate['frameMetalness'] = 0.0;
@@ -200,7 +211,23 @@ export function repairStreetLightCandidate(
     }
   }
 
-  if (armReach > height * 0.55) {
+  const armProfile =
+    candidate['armProfile'] === 'swan-neck' ||
+    candidate['armProfile'] === 'straight' ||
+    candidate['armProfile'] === 'post-top'
+      ? candidate['armProfile']
+      : 'arched';
+
+  if (armProfile === 'post-top') {
+    if (!lockedSet.has('armCount')) {
+      armCount = 1;
+      candidate['armCount'] = 1;
+    } else if (armCount > 1 && !lockedSet.has('armProfile')) {
+      candidate['armProfile'] = 'arched';
+    }
+  }
+
+  if (armProfile !== 'post-top' && armReach > height * 0.55) {
     if (!lockedSet.has('armReachMeters')) {
       armReach = Math.max(0.2, Math.floor(height * 0.5 * 20) / 20);
       candidate['armReachMeters'] = armReach;
@@ -210,7 +237,7 @@ export function repairStreetLightCandidate(
     }
   }
 
-  if (armCount > 1) {
+  if (armProfile !== 'post-top' && armCount > 1) {
     const minChord = () => headW + 0.04;
     const chord = () => 2 * armReach * Math.sin(Math.PI / armCount);
 

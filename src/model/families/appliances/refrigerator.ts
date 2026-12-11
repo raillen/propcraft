@@ -15,20 +15,28 @@ import { DEFAULT_SEED } from '../../assets/seed';
 export const REFRIGERATOR_GENERATOR_ID = 'appliances.refrigerator';
 export const REFRIGERATOR_GENERATOR_VERSION = 1;
 
-export type RefrigeratorLayout = 'single' | 'duplex' | 'side-by-side';
+export type RefrigeratorLayout =
+  | 'single'
+  | 'duplex'
+  | 'side-by-side'
+  | 'bottom-freezer'
+  | 'french-door';
 export type RefrigeratorHandleStyle = 'bar' | 'recessed' | 'integrated';
+export type RefrigeratorCornerStyle = 'modern' | 'retro-rounded';
 
 export interface RefrigeratorParameters extends ParameterRecord {
   readonly widthMeters: number;
   readonly heightMeters: number;
   readonly depthMeters: number;
   readonly layout: RefrigeratorLayout;
+  readonly cornerStyle: RefrigeratorCornerStyle;
   readonly wallThicknessMeters: number;
   readonly freezerRatio: number;
   readonly shelfCount: number;
   readonly doorAngleDegrees: number;
   readonly handleStyle: RefrigeratorHandleStyle;
   readonly hasDispenser: boolean;
+  readonly hasDoorBins: boolean;
   readonly enamelMaterial: MaterialPresetId;
   readonly enamelColor: string;
   readonly interiorColor: string;
@@ -70,17 +78,35 @@ export const REFRIGERATOR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'layout',
     type: 'enum',
     label: 'Compartment Layout',
-    description: 'Door and freezer arrangement: single compact door, top-freezer duplex, or dual side-by-side.',
+    description:
+      'Door and freezer arrangement: single compact door, top-freezer duplex, side-by-side, bottom-freezer drawer, or twin upper French door.',
     defaultValue: 'duplex',
     group: 'structure',
     choices: [
-      { value: 'single', label: 'Single Door', weight: 2.2 },
-      { value: 'duplex', label: 'Duplex (Top Freezer)', weight: 3.2 },
-      { value: 'side-by-side', label: 'Side-by-Side', weight: 2.6 },
+      { value: 'single', label: 'Single Door', weight: 2.0 },
+      { value: 'duplex', label: 'Duplex (Top Freezer)', weight: 3.0 },
+      { value: 'side-by-side', label: 'Side-by-Side', weight: 2.4 },
+      { value: 'bottom-freezer', label: 'Bottom Freezer', weight: 2.5 },
+      { value: 'french-door', label: 'French Door', weight: 2.3 },
     ],
     affects: 'both',
     randomPolicy: 'weighted',
     subSeedComponent: 'fridge.layout',
+  },
+  {
+    key: 'cornerStyle',
+    type: 'enum',
+    label: 'Cabinet Corner Profile',
+    description: 'Door and front edge silhouette: crisp contemporary bevel or rounded 1950s retro curve.',
+    defaultValue: 'modern',
+    group: 'details',
+    choices: [
+      { value: 'modern', label: 'Modern Beveled', weight: 3.2 },
+      { value: 'retro-rounded', label: 'Retro Rounded', weight: 1.4 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'fridge.corners',
   },
   {
     key: 'widthMeters',
@@ -194,14 +220,29 @@ export const REFRIGERATOR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'hasDispenser',
     type: 'bool',
     label: 'Water & Ice Dispenser',
-    description: 'Adds a recessed front water/ice alcove on the freezer leaf (side-by-side only, >= 30 cm leaf).',
+    description:
+      'Adds a recessed front water/ice alcove on the freezer leaf (side-by-side >= 30 cm leaf or french-door >= 34 cm leaf).',
     defaultValue: false,
+    trueWeight: 0.42,
     group: 'modules',
-    visibleWhen: (p) => p['layout'] === 'side-by-side',
+    visibleWhen: (p) => p['layout'] === 'side-by-side' || p['layout'] === 'french-door',
     affects: 'geometry',
     randomPolicy: 'weighted',
     dependencies: ['layout', 'widthMeters', 'freezerRatio'],
     subSeedComponent: 'fridge.dispenser',
+  },
+  {
+    key: 'hasDoorBins',
+    type: 'bool',
+    label: 'Interior Door Bottle Bins',
+    description: 'Molded interior door racks and bottle retainers visible when refrigerator doors open.',
+    defaultValue: true,
+    trueWeight: 0.85,
+    group: 'modules',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['layout', 'wallThicknessMeters'],
+    subSeedComponent: 'fridge.doorBins',
   },
   {
     key: 'doorAngleDegrees',
@@ -379,12 +420,14 @@ export const REFRIGERATOR_DEFAULT_PARAMETERS: RefrigeratorParameters = {
   heightMeters: 1.75,
   depthMeters: 0.68,
   layout: 'duplex',
+  cornerStyle: 'modern',
   wallThicknessMeters: 0.04,
   freezerRatio: 0.28,
   shelfCount: 3,
   doorAngleDegrees: 0,
   handleStyle: 'bar',
   hasDispenser: false,
+  hasDoorBins: true,
   enamelMaterial: 'metal-steel',
   enamelColor: '#bcc4cc',
   interiorColor: '#eef4f8',
@@ -407,6 +450,7 @@ export interface RefrigeratorLayoutMetrics {
   readonly innerHeightMeters: number;
   readonly innerDepthMeters: number;
   readonly freezerLeafWidthMeters: number;
+  readonly frenchDoorLeafWidthMeters: number;
   readonly fridgeCompartmentHeightMeters: number;
   readonly shelfGapMeters: number;
 }
@@ -426,9 +470,10 @@ export function computeRefrigeratorLayoutMetrics(
     p.layout === 'side-by-side'
       ? (p.widthMeters - doorGap) * p.freezerRatio
       : p.widthMeters;
+  const frenchDoorLeafWidthMeters = (p.widthMeters - doorGap) * 0.5;
 
   const fridgeCompartmentHeightMeters =
-    p.layout === 'duplex'
+    p.layout === 'duplex' || p.layout === 'bottom-freezer' || p.layout === 'french-door'
       ? innerHeightMeters * (1 - p.freezerRatio) - p.wallThicknessMeters * 0.5
       : innerHeightMeters;
 
@@ -444,6 +489,7 @@ export function computeRefrigeratorLayoutMetrics(
     innerHeightMeters,
     innerDepthMeters,
     freezerLeafWidthMeters,
+    frenchDoorLeafWidthMeters,
     fridgeCompartmentHeightMeters,
     shelfGapMeters,
   };
@@ -465,14 +511,25 @@ export function validateRefrigeratorSemantics(parameters: ParameterRecord): read
     });
   }
 
-  if (p.hasDispenser && p.layout !== 'side-by-side') {
+  if (p.layout === 'french-door' && p.widthMeters < 0.72) {
+    diagnostics.push({
+      code: 'FRIDGE_FRENCH_DOOR_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.widthMeters',
+      relatedPaths: ['parameters.layout'],
+      message: `O layout French Door com duas portas superiores requer pelo menos 0.72 m de largura total (atual: ${p.widthMeters.toFixed(2)} m).`,
+      hint: 'Aumente a Largura Total para pelo menos 0.72 m ou escolha o layout Bottom Freezer.',
+    });
+  }
+
+  if (p.hasDispenser && p.layout !== 'side-by-side' && p.layout !== 'french-door') {
     diagnostics.push({
       code: 'FRIDGE_DISPENSER_UNSUPPORTED',
       severity: 'error',
       path: 'parameters.hasDispenser',
       relatedPaths: ['parameters.layout'],
-      message: 'O dispenser frontal de água/gelo só está disponível no layout Side-by-Side.',
-      hint: 'Desative o Dispenser ou troque o Layout para Side-by-Side.',
+      message: 'O dispenser frontal de água/gelo só está disponível nos layouts Side-by-Side ou French Door.',
+      hint: 'Desative o Dispenser ou troque o Layout para Side-by-Side ou French Door.',
     });
   }
 
@@ -487,6 +544,17 @@ export function validateRefrigeratorSemantics(parameters: ParameterRecord): read
     });
   }
 
+  if (p.hasDispenser && p.layout === 'french-door' && layout.frenchDoorLeafWidthMeters < 0.34) {
+    diagnostics.push({
+      code: 'FRIDGE_DISPENSER_DOOR_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.hasDispenser',
+      relatedPaths: ['parameters.widthMeters'],
+      message: `Cada folha superior da geladeira French Door ficou com ${(layout.frenchDoorLeafWidthMeters * 100).toFixed(1)} cm, insuficiente para o dispenser (mínimo: 34 cm).`,
+      hint: 'Aumente a Largura da geladeira para pelo menos 0.69 m ou desative o Dispenser.',
+    });
+  }
+
   if (p.layout === 'duplex' && layout.innerHeightMeters * p.freezerRatio < 0.16) {
     diagnostics.push({
       code: 'FRIDGE_FREEZER_TOO_SMALL',
@@ -494,6 +562,20 @@ export function validateRefrigeratorSemantics(parameters: ParameterRecord): read
       path: 'parameters.freezerRatio',
       relatedPaths: ['parameters.heightMeters'],
       message: `O compartimento superior do freezer ficou com apenas ${(layout.innerHeightMeters * p.freezerRatio * 100).toFixed(1)} cm de altura interna (mínimo: 16 cm).`,
+      hint: 'Aumente a Proporção do Freezer ou a Altura Total da geladeira.',
+    });
+  }
+
+  if (
+    (p.layout === 'bottom-freezer' || p.layout === 'french-door') &&
+    layout.innerHeightMeters * p.freezerRatio < 0.18
+  ) {
+    diagnostics.push({
+      code: 'FRIDGE_FREEZER_TOO_SMALL',
+      severity: 'error',
+      path: 'parameters.freezerRatio',
+      relatedPaths: ['parameters.heightMeters', 'parameters.layout'],
+      message: `A gaveta inferior do freezer ficou com apenas ${(layout.innerHeightMeters * p.freezerRatio * 100).toFixed(1)} cm de altura interna (mínimo: 18 cm).`,
       hint: 'Aumente a Proporção do Freezer ou a Altura Total da geladeira.',
     });
   }
@@ -788,6 +870,74 @@ export const REFRIGERATOR_PRESETS: readonly RefrigeratorPresetDefinition[] = [
       finish: 'satin',
       wearRatio: 0.16,
       colorVariation: 0.05,
+    },
+  },
+  {
+    id: 'french-door-inox',
+    name: 'French Door Inox com Dispenser',
+    description: 'Geladeira French Door premium 0.90 × 0.74 × 1.88 m com duas portas superiores, dispenser na folha esquerda, gavetão inferior de freezer e prateleiras nas portas.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'fridge-french-door-inox',
+    parameters: {
+      widthMeters: 0.9,
+      heightMeters: 1.88,
+      depthMeters: 0.74,
+      layout: 'french-door',
+      cornerStyle: 'modern',
+      wallThicknessMeters: 0.045,
+      freezerRatio: 0.3,
+      shelfCount: 4,
+      doorAngleDegrees: 0,
+      handleStyle: 'bar',
+      hasDispenser: true,
+      hasDoorBins: true,
+      enamelMaterial: 'metal-steel',
+      enamelColor: '#bcc5ce',
+      interiorColor: '#eef4f8',
+      sealColor: '#3e454e',
+      metalMaterial: 'metal-chrome',
+      metalColor: '#d9dfe6',
+      enamelRoughness: 0.22,
+      enamelMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.04,
+      colorVariation: 0.02,
+    },
+  },
+  {
+    id: 'retro-smeg-cream',
+    name: 'Bottom Freezer Retrô Creme',
+    description: 'Geladeira estilo anos 50 (0.68 × 0.68 × 1.78 m) com cantos arredondados em porcelana creme, freezer gavetão inferior e puxadores cromados curvados.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'fridge-retro-smeg-cream',
+    parameters: {
+      widthMeters: 0.68,
+      heightMeters: 1.78,
+      depthMeters: 0.68,
+      layout: 'bottom-freezer',
+      cornerStyle: 'retro-rounded',
+      wallThicknessMeters: 0.042,
+      freezerRatio: 0.29,
+      shelfCount: 3,
+      doorAngleDegrees: 0,
+      handleStyle: 'bar',
+      hasDispenser: false,
+      hasDoorBins: true,
+      enamelMaterial: 'ceramic-glazed',
+      enamelColor: '#ede4ce',
+      interiorColor: '#f4f7f9',
+      sealColor: '#c8d0d8',
+      metalMaterial: 'metal-chrome',
+      metalColor: '#e4e9ef',
+      enamelRoughness: 0.16,
+      enamelMetalness: 0.06,
+      textureScale: 1.0,
+      finish: 'gloss',
+      wearRatio: 0.03,
+      colorVariation: 0.02,
     },
   },
 ];

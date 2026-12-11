@@ -78,8 +78,14 @@ function assertHealthyRefrigerator(
 }
 
 describe('Prop Family: appliances.refrigerator', () => {
-  it('supports all 3 layouts, 3 handle styles, side-by-side dispenser, and articulated doors', () => {
-    const layouts: readonly RefrigeratorLayout[] = ['single', 'duplex', 'side-by-side'];
+  it('supports all 5 layouts, 3 handle styles, retro corners, door bins, side-by-side dispenser, and articulated doors', () => {
+    const layouts: readonly RefrigeratorLayout[] = [
+      'single',
+      'duplex',
+      'side-by-side',
+      'bottom-freezer',
+      'french-door',
+    ];
     const handleStyles: readonly RefrigeratorHandleStyle[] = ['bar', 'recessed', 'integrated'];
 
     for (const layout of layouts) {
@@ -87,7 +93,9 @@ describe('Prop Family: appliances.refrigerator', () => {
         const asset = assertHealthyRefrigerator({
           layout,
           handleStyle,
-          widthMeters: layout === 'side-by-side' ? 0.9 : 0.7,
+          cornerStyle: layout === 'single' ? 'retro-rounded' : 'modern',
+          hasDoorBins: true,
+          widthMeters: layout === 'side-by-side' || layout === 'french-door' ? 0.9 : 0.7,
           freezerRatio: layout === 'side-by-side' ? 0.38 : 0.28,
           hasDispenser: layout === 'side-by-side',
           shelfCount: 3,
@@ -99,6 +107,9 @@ describe('Prop Family: appliances.refrigerator', () => {
           assert.ok(asset.parts.some((p) => p.partId === 'freezer-door'));
           assert.ok(asset.parts.some((p) => p.partId === 'handle-1'));
           assert.ok(asset.parts.some((p) => p.partId === 'divider'));
+        }
+        if (layout === 'french-door') {
+          assert.ok(asset.parts.some((p) => p.partId === 'fridge-door-right'));
         }
         if (layout === 'side-by-side') {
           assert.ok(asset.parts.some((p) => p.partId === 'dispenser-alcove'));
@@ -121,8 +132,8 @@ describe('Prop Family: appliances.refrigerator', () => {
     );
   });
 
-  it('validates and generates all 7 official refrigerator presets within medium LOD0 budgets', () => {
-    assert.equal(REFRIGERATOR_PRESETS.length, 8);
+  it('validates and generates all 10 official refrigerator presets within medium LOD0 budgets', () => {
+    assert.equal(REFRIGERATOR_PRESETS.length, 10);
     assert.equal(REFRIGERATOR_PRESETS[0]?.id, 'base-neutral');
     for (const preset of REFRIGERATOR_PRESETS) {
       const asset = assertHealthyRefrigerator(preset.parameters, {
@@ -195,6 +206,13 @@ describe('Prop Family: appliances.refrigerator', () => {
       shelfCount: 6,
     });
     assert.ok(shelfGapSmall.some((d) => d.code === 'FRIDGE_SHELF_GAP_TOO_SMALL'));
+
+    const frenchTooNarrow = validateRefrigeratorSemantics({
+      ...REFRIGERATOR_DEFAULT_PARAMETERS,
+      layout: 'french-door',
+      widthMeters: 0.62,
+    });
+    assert.ok(frenchTooNarrow.some((d) => d.code === 'FRIDGE_FRENCH_DOOR_TOO_NARROW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

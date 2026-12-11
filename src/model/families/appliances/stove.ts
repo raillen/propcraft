@@ -15,15 +15,19 @@ import { DEFAULT_SEED } from '../../assets/seed';
 export const STOVE_GENERATOR_ID = 'appliances.stove';
 export const STOVE_GENERATOR_VERSION = 1;
 
-export type StoveCooktopType = 'gas' | 'electric-coil' | 'induction';
+export type StoveCooktopType = 'gas' | 'electric-coil' | 'induction' | 'hybrid';
+export type StoveGrateStyle = 'spider' | 'continuous';
+export type StoveBacksplashMode = 'standard' | 'island-trim' | 'pro-high-shelf';
 
 export interface StoveParameters extends ParameterRecord {
   readonly cooktopType: StoveCooktopType;
+  readonly grateStyle: StoveGrateStyle;
   readonly burnerCount: number;
   readonly widthMeters: number;
   readonly depthMeters: number;
   readonly heightMeters: number;
   readonly hasBacksplash: boolean;
+  readonly backsplashMode: StoveBacksplashMode;
   readonly backsplashHeightMeters: number;
   readonly hasOvenWindow: boolean;
   readonly ovenDoorAngleDegrees: number;
@@ -80,10 +84,29 @@ export const STOVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
       { value: 'gas', label: 'Gas Burners & Cast Grates', weight: 3.4 },
       { value: 'electric-coil', label: 'Electric Coil Elements', weight: 1.8 },
       { value: 'induction', label: 'Smooth Induction Glass', weight: 2.4 },
+      { value: 'hybrid', label: 'Hybrid Gas + Induction', weight: 1.6 },
     ],
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    dependencies: ['widthMeters', 'burnerCount'],
+    subSeedComponent: 'topology',
+  },
+  {
+    key: 'grateStyle',
+    type: 'enum',
+    label: 'Gas Grate Architecture',
+    description: 'Individual burner spiders or heavy continuous interlocking cast-iron perimeter grates.',
+    defaultValue: 'spider',
+    choices: [
+      { value: 'spider', label: 'Individual Spider Grates', weight: 2.4 },
+      { value: 'continuous', label: 'Continuous Cast-Iron Frame', weight: 2.6 },
+    ],
+    group: 'details',
+    visibleWhen: (p) => p['cooktopType'] === 'gas' || p['cooktopType'] === 'hybrid',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['cooktopType'],
     subSeedComponent: 'topology',
   },
   {
@@ -98,7 +121,7 @@ export const STOVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
-    dependencies: ['widthMeters'],
+    dependencies: ['widthMeters', 'cooktopType'],
     subSeedComponent: 'topology',
   },
   {
@@ -160,6 +183,24 @@ export const STOVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'modules',
   },
   {
+    key: 'backsplashMode',
+    type: 'enum',
+    label: 'Rear Trim Style',
+    description: 'Backsplash profile: classic console riser, sleek low island vent trim, or pro high warming shelf.',
+    defaultValue: 'standard',
+    choices: [
+      { value: 'standard', label: 'Standard Timer Backsplash', weight: 3.0 },
+      { value: 'island-trim', label: 'Low Island Vent Trim', weight: 1.6 },
+      { value: 'pro-high-shelf', label: 'Pro High Riser & Shelf', weight: 1.8 },
+    ],
+    group: 'modules',
+    visibleWhen: (p) => p['hasBacksplash'] === true,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['hasBacksplash'],
+    subSeedComponent: 'modules',
+  },
+  {
     key: 'backsplashHeightMeters',
     type: 'float',
     label: 'Backsplash Height',
@@ -170,10 +211,10 @@ export const STOVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     step: 0.02,
     defaultValue: 0.18,
     group: 'modules',
-    visibleWhen: (p) => p['hasBacksplash'] === true,
+    visibleWhen: (p) => p['hasBacksplash'] === true && p['backsplashMode'] !== 'island-trim',
     affects: 'geometry',
     randomPolicy: 'triangular',
-    dependencies: ['hasBacksplash'],
+    dependencies: ['hasBacksplash', 'backsplashMode'],
     subSeedComponent: 'modules',
   },
   {
@@ -359,11 +400,13 @@ export const STOVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
 
 export const STOVE_DEFAULT_PARAMETERS: StoveParameters = {
   cooktopType: 'gas',
+  grateStyle: 'spider',
   burnerCount: 4,
   widthMeters: 0.76,
   depthMeters: 0.64,
   heightMeters: 0.9,
   hasBacksplash: true,
+  backsplashMode: 'standard',
   backsplashHeightMeters: 0.18,
   hasOvenWindow: true,
   ovenDoorAngleDegrees: 0,
@@ -640,6 +683,72 @@ export const STOVE_PRESETS: readonly StovePresetDefinition[] = [
       colorVariation: 0.06,
     },
   },
+  {
+    id: 'pro-high-shelf-range',
+    name: 'Fogão Gourmet Prateleira Alta',
+    description: 'Fogão profissional 1.04 m em aço escovado com 6 bocas a gás, trempes contínuas de ferro fundido e painel traseiro alto com prateleira aquecedora.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'stove-pro-high-shelf',
+    parameters: {
+      cooktopType: 'gas',
+      grateStyle: 'continuous',
+      burnerCount: 6,
+      widthMeters: 1.04,
+      depthMeters: 0.72,
+      heightMeters: 0.92,
+      hasBacksplash: true,
+      backsplashMode: 'pro-high-shelf',
+      backsplashHeightMeters: 0.24,
+      hasOvenWindow: true,
+      ovenDoorAngleDegrees: 0,
+      hasWarmingDrawer: true,
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#c9d0d8',
+      cooktopMaterial: 'metal-iron',
+      cooktopColor: '#20242a',
+      hardwareMaterial: 'metal-chrome',
+      hardwareColor: '#d4dbe3',
+      roughness: 0.26,
+      textureScale: 1.2,
+      finish: 'satin',
+      wearRatio: 0.05,
+      colorVariation: 0.03,
+    },
+  },
+  {
+    id: 'hybrid-gas-induction-steel',
+    name: 'Fogão Híbrido Gás & Indução',
+    description: 'Fogão contemporâneo 0.84 m combinando duas zonas a gás com trempes contínuas à esquerda e painel vitrocerâmico de indução à direita.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'stove-hybrid-gas-induction',
+    parameters: {
+      cooktopType: 'hybrid',
+      grateStyle: 'continuous',
+      burnerCount: 4,
+      widthMeters: 0.84,
+      depthMeters: 0.66,
+      heightMeters: 0.9,
+      hasBacksplash: true,
+      backsplashMode: 'island-trim',
+      backsplashHeightMeters: 0.14,
+      hasOvenWindow: true,
+      ovenDoorAngleDegrees: 0,
+      hasWarmingDrawer: true,
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#b8c0c9',
+      cooktopMaterial: 'metal-iron',
+      cooktopColor: '#1f2329',
+      hardwareMaterial: 'metal-chrome',
+      hardwareColor: '#cdd4dc',
+      roughness: 0.28,
+      textureScale: 1.1,
+      finish: 'satin',
+      wearRatio: 0.04,
+      colorVariation: 0.02,
+    },
+  },
 ] as const;
 
 export function createDefaultStoveRecipe(
@@ -661,9 +770,32 @@ export function createDefaultStoveRecipe(
 export function validateStoveSemantics(parameters: ParameterRecord): readonly Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
+  const cooktopType = String(parameters['cooktopType'] ?? 'gas');
   const burnerCount = Number(parameters['burnerCount']);
   const width = Number(parameters['widthMeters']);
   const depth = Number(parameters['depthMeters']);
+
+  if (cooktopType === 'hybrid' && width < 0.78) {
+    diagnostics.push({
+      code: 'STOVE_HYBRID_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.widthMeters',
+      relatedPaths: ['parameters.cooktopType'],
+      message: `O fogão híbrido (gás à esquerda + indução à direita) exige pelo menos 0.78 m de largura para separar as duas zonas térmicas (atual: ${width.toFixed(2)} m).`,
+      hint: 'Aumente a Largura do Fogão para pelo menos 0.78 m ou selecione apenas Gás ou Indução.',
+    });
+  }
+
+  if (cooktopType === 'hybrid' && burnerCount % 2 !== 0) {
+    diagnostics.push({
+      code: 'STOVE_HYBRID_ODD_BURNERS',
+      severity: 'error',
+      path: 'parameters.burnerCount',
+      relatedPaths: ['parameters.cooktopType'],
+      message: `O fogão híbrido requer número par de zonas (4 ou 6) para dividir metade a gás e metade por indução (atual: ${burnerCount}).`,
+      hint: 'Ajuste o Número de Bocas (Burner Count) para 4 ou 6, ou troque o tipo de mesa.',
+    });
+  }
 
   if (burnerCount === 6 && width < 0.72) {
     diagnostics.push({

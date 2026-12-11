@@ -37,6 +37,21 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'furniture.nightstand',
   'furniture.dresser',
   'furniture.ottoman',
+  'furniture.counter',
+  'furniture.wardrobe-rack',
+  'electronics.television',
+  'electronics.laptop',
+  'electronics.desktop-computer',
+  'electronics.radio',
+  'electronics.keyboard',
+  'electronics.mouse',
+  'electronics.speaker',
+  'electronics.smartphone',
+  'electronics.tablet',
+  'electronics.router',
+  'electronics.game-console',
+  'electronics.remote-control',
+  'appliances.microwave',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -88,6 +103,21 @@ function buildMatrixFromTuple(
     'furniture.nightstand': codes[3],
     'furniture.dresser': codes[3],
     'furniture.ottoman': codes[0],
+    'furniture.counter': codes[3],
+    'furniture.wardrobe-rack': codes[2],
+    'electronics.television': codes[4],
+    'electronics.laptop': codes[4],
+    'electronics.desktop-computer': codes[4],
+    'electronics.radio': codes[4],
+    'electronics.keyboard': codes[4],
+    'electronics.mouse': codes[4],
+    'electronics.speaker': codes[4],
+    'electronics.smartphone': codes[4],
+    'electronics.tablet': codes[4],
+    'electronics.router': codes[4],
+    'electronics.game-console': codes[4],
+    'electronics.remote-control': codes[4],
+    'appliances.microwave': codes[5],
   };
 }
 
@@ -420,6 +450,351 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
         },
       ];
+    case 'furniture.counter':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada do tampo',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores frontais do balcão',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'furniture.wardrobe-rack':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado da base',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.01, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar da arara',
+          attachmentId: 'base-front',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.television':
+      return [
+        {
+          instanceId: 'pedestal-base',
+          componentType: 'pedestal-support',
+          version: 1,
+          label: 'Pedestal trompete cromado',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { flareRatio: 0.85 },
+        },
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada da tela',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.009, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de sintonia',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.laptop':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do chassi',
+          attachmentId: 'hinge-deck',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.007, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar frontais',
+          attachmentId: 'hinge-deck',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.desktop-computer':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura frontal cromada',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.009, depthMeters: 0.01, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar do painel',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.radio':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do rádio',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.008, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de frequência',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.keyboard':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do teclado',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.007, depthMeters: 0.006, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de telemetria',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.mouse':
+      return [
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de DPI',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.speaker':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado acústico',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.008, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de ganho',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.smartphone':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do dock',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.006, depthMeters: 0.005, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de carga',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.tablet':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado da prancheta',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.007, depthMeters: 0.006, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar orbitais',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.router':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do transmissor',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.007, depthMeters: 0.006, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar subespaciais',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.game-console':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do console',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.008, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de energia',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'electronics.remote-control':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do comando',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.006, depthMeters: 0.005, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de sinal',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'appliances.microwave':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Moldura cromada do visor',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.009, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar Radarange',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -474,6 +849,21 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.nightstand': 'cubby-drawer',
     'furniture.dresser': 'double-column',
     'furniture.ottoman': 'round',
+    'furniture.counter': 'bar',
+    'furniture.wardrobe-rack': 'boutique-arch',
+    'electronics.television': 'retro-space',
+    'electronics.laptop': 'retro-chunky',
+    'electronics.desktop-computer': 'mid-tower',
+    'electronics.radio': 'transistor-portable',
+    'electronics.keyboard': 'tkl',
+    'electronics.mouse': 'ergonomic',
+    'electronics.speaker': 'bookshelf',
+    'electronics.smartphone': 'modern-slab',
+    'electronics.tablet': 'vintage-slate',
+    'electronics.router': 'consumer-desktop',
+    'electronics.game-console': 'retro-cartridge',
+    'electronics.remote-control': 'universal-pro',
+    'appliances.microwave': 'retro-dial',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -852,6 +1242,431 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { radiusMeters: 0.024 },
         },
       ];
+    case 'furniture.counter':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral do balcão',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, radiusMeters: 0.062, thicknessMeters: 0.014 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro frontal de serviço',
+          attachmentId: 'top-perimeter',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.032 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'side-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.011 },
+        },
+      ];
+    case 'furniture.wardrobe-rack':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem do montante',
+          attachmentId: 'upright-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, radiusMeters: 0.044, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro do montante',
+          attachmentId: 'upright-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.025 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Volante de regulagem em latão',
+          attachmentId: 'upright-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.038, spokeCount: 4 },
+        },
+      ];
+    case 'electronics.television':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral de sintonia',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, radiusMeters: 0.044, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro frontal de válvula',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.022 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.008 },
+        },
+      ];
+    case 'electronics.laptop':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem da dobradiça',
+          attachmentId: 'chassis-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, radiusMeters: 0.022, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Micro-manômetro do deck',
+          attachmentId: 'hinge-deck',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.desktop-computer':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral da torre',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 12, radiusMeters: 0.044, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro frontal de pressão',
+          attachmentId: 'front-bezel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.025 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.008 },
+        },
+      ];
+    case 'electronics.radio':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem de sintonia lateral',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, radiusMeters: 0.03, thicknessMeters: 0.007 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de frequência',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação de cobre externa',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.006 },
+        },
+      ];
+    case 'electronics.keyboard':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral de ajuste',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de tensão mecânica',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.mouse':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Micro-engrenagem lateral',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 8, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Micro-manômetro óptico',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Micro-tubo de cobre lateral',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.006 },
+        },
+      ];
+    case 'electronics.speaker':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem acústica lateral',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.028, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de pressão sonora',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação acústica de cobre',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.006 },
+        },
+      ];
+    case 'electronics.smartphone':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Micro-engrenagem de relógio',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Micro-manômetro de bolso',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.tablet':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem de cartografia',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de cartografia',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.router':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem de sintonia do comutador',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de pressão de éter',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.game-console':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem diferencial lateral',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.028, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de processamento',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'electronics.remote-control':
+      return [
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Micro-engrenagem lateral de latão',
+          attachmentId: 'housing-side',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.025, thicknessMeters: 0.006 },
+        },
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Micro-manômetro de frequência',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.018 },
+        },
+      ];
+    case 'appliances.microwave':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro térmico da câmara',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.028 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Volante lateral de pressão',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.042, spokeCount: 4 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação lateral de cobre',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.009 },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -926,6 +1741,21 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'furniture.nightstand': 'drawers-legs',
     'furniture.dresser': 'single-column',
     'furniture.ottoman': 'cube',
+    'furniture.counter': 'kitchen',
+    'furniture.wardrobe-rack': 'a-frame',
+    'electronics.television': 'vintage-console',
+    'electronics.laptop': 'retro-chunky',
+    'electronics.desktop-computer': 'mid-tower',
+    'electronics.radio': 'vintage-cathedral',
+    'electronics.keyboard': 'retro-ibm',
+    'electronics.mouse': 'ergonomic',
+    'electronics.speaker': 'vintage-hi-fi',
+    'electronics.smartphone': 'rugged-armor',
+    'electronics.tablet': 'drawing-display',
+    'electronics.router': 'consumer-desktop',
+    'electronics.game-console': 'retro-box',
+    'electronics.remote-control': 'universal-pro',
+    'appliances.microwave': 'retro-dial',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

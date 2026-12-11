@@ -102,8 +102,8 @@ describe('Prop Family: street.street-bin', () => {
     );
   });
 
-  it('validates and generates all 7 official street-bin presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_BIN_PRESETS.length, 8);
+  it('validates and generates all 10 official street-bin presets within medium LOD0 budgets', () => {
+    assert.equal(STREET_BIN_PRESETS.length, 10);
     assert.equal(STREET_BIN_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_BIN_PRESETS) {
       const asset = assertHealthyStreetBin(preset.parameters, {
@@ -121,6 +121,44 @@ describe('Prop Family: street.street-bin', () => {
     assert.ok(neutral);
     assert.equal(neutral.parameters.hasLiner, false);
     assert.equal(neutral.parameters.wearRatio, 0);
+  });
+
+  it('builds slatted-wood, perforated, and fluted cladding styles along with service doors and top ashtrays', () => {
+    const slatted = assertHealthyStreetBin({
+      variant: 'cylindrical',
+      claddingStyle: 'slatted-wood',
+      lidStyle: 'swing',
+      hasServiceDoor: true,
+      hasAshtrayTop: true,
+    });
+    assert.ok(slatted.parts.some((p) => p.partId === 'cladding-core'));
+    assert.ok(slatted.parts.some((p) => p.partId === 'service-door'));
+    assert.ok(slatted.parts.some((p) => p.partId === 'ashtray-top'));
+
+    const perforated = assertHealthyStreetBin({
+      variant: 'rectangular',
+      widthMeters: 0.56,
+      depthMeters: 0.42,
+      claddingStyle: 'perforated',
+      lidStyle: 'hinged',
+      lidAngleDegrees: 42,
+      hasServiceDoor: true,
+      hasAshtrayTop: true,
+    });
+    assert.ok(perforated.parts.some((p) => p.partId === 'perforated-backing'));
+    assert.ok(perforated.parts.some((p) => p.partId === 'perforated-grid'));
+    assert.ok(perforated.parts.some((p) => p.partId === 'service-door'));
+    assert.ok(perforated.parts.some((p) => p.partId === 'ashtray-top'));
+
+    const fluted = assertHealthyStreetBin({
+      variant: 'cylindrical',
+      claddingStyle: 'fluted',
+      lidStyle: 'open',
+      hasServiceDoor: true,
+      hasAshtrayTop: true,
+    });
+    assert.ok(fluted.parts.some((p) => p.partId === 'service-door'));
+    assert.equal(fluted.parts.some((p) => p.partId === 'ashtray-top'), false);
   });
 
   it('rejects non-square cylindrical bins, multi-slot cylindrical/mounted bins, thick walls, and excessive mount height', () => {

@@ -15,16 +15,21 @@ import { DEFAULT_SEED } from '../../assets/seed';
 export const STREET_LIGHT_GENERATOR_ID = 'street.street-light';
 export const STREET_LIGHT_GENERATOR_VERSION = 1;
 
-export type StreetLightHeadStyle = 'led' | 'lantern' | 'globe';
+export type StreetLightHeadStyle = 'led' | 'lantern' | 'globe' | 'acorn';
 export type StreetLightMountStyle = 'flanged' | 'embedded';
+export type StreetLightPoleProfile = 'round' | 'octagonal' | 'fluted';
+export type StreetLightArmProfile = 'arched' | 'swan-neck' | 'straight' | 'post-top';
 
 export interface StreetLightParameters extends ParameterRecord {
   readonly heightMeters: number;
   readonly baseRadiusMeters: number;
   readonly poleRadiusMeters: number;
   readonly taperRatio: number;
+  readonly poleProfile: StreetLightPoleProfile;
   readonly armCount: number;
   readonly armReachMeters: number;
+  readonly armProfile: StreetLightArmProfile;
+  readonly hasCrossbar: boolean;
   readonly headStyle: StreetLightHeadStyle;
   readonly headWidthMeters: number;
   readonly emissionStrength: number;
@@ -69,27 +74,62 @@ export const STREET_LIGHT_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'headStyle',
     type: 'enum',
     label: 'Luminaire Style',
-    description: 'Lamp head design: modern LED cobra head, classic heritage lantern, or opal boulevard globe.',
+    description: 'Lamp head design: sculpted LED cobra head, heritage lantern, opal globe, or classic ribbed acorn.',
     defaultValue: 'led',
     group: 'structure',
     choices: [
       { value: 'led', label: 'Modern LED', weight: 3.0 },
       { value: 'lantern', label: 'Classic Lantern', weight: 2.6 },
-      { value: 'globe', label: 'Opal Globe', weight: 2.4 },
+      { value: 'globe', label: 'Opal Globe', weight: 2.2 },
+      { value: 'acorn', label: 'Ribbed Acorn', weight: 2.0 },
     ],
     affects: 'both',
     randomPolicy: 'weighted',
     subSeedComponent: 'light.headStyle',
   },
   {
+    key: 'poleProfile',
+    type: 'enum',
+    label: 'Shaft Section',
+    description: 'Cross-section of the main shaft: smooth circular, octagonal highway steel, or fluted heritage iron.',
+    defaultValue: 'round',
+    group: 'structure',
+    choices: [
+      { value: 'round', label: 'Circular Tapered', weight: 2.8 },
+      { value: 'octagonal', label: 'Octagonal Highway', weight: 2.2 },
+      { value: 'fluted', label: 'Fluted Cast-Iron', weight: 2.0 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'light.poleProfile',
+  },
+  {
+    key: 'armProfile',
+    type: 'enum',
+    label: 'Arm Profile',
+    description: 'Cantilever silhouette: curved arch, Parisian swan-neck S-scroll, straight highway truss, or coaxial post-top.',
+    defaultValue: 'arched',
+    group: 'structure',
+    choices: [
+      { value: 'arched', label: 'Arched Cantilever', weight: 2.8 },
+      { value: 'swan-neck', label: 'Swan-Neck Scroll', weight: 2.2 },
+      { value: 'straight', label: 'Straight Highway', weight: 2.2 },
+      { value: 'post-top', label: 'Coaxial Post-Top', weight: 1.8 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['armCount'],
+    subSeedComponent: 'light.armProfile',
+  },
+  {
     key: 'mountStyle',
     type: 'enum',
     label: 'Base Mount',
-    description: 'Ground anchoring style: bolted flange plate or embedded concrete/iron plinth.',
+    description: 'Ground anchoring style: gusseted bolted flange plate or embedded concrete/iron plinth.',
     defaultValue: 'flanged',
     group: 'structure',
     choices: [
-      { value: 'flanged', label: 'Bolted Flange', weight: 3.0 },
+      { value: 'flanged', label: 'Gusseted Flange', weight: 3.0 },
       { value: 'embedded', label: 'Embedded Plinth', weight: 2.2 },
     ],
     affects: 'geometry',
@@ -167,9 +207,10 @@ export const STREET_LIGHT_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     step: 1,
     defaultValue: 1,
     group: 'modules',
+    visibleWhen: (p) => p['armProfile'] !== 'post-top',
     affects: 'geometry',
     randomPolicy: 'weighted',
-    dependencies: ['armReachMeters', 'headWidthMeters'],
+    dependencies: ['armProfile', 'armReachMeters', 'headWidthMeters'],
     subSeedComponent: 'light.arms',
   },
   {
@@ -183,10 +224,22 @@ export const STREET_LIGHT_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     step: 0.05,
     defaultValue: 0.8,
     group: 'geometry',
+    visibleWhen: (p) => p['armProfile'] !== 'post-top',
     affects: 'geometry',
     randomPolicy: 'triangular',
-    dependencies: ['armCount', 'headWidthMeters', 'heightMeters'],
+    dependencies: ['armProfile', 'armCount', 'headWidthMeters', 'heightMeters'],
     subSeedComponent: 'light.arms',
+  },
+  {
+    key: 'hasCrossbar',
+    type: 'bool',
+    label: 'Ladder Rest Crossbar',
+    description: 'Adds a classic horizontal cast-iron ladder-rest crossbar with finial spheres below the capital collar.',
+    defaultValue: false,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'light.crossbar',
   },
   {
     key: 'headWidthMeters',
@@ -367,8 +420,11 @@ export const STREET_LIGHT_DEFAULT_PARAMETERS: StreetLightParameters = {
   baseRadiusMeters: 0.18,
   poleRadiusMeters: 0.065,
   taperRatio: 0.65,
+  poleProfile: 'round',
   armCount: 1,
   armReachMeters: 0.8,
+  armProfile: 'arched',
+  hasCrossbar: false,
   headStyle: 'led',
   headWidthMeters: 0.26,
   emissionStrength: 1.0,
@@ -401,7 +457,18 @@ export function validateStreetLightSemantics(parameters: ParameterRecord): reado
     });
   }
 
-  if (p.armReachMeters > p.heightMeters * 0.55) {
+  if (p.armProfile === 'post-top' && p.armCount > 1) {
+    diagnostics.push({
+      code: 'LIGHT_POST_TOP_SINGLE_HEAD',
+      severity: 'error',
+      path: 'parameters.armCount',
+      relatedPaths: ['parameters.armProfile'],
+      message: `A montagem coaxial no topo da coluna (Coaxial Post-Top) suporta apenas 1 luminária central (você selecionou ${p.armCount}).`,
+      hint: 'Ajuste a Quantidade de Braços para 1 ou troque o Perfil do Braço para Arched, Swan-Neck ou Straight.',
+    });
+  }
+
+  if (p.armProfile !== 'post-top' && p.armReachMeters > p.heightMeters * 0.55) {
     diagnostics.push({
       code: 'LIGHT_REACH_TOO_LONG_FOR_HEIGHT',
       severity: 'error',
@@ -412,7 +479,7 @@ export function validateStreetLightSemantics(parameters: ParameterRecord): reado
     });
   }
 
-  if (p.armCount > 1) {
+  if (p.armProfile !== 'post-top' && p.armCount > 1) {
     const chordDistance = 2 * p.armReachMeters * Math.sin(Math.PI / p.armCount);
     const minRequired = p.headWidthMeters + 0.04;
     if (chordDistance <= minRequired) {
@@ -453,8 +520,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.14,
       poleRadiusMeters: 0.055,
       taperRatio: 0.7,
+      poleProfile: 'round',
       armCount: 1,
       armReachMeters: 0.65,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'led',
       headWidthMeters: 0.22,
       emissionStrength: 0.0,
@@ -475,7 +545,7 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
   {
     id: 'urban-led',
     name: 'Poste Urbano LED',
-    description: 'Poste contemporâneo de 4.0 m em aço galvanizado com flange parafusada, braço curvo e luminária LED branca.',
+    description: 'Poste contemporâneo de 4.0 m em aço galvanizado com flange reforçada por nervuras, braço curvo e cabeçote cobra LED.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'light-urban-led',
@@ -484,8 +554,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.18,
       poleRadiusMeters: 0.065,
       taperRatio: 0.65,
+      poleProfile: 'round',
       armCount: 1,
       armReachMeters: 0.8,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'led',
       headWidthMeters: 0.26,
       emissionStrength: 1.4,
@@ -506,7 +579,7 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
   {
     id: 'classic-plaza-lantern',
     name: 'Poste de Praça Clássico (2 Lanternas)',
-    description: 'Poste ornamental de ferro fundido 2.80 m com base escalonada, 2 lanternas coloniais envidraçadas e luz âmbar.',
+    description: 'Poste ornamental canelado de ferro fundido 2.80 m com travessa de apoio, 2 lanternas coloniais envidraçadas e luz âmbar.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'light-classic-plaza',
@@ -515,8 +588,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.2,
       poleRadiusMeters: 0.065,
       taperRatio: 0.6,
+      poleProfile: 'fluted',
       armCount: 2,
       armReachMeters: 0.45,
+      armProfile: 'arched',
+      hasCrossbar: true,
       headStyle: 'lantern',
       headWidthMeters: 0.24,
       emissionStrength: 1.8,
@@ -537,7 +613,7 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
   {
     id: 'boulevard-double-led',
     name: 'Poste Boulevard Duplo (6.5 m)',
-    description: 'Poste alto de avenida de 6.50 m com braço duplo simétrico de 1.20 m e luminárias LED de alta potência.',
+    description: 'Poste alto de avenida de 6.50 m em seção octogonal com braço duplo simétrico de 1.20 m e luminárias cobra LED.',
     designStyle: 'neutral',
     artisticStyle: 'realistic-pbr',
     seed: 'light-boulevard-double',
@@ -546,8 +622,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.24,
       poleRadiusMeters: 0.095,
       taperRatio: 0.55,
+      poleProfile: 'octagonal',
       armCount: 2,
       armReachMeters: 1.2,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'led',
       headWidthMeters: 0.32,
       emissionStrength: 1.8,
@@ -577,8 +656,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.21,
       poleRadiusMeters: 0.07,
       taperRatio: 0.6,
+      poleProfile: 'round',
       armCount: 3,
       armReachMeters: 0.45,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'globe',
       headWidthMeters: 0.28,
       emissionStrength: 1.6,
@@ -599,7 +681,7 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
   {
     id: 'heritage-single-lantern',
     name: 'Lampião Colonial Estilizado',
-    description: 'Poste de calçada estilizado de 3.20 m em bronze oxidado com 1 braço curvo e lanterna quente.',
+    description: 'Poste de calçada estilizado de 3.20 m em bronze oxidado canelado com travessa superior e lanterna quente.',
     designStyle: 'neutral',
     artisticStyle: 'stylized-hq',
     seed: 'light-heritage-single',
@@ -608,8 +690,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.22,
       poleRadiusMeters: 0.075,
       taperRatio: 0.6,
+      poleProfile: 'fluted',
       armCount: 1,
       armReachMeters: 0.55,
+      armProfile: 'swan-neck',
+      hasCrossbar: true,
       headStyle: 'lantern',
       headWidthMeters: 0.3,
       emissionStrength: 2.2,
@@ -628,6 +713,74 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
     },
   },
   {
+    id: 'haussmann-swan-neck-acorn',
+    name: 'Poste Haussmann Pescoço-de-Cisne (Acorn)',
+    description: 'Poste parisiense clássico de 4.10 m em coluna canelada verde-ferro, braço em S pescoço-de-cisne, travessa de apoio e luminária Acorn estriada.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'light-haussmann-acorn',
+    parameters: {
+      heightMeters: 4.1,
+      baseRadiusMeters: 0.22,
+      poleRadiusMeters: 0.075,
+      taperRatio: 0.58,
+      poleProfile: 'fluted',
+      armCount: 1,
+      armReachMeters: 0.72,
+      armProfile: 'swan-neck',
+      hasCrossbar: true,
+      headStyle: 'acorn',
+      headWidthMeters: 0.3,
+      emissionStrength: 1.9,
+      mountStyle: 'embedded',
+      poleMaterial: 'metal-iron',
+      poleColor: '#1b2e26',
+      headMaterial: 'metal-iron',
+      headColor: '#17261f',
+      diffuserColor: '#ffdf9e',
+      poleRoughness: 0.44,
+      poleMetalness: 0.78,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.24,
+      colorVariation: 0.05,
+    },
+  },
+  {
+    id: 'highway-octagonal-cobra',
+    name: 'Poste Rodoviário Octogonal Duplo',
+    description: 'Poste viário alto de 7.50 m em coluna de aço octogonal galvanizado, 2 braços retos com mão francesa e luminárias cobra LED.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'light-highway-cobra',
+    parameters: {
+      heightMeters: 7.5,
+      baseRadiusMeters: 0.26,
+      poleRadiusMeters: 0.1,
+      taperRatio: 0.52,
+      poleProfile: 'octagonal',
+      armCount: 2,
+      armReachMeters: 1.45,
+      armProfile: 'straight',
+      hasCrossbar: false,
+      headStyle: 'led',
+      headWidthMeters: 0.34,
+      emissionStrength: 2.0,
+      mountStyle: 'flanged',
+      poleMaterial: 'metal-steel',
+      poleColor: '#7d8792',
+      headMaterial: 'metal-steel',
+      headColor: '#56606b',
+      diffuserColor: '#f2f8ff',
+      poleRoughness: 0.34,
+      poleMetalness: 0.88,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.18,
+      colorVariation: 0.03,
+    },
+  },
+  {
     id: 'retrofuturist-orbital-globe',
     name: 'Poste Orbital Saturno Retrofuturista',
     description: 'Poste Space-Age de 3.80 m com base tulipa cromada, 2 globos luminosos com anéis orbitais de Saturno e indicador âmbar na haste.',
@@ -639,8 +792,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.22,
       poleRadiusMeters: 0.07,
       taperRatio: 0.6,
+      poleProfile: 'round',
       armCount: 2,
       armReachMeters: 0.55,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'globe',
       headWidthMeters: 0.32,
       emissionStrength: 1.9,
@@ -670,8 +826,11 @@ export const STREET_LIGHT_PRESETS: readonly StreetLightPresetDefinition[] = [
       baseRadiusMeters: 0.22,
       poleRadiusMeters: 0.07,
       taperRatio: 0.62,
+      poleProfile: 'round',
       armCount: 2,
       armReachMeters: 0.56,
+      armProfile: 'arched',
+      hasCrossbar: false,
       headStyle: 'globe',
       headWidthMeters: 0.3,
       emissionStrength: 2.0,

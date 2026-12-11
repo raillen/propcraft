@@ -55,6 +55,8 @@ export type MonitorScreenState =
   | 'broadcast-bars'
   | 'solid-color';
 
+export type MonitorTopAccessory = 'none' | 'webcam' | 'light-bar';
+
 export interface MonitorParameters extends ParameterRecord {
   readonly displayType: MonitorDisplayType;
   readonly orientation: MonitorOrientation;
@@ -78,6 +80,8 @@ export interface MonitorParameters extends ParameterRecord {
   readonly tiltDegrees: number;
   readonly curvatureRadiusMeters: number;
   readonly hasHood: boolean;
+  readonly topAccessory: MonitorTopAccessory;
+  readonly hasCableChannel: boolean;
   readonly screenState: MonitorScreenState;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -921,6 +925,37 @@ export const MONITOR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'monitor.details',
   },
   {
+    key: 'topAccessory',
+    type: 'enum',
+    label: 'Top Bezel Accessory',
+    description: 'Top-mounted peripheral: clip-on studio webcam or asymmetric task light bar.',
+    defaultValue: 'none',
+    group: 'structure',
+    choices: [
+      { value: 'none', label: 'None', weight: 3.2 },
+      { value: 'webcam', label: 'Clip-On Webcam', weight: 1.4 },
+      { value: 'light-bar', label: 'Monitor Task Light Bar', weight: 1.2 },
+    ],
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['hasHood', 'displayType'],
+    subSeedComponent: 'monitor.details',
+  },
+  {
+    key: 'hasCableChannel',
+    type: 'bool',
+    label: 'Stand Cable Channel',
+    description: 'Adds rear cable routing pass-through collar or clip hardware along the support column or arm.',
+    defaultValue: true,
+    trueWeight: 0.82,
+    group: 'details',
+    visibleWhen: (p) => p['standStyle'] !== 'wall' && p['standStyle'] !== 'desk-console',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['standStyle'],
+    subSeedComponent: 'monitor.stand',
+  },
+  {
     key: 'screenState',
     type: 'enum',
     label: 'Screen Display',
@@ -1119,6 +1154,8 @@ export const MONITOR_DEFAULT_PARAMETERS: MonitorParameters = {
   tiltDegrees: 0,
   curvatureRadiusMeters: 1.5,
   hasHood: false,
+  topAccessory: 'none',
+  hasCableChannel: true,
   screenState: 'generic-ui',
   bodyMaterial: 'plastic-molded',
   bodyColor: '#252a32',
@@ -1253,6 +1290,29 @@ export function validateMonitorSemantics(parameters: ParameterRecord): readonly 
         hint: 'Mude a orientação do Monitor 3 para Horizontal (Landscape) ou troque o tipo de tela para LCD/Ultra-Thin.',
       });
     }
+  }
+
+  const topAccessory = p.topAccessory ?? 'none';
+  if (p.hasHood && topAccessory !== 'none') {
+    diagnostics.push({
+      code: 'MONITOR_ACCESSORY_HOOD_CONFLICT',
+      severity: 'error',
+      path: 'parameters.topAccessory',
+      relatedPaths: ['parameters.hasHood'],
+      message: 'A barra de luz ou webcam superior colide com a aba quebra-sol (Glare Shield Hood) montada no topo da moldura.',
+      hint: 'Desative o Quebra-Sol (Glare Shield Hood) ou defina o Acessório Superior como Nenhum.',
+    });
+  }
+
+  if (isCrt && topAccessory === 'light-bar') {
+    diagnostics.push({
+      code: 'MONITOR_LIGHTBAR_CRT_UNSUPPORTED',
+      severity: 'error',
+      path: 'parameters.topAccessory',
+      relatedPaths: ['parameters.displayType'],
+      message: 'Barras de luz assimétricas são projetadas para bordas finas de monitores planos ou curvos, não sendo compatíveis com gabinetes CRT profundos.',
+      hint: 'Selecione Webcam Clip-On ou Nenhum, ou altere a Arquitetura da Tela para LCD, Ultra-Thin ou Curved.',
+    });
   }
 
   return diagnostics;
@@ -1919,6 +1979,77 @@ export const MONITOR_PRESETS: readonly MonitorPresetDefinition[] = [
       textureScale: 1.0,
       finish: 'satin',
       wearRatio: 0.14,
+    },
+  },
+  {
+    id: 'gaming-curved-240hz',
+    name: 'Monitor Gamer Curvo 27" 240Hz',
+    description: 'Monitor gamer curvo 27" 16:9 com base em V aberto, canaleta traseira de cabos e webcam clip-on superior.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'monitor-gaming-curved-240hz',
+    parameters: {
+      displayType: 'curved',
+      orientation: 'landscape',
+      diagonalInches: 27,
+      aspectRatio: '16:9',
+      bezelMeters: 0.006,
+      bodyDepthMeters: 0.044,
+      curvatureRadiusMeters: 1.5,
+      standStyle: 'dual-feet',
+      standHeightMeters: 0.13,
+      tiltDegrees: 3,
+      hasHood: false,
+      topAccessory: 'webcam',
+      hasCableChannel: true,
+      screenState: 'generic-ui',
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#1b1f26',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#13161c',
+      standMaterial: 'metal-steel',
+      standColor: '#2d333d',
+      screenColor: '#10151d',
+      bodyRoughness: 0.38,
+      standMetalness: 0.86,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.04,
+    },
+  },
+  {
+    id: 'creator-lightbar-studio',
+    name: 'Monitor Criador 27" com Light Bar',
+    description: 'Monitor ultrafino 27" para estúdio com barra de iluminação assimétrica acoplada no topo, pedestal em alumínio e passa-cabos integrado.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'monitor-creator-lightbar-studio',
+    parameters: {
+      displayType: 'ultra-thin',
+      orientation: 'landscape',
+      diagonalInches: 27,
+      aspectRatio: '16:9',
+      bezelMeters: 0.004,
+      bodyDepthMeters: 0.016,
+      standStyle: 'pedestal',
+      standHeightMeters: 0.14,
+      tiltDegrees: 2,
+      hasHood: false,
+      topAccessory: 'light-bar',
+      hasCableChannel: true,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#272c35',
+      bezelMaterial: 'plastic-molded',
+      bezelColor: '#15181e',
+      standMaterial: 'metal-steel',
+      standColor: '#b8c1cc',
+      screenColor: '#141a22',
+      bodyRoughness: 0.3,
+      standMetalness: 0.9,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.02,
     },
   },
 ];

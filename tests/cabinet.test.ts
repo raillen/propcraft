@@ -105,8 +105,46 @@ describe('Prop Family: furniture.cabinet', () => {
     assert.ok(openDoor?.pivot, 'Articulated door should define hinge pivot');
   });
 
-  it('validates and generates all 7 official cabinet presets within medium LOD0 budgets', () => {
-    assert.equal(CABINET_PRESETS.length, 8);
+  it('supports shaker, flat, glazed-vitrine, and louvered doors across all 5 base styles and 4 handle styles', () => {
+    for (const doorStyle of ['shaker', 'flat', 'glazed-vitrine', 'louvered'] as const) {
+      const asset = assertHealthyCabinet({
+        widthMeters: 1.2,
+        heightMeters: 1.6,
+        doorCount: 2,
+        drawerCount: 1,
+        shelfCount: 2,
+        doorStyle,
+        hasCrownMolding: doorStyle === 'glazed-vitrine',
+        hasMullions: true,
+      });
+      if (doorStyle === 'glazed-vitrine') {
+        assert.ok(asset.parts.some((p) => p.partId === 'door-glass-0'));
+      }
+      assert.ok(asset.parts.some((p) => p.partId === 'door-hinges'));
+    }
+
+    for (const baseStyle of ['toe-kick', 'tapered-legs', 'bun-feet', 'hairpin', 'metal-frame'] as const) {
+      assertHealthyCabinet({
+        widthMeters: 1.4,
+        heightMeters: 0.9,
+        doorCount: 2,
+        drawerCount: 0,
+        shelfCount: 1,
+        baseStyle,
+      });
+    }
+
+    for (const handleStyle of ['bar', 'knob', 'cup-pull', 'edge-pull'] as const) {
+      assertHealthyCabinet({
+        doorCount: 2,
+        drawerCount: 2,
+        handleStyle,
+      });
+    }
+  });
+
+  it('validates and generates all 10 official cabinet presets within medium LOD0 budgets', () => {
+    assert.equal(CABINET_PRESETS.length, 10);
     assert.equal(CABINET_PRESETS[0]?.id, 'base-neutral');
     for (const preset of CABINET_PRESETS) {
       const asset = assertHealthyCabinet(preset.parameters, {

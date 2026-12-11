@@ -105,7 +105,7 @@ export function buildUprightPanel(
  * Builds a flat forward-facing (+Z) display screen mesh centered at (cx, cy, zFront)
  * with exact [0, 1] x [0, 1] UVs (top-left = (0, 1), bottom-right = (1, 0) for CanvasTexture).
  */
-function buildFlatScreenPlane(
+export function buildFlatScreenPlane(
   width: number,
   height: number,
   cx: number,
@@ -128,7 +128,7 @@ function buildFlatScreenPlane(
  * or cylindrical horizontal arc for Sony Trinitron broadcast PVM monitors).
  * Center of the screen sits at (cx, cy), edge anchors at zEdge, apex bulges to zEdge + bulgeMeters.
  */
-function buildConvexCrtScreenMesh(
+export function buildConvexCrtScreenMesh(
   width: number,
   height: number,
   cx: number,
@@ -192,7 +192,7 @@ function buildConvexCrtScreenMesh(
  * Builds a 4-rail solid bezel frame around an inner rectangular cutout (screenW x screenH)
  * from zBack to zFront so the screen sits inside a real recessed aperture without Z-fighting.
  */
-function buildBezelFrameRails(
+export function buildBezelFrameRails(
   screenW: number,
   screenH: number,
   sideBezel: number,
@@ -261,6 +261,162 @@ function buildBezelFrameRails(
 }
 
 /**
+ * Builds a closed manifold bezel aperture frame with rounded outer corners and optional
+ * rounded inner aperture corners, bridging outer (outerW x outerH centered at (cx, outerCenterY))
+ * to inner screen opening (screenW x screenH centered at (cx, screenCenterY)).
+ */
+export function buildRoundedBezelFrame(options: {
+  readonly screenW: number;
+  readonly screenH: number;
+  readonly outerW: number;
+  readonly outerH: number;
+  readonly cx: number;
+  readonly screenCenterY: number;
+  readonly outerCenterY: number;
+  readonly outerCornerR: number;
+  readonly innerCornerR: number;
+  readonly zBack: number;
+  readonly depthZ: number;
+  readonly bevel: number;
+  readonly lod: AssetLod;
+  readonly style: ArtisticStyleId;
+}): MeshData {
+  const {
+    screenW,
+    screenH,
+    outerW,
+    outerH,
+    cx,
+    screenCenterY,
+    outerCenterY,
+    outerCornerR,
+    innerCornerR,
+    zBack,
+    depthZ,
+    bevel,
+    lod,
+    style,
+  } = options;
+
+  const isPs1 = style === 'retro-ps1';
+  const cornerSegs = isPs1 ? 1 : lod === 2 ? 1 : lod === 1 ? 3 : 6;
+  const zFront = zBack + depthZ;
+  const minMargin = Math.min(
+    (outerW - screenW) * 0.5,
+    (outerH - screenH) * 0.5 - Math.abs(outerCenterY - screenCenterY),
+  );
+  const safeBevel =
+    lod === 2 || isPs1 ? 0 : Math.max(0, Math.min(bevel, depthZ * 0.35, minMargin * 0.45));
+  const zBevel = zFront - safeBevel;
+
+  const sampleLoop = (
+    w: number,
+    h: number,
+    cy: number,
+    reqR: number,
+  ): readonly { x: number; y: number; nx: number; ny: number }[] => {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const r = Math.max(0.001, Math.min(reqR, hw * 0.48, hh * 0.48));
+    const ix = hw - r;
+    const iy = hh - r;
+    const corners: readonly { qx: number; qy: number; a0: number }[] = [
+      { qx: cx + ix, qy: cy + iy, a0: 0 },
+      { qx: cx - ix, qy: cy + iy, a0: Math.PI * 0.5 },
+      { qx: cx - ix, qy: cy - iy, a0: Math.PI },
+      { qx: cx + ix, qy: cy - iy, a0: Math.PI * 1.5 },
+    ];
+    const pts: { x: number; y: number; nx: number; ny: number }[] = [];
+    for (const c of corners) {
+      for (let s = 0; s <= cornerSegs; s += 1) {
+        const ang = c.a0 + (s / cornerSegs) * (Math.PI * 0.5);
+        const nx = Math.cos(ang);
+        const ny = Math.sin(ang);
+        pts.push({ x: c.qx + nx * r, y: c.qy + ny * r, nx, ny });
+      }
+    }
+    return pts;
+  };
+
+  const outerLoop = sampleLoop(outerW, outerH, outerCenterY, outerCornerR);
+  const innerLoop = sampleLoop(screenW, screenH, screenCenterY, innerCornerR);
+  const n = outerLoop.length;
+  const b = createMeshBuilder();
+
+  const outerBack: number[] = [];
+  const outerBevel: number[] = [];
+  const outerFront: number[] = [];
+  const innerFront: number[] = [];
+  const innerBack: number[] = [];
+
+  for (let i = 0; i < n; i += 1) {
+    const oPt = outerLoop[i];
+    const iPt = innerLoop[i];
+    if (!oPt || !iPt) continue;
+    const u = i / n;
+    outerBack.push(pushVertex(b, oPt.x, oPt.y, zBack, oPt.nx, oPt.ny, -0.35, u, 0));
+    outerBevel.push(pushVertex(b, oPt.x, oPt.y, zBevel, oPt.nx, oPt.ny, 0.25, u, 0.8));
+    outerFront.push(
+      pushVertex(
+        b,
+        oPt.x - oPt.nx * safeBevel,
+        oPt.y - oPt.ny * safeBevel,
+        zFront,
+        0,
+        0,
+        1,
+        u,
+        1,
+      ),
+    );
+    innerFront.push(pushVertex(b, iPt.x, iPt.y, zFront, 0, 0, 1, u, 0));
+    innerBack.push(pushVertex(b, iPt.x, iPt.y, zBack, -iPt.nx, -iPt.ny, -0.35, u, 1));
+  }
+
+  for (let i = 0; i < n; i += 1) {
+    const j = (i + 1) % n;
+    const ob0 = outerBack[i];
+    const ob1 = outerBack[j];
+    const om0 = outerBevel[i];
+    const om1 = outerBevel[j];
+    const of0 = outerFront[i];
+    const of1 = outerFront[j];
+    const if0 = innerFront[i];
+    const if1 = innerFront[j];
+    const ib0 = innerBack[i];
+    const ib1 = innerBack[j];
+    if (
+      ob0 === undefined ||
+      ob1 === undefined ||
+      om0 === undefined ||
+      om1 === undefined ||
+      of0 === undefined ||
+      of1 === undefined ||
+      if0 === undefined ||
+      if1 === undefined ||
+      ib0 === undefined ||
+      ib1 === undefined
+    ) {
+      continue;
+    }
+    // Outer side wall (+nx, +ny)
+    pushQuad(b, ob0, ob1, om1, om0);
+    // Optional front outer bevel chamfer
+    if (safeBevel > 1e-5) {
+      pushQuad(b, om0, om1, of1, of0);
+    }
+    // Front face (+Z)
+    pushQuad(b, of0, of1, if1, if0);
+    // Inner screen aperture recess wall (-nx, -ny)
+    pushQuad(b, if0, if1, ib1, ib0);
+    // Back face (-Z)
+    pushQuad(b, ob0, ib0, ib1, ob1);
+  }
+
+  return finalizeMesh(b);
+}
+
+/**
  * Builds a 3-sided glare-shield hood (top brow + left & right tapered cheeks)
  * extending forward toward +Z from the front bezel face.
  */
@@ -310,7 +466,7 @@ function buildGlareShieldHood(
  * Builds a multi-station lofted closed CRT rear shell tapering smoothly from the front
  * housing perimeter back to the narrower cathode-ray tube tail box.
  */
-interface LoftStation {
+export interface LoftStation {
   readonly z: number;
   readonly width: number;
   readonly height: number;
@@ -318,14 +474,14 @@ interface LoftStation {
   readonly cornerR: number;
 }
 
-function buildLoftedCrtShell(
+export function buildLoftedCrtShell(
   stations: readonly LoftStation[],
   lod: AssetLod,
   style: ArtisticStyleId,
 ): MeshData {
   const b = createMeshBuilder();
   const isPs1 = style === 'retro-ps1';
-  const cornerSegs = isPs1 ? 1 : Math.max(1, Math.round(resolveCurveSegments(4, lod, style, 1)));
+  const cornerSegs = isPs1 ? 1 : lod === 2 ? 1 : lod === 1 ? 3 : 6;
 
   const buildStationLoop = (st: LoftStation): readonly { x: number; y: number; nx: number; ny: number }[] => {
     const hw = st.width * 0.5;
@@ -490,6 +646,88 @@ function buildFrontKnob(
 }
 
 /**
+ * Builds an optional top-mounted display accessory (webcam clip or overhead monitor light bar)
+ * anchored cleanly onto the upper frame perimeter without intersecting glare-shield hoods.
+ */
+function buildTopAccessoryGeometry(
+  p: MonitorParameters,
+  outerW: number,
+  topY: number,
+  topZFront: number,
+  topZBack: number,
+  bodyParts: MeshData[],
+  accentParts: MeshData[],
+  lod: AssetLod,
+  style: ArtisticStyleId,
+): void {
+  const accessory = p.topAccessory ?? 'none';
+  if (accessory === 'none' || p.hasHood) return;
+
+  const isCrt =
+    p.displayType === 'crt' ||
+    p.displayType === 'retro-terminal' ||
+    p.displayType === 'retro-futurist' ||
+    p.displayType === 'broadcast-pvm';
+  if (accessory === 'light-bar' && isCrt) return;
+
+  const bevel = lod === 2 || style === 'retro-ps1' ? 0 : 0.0015;
+  const clipSpanZ = Math.max(0.022, Math.min(0.068, topZFront - topZBack + 0.016));
+  const clipCenterZ = (topZFront + topZBack) * 0.5;
+
+  if (accessory === 'webcam') {
+    // Weighted rear saddle clip straddling top frame
+    bodyParts.push(
+      buildBoxPanel(0.032, 0.014, clipSpanZ, 0, topY + 0.004, clipCenterZ, bevel, lod, style, 0.003),
+    );
+    // Compact front optical webcam bar resting atop front top bezel
+    const camW = Math.min(0.088, outerW * 0.24);
+    const camZ = topZFront + 0.008;
+    const camY = topY + 0.013;
+    bodyParts.push(
+      buildBoxPanel(camW, 0.02, 0.022, 0, camY, camZ, bevel, lod, style, 0.005),
+    );
+    if (lod < 2) {
+      // Centered lens bezel ring + tiny status dot
+      accentParts.push(
+        buildFrontKnob(0, camY, camZ + 0.01, 0.0068, 0.004, lod, style),
+        buildBoxPanel(0.005, 0.0025, 0.002, camW * 0.28, camY, camZ + 0.011, 0, lod, style),
+      );
+    }
+    return;
+  }
+
+  // 'light-bar': asymmetrical monitor light bar with rear counterweight clamp
+  const barLen = Math.min(0.46, Math.max(0.28, outerW * 0.54));
+  const clampD = Math.max(0.028, Math.min(0.064, topZFront - topZBack + 0.02));
+  const clampZ = topZFront - clampD * 0.5 + 0.008;
+  bodyParts.push(
+    buildBoxPanel(0.044, 0.022, clampD, 0, topY + 0.008, clampZ, bevel, lod, style, 0.004),
+    buildBoxPanel(0.036, 0.012, 0.022, 0, topY + 0.017, topZFront + 0.012, bevel, lod, style, 0.003),
+  );
+  const radialSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(12, lod, style, 6)));
+  const rawBar = buildRevolutionSurfaceMesh({
+    profile: [
+      { y: -barLen * 0.5, radius: 0.0095 },
+      { y: -barLen * 0.46, radius: 0.011 },
+      { y: barLen * 0.46, radius: 0.011 },
+      { y: barLen * 0.5, radius: 0.0095 },
+    ],
+    radialSegments: radialSegs,
+    capBottom: true,
+    capTop: true,
+  });
+  const barY = topY + 0.022;
+  const barZ = topZFront + 0.021;
+  bodyParts.push(translateMesh(rotateMeshEulerXYZ(rawBar, 0, 0, Math.PI * 0.5), 0, barY, barZ));
+  if (lod < 2) {
+    // Downward optical diffuser strip and end trim rings
+    accentParts.push(
+      buildBoxPanel(barLen * 0.9, 0.004, 0.012, 0, barY - 0.009, barZ, 0, lod, style),
+    );
+  }
+}
+
+/**
  * 1. Flat LCD & Ultra-Thin Frameless OLED display head.
  */
 export function buildFlatDisplayHead(
@@ -600,19 +838,32 @@ export function buildFlatDisplayHead(
   const screenZ = Math.min(frontLipDepth * 0.45, 0.0025);
   const screenMesh = buildFlatScreenPlane(screenW, screenH, 0, screenCenterY, screenZ);
 
-  // Subtle power indicator pill on lower-right chin (LOD0/1)
-  let accentMesh: MeshData | null = null;
+  // Subtle power indicator pill on lower-right chin (LOD0/1) + optional top accessory
+  const accentParts: MeshData[] = [];
   if (lod < 2) {
     const ledX = outerW * 0.5 - Math.max(0.025, sideBezel + 0.018);
     const ledY = -outerH * 0.5 + bottomBezel * 0.48;
-    accentMesh = buildBoxPanel(0.008, 0.003, 0.0025, ledX, ledY, frontLipDepth + 0.001, 0, lod, style);
+    accentParts.push(
+      buildBoxPanel(0.008, 0.003, 0.0025, ledX, ledY, frontLipDepth + 0.001, 0, lod, style),
+    );
   }
+  buildTopAccessoryGeometry(
+    p,
+    outerW,
+    outerH * 0.5,
+    frontLipDepth,
+    -bladeDepth,
+    bodyParts,
+    accentParts,
+    lod,
+    style,
+  );
 
   return {
     bodyMesh: mergeMeshes(bodyParts),
     bezelMesh: mergeMeshes(bezelParts),
     screenMesh,
-    accentMesh,
+    accentMesh: accentParts.length > 0 ? mergeMeshes(accentParts) : null,
     rearMountZ: -bladeDepth - backPackDepth,
     outerWidth: outerW,
     outerHeight: outerH,
@@ -867,11 +1118,33 @@ export function buildCurvedDisplayHead(
     pushQuad(screenBuilder, v0, v1, v2, v3);
   }
 
+  const accentParts: MeshData[] = [];
+  if (lod < 2) {
+    const ledX = outerW * 0.5 - Math.max(0.028, sideBezel + 0.02);
+    const ledY = -outerH * 0.5 + bottomBezel * 0.45;
+    const ledAng = Math.asin(Math.min(0.9, ledX / radius));
+    const ledZ = radius - (radius - bezelLip) * Math.cos(ledAng) + 0.001;
+    accentParts.push(
+      buildBoxPanel(0.008, 0.003, 0.0025, ledX, ledY, ledZ, 0, lod, style),
+    );
+  }
+  buildTopAccessoryGeometry(
+    p,
+    outerW,
+    outerH * 0.5,
+    bezelLip,
+    -bodyThick,
+    bodyParts,
+    accentParts,
+    lod,
+    style,
+  );
+
   return {
     bodyMesh: mergeMeshes(bodyParts),
     bezelMesh: mergeMeshes(bezelParts),
     screenMesh: finalizeMesh(screenBuilder),
-    accentMesh: null,
+    accentMesh: accentParts.length > 0 ? mergeMeshes(accentParts) : null,
     rearMountZ: -bodyThick - hubDepth,
     outerWidth: outerW,
     outerHeight: outerH,
@@ -1193,6 +1466,18 @@ export function buildCrtDisplayHead(
       ),
     );
   }
+
+  buildTopAccessoryGeometry(
+    p,
+    outerW,
+    outerH * 0.5,
+    bezelDepth,
+    -depth * 0.16,
+    bodyParts,
+    accentParts,
+    lod,
+    style,
+  );
 
   return {
     bodyMesh: mergeMeshes(bodyParts),

@@ -88,8 +88,24 @@ describe('Prop Family: street.park-bench', () => {
     }
   });
 
-  it('validates and generates all 7 official park-bench presets within medium LOD0 budgets', () => {
-    assert.equal(PARK_BENCH_PRESETS.length, 8);
+  it('supports contoured lumbar, arched crest, scroll/loop/straight arms, and center divider', () => {
+    for (const backProfile of ['straight', 'arched', 'contoured-lumbar'] as const) {
+      for (const armStyle of ['scroll', 'loop', 'straight'] as const) {
+        const asset = assertHealthyParkBench({
+          widthMeters: 1.95,
+          backProfile,
+          armStyle,
+          hasArms: true,
+          hasCenterDivider: backProfile === 'arched',
+          seatTiltDegrees: 4.0,
+        });
+        assert.equal(asset.parts.some((p) => p.partId === 'arm-center'), backProfile === 'arched');
+      }
+    }
+  });
+
+  it('validates and generates all 10 official park-bench presets within medium LOD0 budgets', () => {
+    assert.equal(PARK_BENCH_PRESETS.length, 10);
     assert.equal(PARK_BENCH_PRESETS[0]?.id, 'base-neutral');
     for (const preset of PARK_BENCH_PRESETS) {
       const asset = assertHealthyParkBench(preset.parameters, {

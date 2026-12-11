@@ -15,6 +15,10 @@ import {
   STOVE_PRESETS,
 } from './families/appliances/stove';
 import {
+  MICROWAVE_GENERATOR_ID,
+  MICROWAVE_PRESETS,
+} from './families/appliances/microwave';
+import {
   BARREL_GENERATOR_ID,
   BARREL_PRESETS,
 } from './families/containers/barrel';
@@ -30,6 +34,54 @@ import {
   MONITOR_GENERATOR_ID,
   MONITOR_PRESETS,
 } from './families/electronics/monitor';
+import {
+  TELEVISION_GENERATOR_ID,
+  TELEVISION_PRESETS,
+} from './families/electronics/television';
+import {
+  LAPTOP_GENERATOR_ID,
+  LAPTOP_PRESETS,
+} from './families/electronics/laptop';
+import {
+  DESKTOP_COMPUTER_GENERATOR_ID,
+  DESKTOP_COMPUTER_PRESETS,
+} from './families/electronics/desktop-computer';
+import {
+  RADIO_GENERATOR_ID,
+  RADIO_PRESETS,
+} from './families/electronics/radio';
+import {
+  KEYBOARD_GENERATOR_ID,
+  KEYBOARD_PRESETS,
+} from './families/electronics/keyboard';
+import {
+  MOUSE_GENERATOR_ID,
+  MOUSE_PRESETS,
+} from './families/electronics/mouse';
+import {
+  SPEAKER_GENERATOR_ID,
+  SPEAKER_PRESETS,
+} from './families/electronics/speaker';
+import {
+  SMARTPHONE_GENERATOR_ID,
+  SMARTPHONE_PRESETS,
+} from './families/electronics/smartphone';
+import {
+  TABLET_GENERATOR_ID,
+  TABLET_PRESETS,
+} from './families/electronics/tablet';
+import {
+  ROUTER_GENERATOR_ID,
+  ROUTER_PRESETS,
+} from './families/electronics/router';
+import {
+  GAME_CONSOLE_GENERATOR_ID,
+  GAME_CONSOLE_PRESETS,
+} from './families/electronics/game-console';
+import {
+  REMOTE_CONTROL_GENERATOR_ID,
+  REMOTE_CONTROL_PRESETS,
+} from './families/electronics/remote-control';
 import {
   BED_GENERATOR_ID,
   BED_PRESETS,
@@ -62,6 +114,14 @@ import {
   OTTOMAN_GENERATOR_ID,
   OTTOMAN_PRESETS,
 } from './families/furniture/ottoman';
+import {
+  COUNTER_GENERATOR_ID,
+  COUNTER_PRESETS,
+} from './families/furniture/counter';
+import {
+  WARDROBE_RACK_GENERATOR_ID,
+  WARDROBE_RACK_PRESETS,
+} from './families/furniture/wardrobe-rack';
 import {
   SHELF_GENERATOR_ID,
   SHELF_PRESETS,
@@ -196,6 +256,21 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(NIGHTSTAND_GENERATOR_ID, NIGHTSTAND_PRESETS),
   ...mapFamilyPresets(DRESSER_GENERATOR_ID, DRESSER_PRESETS),
   ...mapFamilyPresets(OTTOMAN_GENERATOR_ID, OTTOMAN_PRESETS),
+  ...mapFamilyPresets(COUNTER_GENERATOR_ID, COUNTER_PRESETS),
+  ...mapFamilyPresets(WARDROBE_RACK_GENERATOR_ID, WARDROBE_RACK_PRESETS),
+  ...mapFamilyPresets(TELEVISION_GENERATOR_ID, TELEVISION_PRESETS),
+  ...mapFamilyPresets(LAPTOP_GENERATOR_ID, LAPTOP_PRESETS),
+  ...mapFamilyPresets(DESKTOP_COMPUTER_GENERATOR_ID, DESKTOP_COMPUTER_PRESETS),
+  ...mapFamilyPresets(RADIO_GENERATOR_ID, RADIO_PRESETS),
+  ...mapFamilyPresets(KEYBOARD_GENERATOR_ID, KEYBOARD_PRESETS),
+  ...mapFamilyPresets(MOUSE_GENERATOR_ID, MOUSE_PRESETS),
+  ...mapFamilyPresets(SPEAKER_GENERATOR_ID, SPEAKER_PRESETS),
+  ...mapFamilyPresets(SMARTPHONE_GENERATOR_ID, SMARTPHONE_PRESETS),
+  ...mapFamilyPresets(TABLET_GENERATOR_ID, TABLET_PRESETS),
+  ...mapFamilyPresets(ROUTER_GENERATOR_ID, ROUTER_PRESETS),
+  ...mapFamilyPresets(GAME_CONSOLE_GENERATOR_ID, GAME_CONSOLE_PRESETS),
+  ...mapFamilyPresets(REMOTE_CONTROL_GENERATOR_ID, REMOTE_CONTROL_PRESETS),
+  ...mapFamilyPresets(MICROWAVE_GENERATOR_ID, MICROWAVE_PRESETS),
 ];
 
 export function listPresetsForFamily(

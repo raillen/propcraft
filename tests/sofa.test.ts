@@ -14,6 +14,7 @@ import {
   type SofaFrameStyle,
   type SofaLayout,
   type SofaParameters,
+  type SofaSeatStyle,
   validateSofaSemantics,
 } from '../src/model/families/furniture/sofa';
 
@@ -115,9 +116,10 @@ describe('Prop Family: furniture.sofa', () => {
     );
 
     const layouts: readonly SofaLayout[] = ['standard', 'chaise-left', 'chaise-right', 'sectional-l'];
-    const armStyles: readonly SofaArmStyle[] = ['track', 'rolled', 'sloped', 'armless'];
+    const armStyles: readonly SofaArmStyle[] = ['track', 'rolled', 'sloped', 'tuxedo', 'armless'];
     const backStyles: readonly SofaBackStyle[] = ['loose-cushions', 'tight-tufted', 'channel-ribbed'];
     const baseStyles: readonly SofaBaseStyle[] = ['tapered-wood', 'metal-sled', 'plinth', 'bun-feet'];
+    const seatStyles: readonly SofaSeatStyle[] = ['individual', 'bench-single'];
 
     for (const layout of layouts) {
       const asset = assertHealthySofa({
@@ -139,13 +141,19 @@ describe('Prop Family: furniture.sofa', () => {
     }
 
     for (const armStyle of armStyles) {
-      const asset = assertHealthySofa({ armStyle });
+      const asset = assertHealthySofa({ armStyle, hasPiping: armStyle === 'tuxedo' });
       if (armStyle === 'armless') {
         assert.ok(!asset.metadata.supportSurfaces.some((s) => s.id === 'arm-left'));
       } else {
         assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'arm-left'));
         assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'arm-right'));
       }
+    }
+
+    for (const seatStyle of seatStyles) {
+      assertHealthySofa({ seatStyle, hasPiping: seatStyle === 'bench-single' });
+      assertHealthySofa({ frameStyle: 'chesterfield', seatStyle });
+      assertHealthySofa({ frameStyle: 'wood-frame', seatStyle });
     }
 
     for (const backStyle of backStyles) {
@@ -157,8 +165,8 @@ describe('Prop Family: furniture.sofa', () => {
     }
   });
 
-  it('validates and generates all 12 official sofa presets within complex LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(SOFA_PRESETS.length, 12);
+  it('validates and generates all 14 official sofa presets within complex LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(SOFA_PRESETS.length, 14);
     assert.equal(SOFA_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of SOFA_PRESETS) {
@@ -215,6 +223,13 @@ describe('Prop Family: furniture.sofa', () => {
       chaiseLengthMeters: 1.2,
     });
     assert.ok(shortChaise.some((d) => d.code === 'SOFA_CHAISE_TOO_SHORT'));
+
+    const tuxedoNonUpholstered = validateSofaSemantics({
+      ...SOFA_DEFAULT_PARAMETERS,
+      frameStyle: 'chesterfield',
+      armStyle: 'tuxedo',
+    });
+    assert.ok(tuxedoNonUpholstered.some((d) => d.code === 'SOFA_TUXEDO_UPHOLSTERED_ONLY'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

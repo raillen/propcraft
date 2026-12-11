@@ -18,12 +18,17 @@ ID canônico: `furniture.cabinet`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `gapMeters` | float | 0.003 | 0.002–0.008 / 0.001 | folga |
 | `doorAngleDegrees` | float | 0 | 0–110 / 1 | pose; por folha |
 | `drawerExtensionRatio` | float | 0 | 0–0.8 / 0.05 | curso proporcional |
+| `doorStyle` | enum | shaker | shaker, flat, glazed-vitrine, louvered | estilo das portas |
+| `baseStyle` | enum | toe-kick | toe-kick, tapered-legs, bun-feet, hairpin, metal-frame | tipo de base |
+| `handleStyle` | enum | bar | bar, knob, cup-pull, edge-pull | tipo de puxador |
+| `hasCrownMolding` | bool | false | true, false | moldura cornija superior |
+| `hasMullions` | bool | true | true, false | quadriculado na vitrine |
 
 Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
 
 ## Presets iniciais
 
-Roupeiro: 1.20 × 0.55 × 1.80 m, 2 portas. Cozinha: 0.90 × 0.55 × 0.85 m, 2 portas e 1 gaveta. Arquivo: 0.60 × 0.45 × 1.30 m, 1 porta, 3 prateleiras.
+Roupeiro: 1.20 × 0.55 × 1.80 m, 2 portas. Cozinha: 0.90 × 0.55 × 0.85 m, 2 portas e 1 gaveta. Arquivo: 0.60 × 0.45 × 1.30 m, 1 porta, 3 prateleiras. Cristaleira Envidraçada: 1.08 × 0.40 × 1.94 m, portas `glazed-vitrine` com `hasMullions`, cornija e `bun-feet`. Rack Credenza Ripado: 1.65 × 0.44 × 0.78 m, 3 portas `louvered`, `tapered-legs` e `edge-pull`. (10 presets oficiais no total, incluindo Atompunk e Steampunk.)
 
 ## Construção modular
 

@@ -42,6 +42,7 @@ import { buildExtrudedPanelMesh } from '../../shared/panel';
 import {
   buildAnnularRimMesh,
   buildContouredBandMesh,
+  buildCoopedStavesMesh,
   buildRevolutionSurfaceMesh,
   type RadialProfilePoint,
 } from '../../shared/revolution';
@@ -108,6 +109,129 @@ function buildMaterialSpec(
     grainDirection,
     tintSeed,
   };
+}
+
+function buildAshtrayTopMesh(
+  width: number,
+  depth: number,
+  isRound: boolean,
+  lod: AssetLod,
+  style: ArtisticStyleId,
+  radialSegs: number,
+): MeshData {
+  const trayH = 0.014;
+  const parts: MeshData[] = [];
+  if (isRound) {
+    const r = clamp(width * 0.22, 0.045, 0.095);
+    const innerR = r * 0.74;
+    parts.push(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: 0, radius: r * 0.92 },
+          { y: trayH * 0.6, radius: r },
+          { y: trayH, radius: r },
+        ],
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.65)),
+        capBottom: true,
+        capTop: false,
+      }),
+      buildAnnularRimMesh({
+        yMeters: trayH,
+        innerRadiusMeters: innerR,
+        outerRadiusMeters: r,
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.65)),
+        normalY: 1,
+      }),
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: 0.004, radius: innerR },
+          { y: trayH, radius: innerR },
+        ],
+        radialSegments: Math.max(10, Math.floor(radialSegs * 0.65)),
+        invertNormals: true,
+        capBottom: true,
+        capTop: false,
+      }),
+    );
+    const barCount = lod === 0 ? 4 : 2;
+    const span = innerR * 1.65;
+    for (let i = 0; i < barCount; i += 1) {
+      const zOff = (i - (barCount - 1) * 0.5) * (span / Math.max(1, barCount));
+      parts.push(buildBox(span * 0.92, 0.004, 0.004, 0, trayH - 0.004, zOff, 0, lod, style));
+    }
+  } else {
+    const tw = clamp(width * 0.34, 0.09, 0.22);
+    const td = clamp(depth * 0.34, 0.075, 0.14);
+    const rim = 0.01;
+    parts.push(
+      buildBox(tw, 0.004, td, 0, 0, 0, 0.001, lod, style),
+      buildBox(tw, trayH, rim, 0, 0, td * 0.5 - rim * 0.5, 0.001, lod, style),
+      buildBox(tw, trayH, rim, 0, 0, -td * 0.5 + rim * 0.5, 0.001, lod, style),
+      buildBox(rim, trayH, td - rim * 2, -tw * 0.5 + rim * 0.5, 0, 0, 0.001, lod, style),
+      buildBox(rim, trayH, td - rim * 2, tw * 0.5 - rim * 0.5, 0, 0, 0.001, lod, style),
+    );
+    const barCount = lod === 0 ? 5 : 3;
+    for (let i = 0; i < barCount; i += 1) {
+      const xOff = (i - (barCount - 1) * 0.5) * ((tw - rim * 2.5) / barCount);
+      parts.push(buildBox(0.004, 0.004, td - rim * 2.2, xOff, trayH - 0.005, 0, 0, lod, style));
+    }
+  }
+  return mergeMeshes(parts);
+}
+
+function buildServiceDoorMesh(
+  doorW: number,
+  doorH: number,
+  depthBoost: number,
+  lod: AssetLod,
+  style: ArtisticStyleId,
+  cylinderRadiusMeters?: number,
+): MeshData {
+  const frameT = 0.009;
+  const frameD = 0.006 + depthBoost;
+  const edgeZ =
+    cylinderRadiusMeters !== undefined && cylinderRadiusMeters > doorW * 0.55
+      ? Math.sqrt(cylinderRadiusMeters * cylinderRadiusMeters - (doorW * 0.5) * (doorW * 0.5)) -
+        cylinderRadiusMeters
+      : 0;
+  const midZ = edgeZ * 0.45;
+  const hingeH = 0.026;
+  const parts: MeshData[] = [
+    // Solid recessed door leaf backing plate centered vertically around Y=0 (yBottom = -doorH/2 + frameT/2)
+    buildBox(doorW - frameT, doorH - frameT, Math.max(0.005, frameD * 0.75 + Math.abs(edgeZ) * 0.8), 0, -doorH * 0.5 + frameT * 0.5, edgeZ * 0.5, 0.001, lod, style),
+    // Perimeter reveal frame hugging chord edges (all coordinates in yBottom)
+    buildBox(doorW, frameT, frameD, 0, doorH * 0.5 - frameT, midZ + frameD * 0.35, 0.001, lod, style),
+    buildBox(doorW, frameT, frameD, 0, -doorH * 0.5, midZ + frameD * 0.35, 0.001, lod, style),
+    buildBox(frameT, doorH - frameT * 2, frameD + Math.abs(edgeZ), -doorW * 0.5 + frameT * 0.5, -doorH * 0.5 + frameT, edgeZ * 0.5 + frameD * 0.3, 0.001, lod, style),
+    buildBox(frameT, doorH - frameT * 2, frameD + Math.abs(edgeZ), doorW * 0.5 - frameT * 0.5, -doorH * 0.5 + frameT, edgeZ * 0.5 + frameD * 0.3, 0.001, lod, style),
+    // Two barrel hinges flush on left jamb
+    buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
+    buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, -doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
+  ];
+  // Triangle utility lock escutcheon on right chord face
+  const lockX = doorW * 0.3;
+  const lockZ =
+    cylinderRadiusMeters !== undefined && cylinderRadiusMeters > Math.abs(lockX)
+      ? Math.sqrt(cylinderRadiusMeters * cylinderRadiusMeters - lockX * lockX) - cylinderRadiusMeters
+      : 0;
+  const lockEscutcheon = rotateMeshEulerXYZ(
+    buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0, radius: 0.014 },
+        { y: 0.006, radius: 0.012 },
+      ],
+      radialSegments: 10,
+      capBottom: true,
+      capTop: true,
+    }),
+    Math.PI * 0.5,
+    0,
+    0,
+  );
+  parts.push(translateMesh(lockEscutcheon, lockX, 0, lockZ + frameD * 0.5));
+  // Keyway slit bar centered at Y=0
+  parts.push(buildBox(0.005, 0.012, 0.006, lockX, -0.006, lockZ + frameD * 0.78, 0, lod, style));
+  return mergeMeshes(parts);
 }
 
 const SELECTIVE_ACCENT_COLORS = ['#2364a8', '#2f7a4b', '#d49a2a'] as const;
@@ -258,37 +382,38 @@ export function generateStreetBinAsset(
     const plinthH = 0.032;
     const bodyTopY = Math.max(0.22, p.heightMeters - lidReserve);
     const floorTopY = plinthH + wall;
+    const useSlatted = p.claddingStyle === 'slatted-wood' && lod < 2;
+    const useFluted = p.claddingStyle === 'fluted' && lod < 2;
+    const usePerforated = p.claddingStyle === 'perforated' && lod < 2;
+    const slatThick = useSlatted ? 0.013 : 0;
+    const coreOuterR = Math.max(innerR + 0.004, outerR - slatThick);
 
     // Grounded circular plinth pedestal
     const baseProfile: RadialProfilePoint[] = [
       { y: 0, radius: outerR * 1.03 },
       { y: plinthH * 0.7, radius: outerR * 1.03 },
-      { y: plinthH, radius: outerR * 0.94 },
+      { y: plinthH, radius: coreOuterR * 0.94 },
     ];
     const outerProfile: RadialProfilePoint[] = [
-      { y: plinthH, radius: outerR * 0.94 },
-      { y: plinthH + 0.04, radius: outerR * 0.98 },
-      { y: bodyTopY - 0.03, radius: outerR },
-      { y: bodyTopY, radius: outerR },
+      { y: plinthH, radius: coreOuterR * 0.94 },
+      { y: plinthH + 0.04, radius: coreOuterR * 0.98 },
+      { y: bodyTopY - 0.03, radius: coreOuterR },
+      { y: bodyTopY, radius: coreOuterR },
     ];
     const innerProfile: RadialProfilePoint[] = [
       { y: floorTopY, radius: innerR * 0.95 },
       { y: bodyTopY, radius: innerR },
     ];
 
-    const shellMesh = mergeMeshes([
-      buildRevolutionSurfaceMesh({
-        profile: baseProfile,
-        radialSegments: radialSegs,
-        capBottom: true,
-        capTop: false,
-      }),
-      buildRevolutionSurfaceMesh({
-        profile: outerProfile,
-        radialSegments: radialSegs,
-        capBottom: false,
-        capTop: false,
-      }),
+    const basePlinthMesh = buildRevolutionSurfaceMesh({
+      profile: baseProfile,
+      radialSegments: radialSegs,
+      capBottom: true,
+      capTop: false,
+    });
+
+    const shellParts: MeshData[] = [
+      ...(useSlatted ? [] : [basePlinthMesh]),
       buildRevolutionSurfaceMesh({
         profile: innerProfile,
         radialSegments: radialSegs,
@@ -303,16 +428,153 @@ export function generateStreetBinAsset(
         radialSegments: radialSegs,
         normalY: 1,
       }),
-    ]);
+    ];
+
+    if (useSlatted) {
+      // Dark steel structural drum + bottom plinth stay behind wooden exterior staves
+      builder.addPart({
+        partId: 'cladding-core',
+        parentId: 'shell',
+        label: 'Galvanized Inner Drum & Base Plinth',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: mergeMeshes([
+          basePlinthMesh,
+          buildRevolutionSurfaceMesh({
+            profile: outerProfile,
+            radialSegments: radialSegs,
+            capBottom: false,
+            capTop: false,
+          }),
+        ]),
+      });
+      // Vertical perimeter timber slats seated on steel retention hoops
+      const slatCount = lod === 0 ? 18 : 10;
+      const slatH = bodyTopY - plinthH - 0.02;
+      const slatW = Math.max(0.018, ((2 * Math.PI * outerR) / slatCount) * 0.66);
+      const orbitR = outerR - slatThick * 0.5;
+      for (let s = 0; s < slatCount; s += 1) {
+        const theta = (s / slatCount) * Math.PI * 2;
+        const slatBox = buildBox(slatW, slatH, slatThick, 0, plinthH + 0.01, orbitR, 0.002, lod, style);
+        shellParts.push(rotateMeshEulerXYZ(slatBox, 0, theta, 0));
+      }
+    } else if (useFluted) {
+      const flutedProfile: RadialProfilePoint[] = [
+        { y: plinthH + 0.025, radius: outerR * 0.96 },
+        { y: plinthH + 0.06, radius: outerR },
+        { y: bodyTopY - 0.04, radius: outerR },
+        { y: bodyTopY - 0.015, radius: outerR * 0.97 },
+      ];
+      shellParts.push(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: plinthH, radius: outerR * 0.94 },
+            { y: plinthH + 0.03, radius: outerR * 0.96 },
+          ],
+          radialSegments: radialSegs,
+          capBottom: false,
+          capTop: false,
+        }),
+        buildCoopedStavesMesh({
+          profile: flutedProfile,
+          staveCount: lod === 0 ? 18 : 10,
+          grooveDepthMeters: 0.009,
+          grooveWidthRatio: 0.18,
+          radiusJitterPerStave: [],
+        }),
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: bodyTopY - 0.02, radius: outerR * 0.97 },
+            { y: bodyTopY, radius: outerR },
+          ],
+          radialSegments: radialSegs,
+          capBottom: false,
+          capTop: false,
+        }),
+      );
+    } else {
+      shellParts.push(
+        buildRevolutionSurfaceMesh({
+          profile: outerProfile,
+          radialSegments: radialSegs,
+          capBottom: false,
+          capTop: false,
+        }),
+      );
+    }
 
     builder.addPart({
       partId: 'shell',
       parentId: null,
-      label: 'Cylindrical Bin Body',
+      label: useSlatted
+        ? 'Timber-Slatted Cylindrical Body'
+        : useFluted
+          ? 'Fluted Cylindrical Body'
+          : 'Cylindrical Bin Body',
       materialSlot: 'shell',
       material: shellMat,
-      mesh: shellMesh,
+      mesh: mergeMeshes(shellParts),
     });
+
+    if (usePerforated) {
+      // Recessed dark steel punch-band backing + outer perforated grid straps
+      const bandY0 = plinthH + (bodyTopY - plinthH) * 0.25;
+      const bandY1 = plinthH + (bodyTopY - plinthH) * 0.75;
+      const bandH = bandY1 - bandY0;
+      const perfBacking = buildContouredBandMesh({
+        yCenterMeters: (bandY0 + bandY1) * 0.5,
+        widthMeters: bandH,
+        thicknessMeters: 0.0025,
+        radialSegments: radialSegs,
+        verticalSamples: 2,
+        radiusAtY: () => outerR - 0.0005,
+        bevelMeters: 0.0005,
+      });
+      builder.addPart({
+        partId: 'perforated-backing',
+        parentId: 'shell',
+        label: 'Perforated Band Cavity Backing',
+        materialSlot: 'liner',
+        material: linerMat,
+        mesh: perfBacking,
+      });
+      const ribCount = lod === 0 ? 14 : 8;
+      const ribParts: MeshData[] = [];
+      const rowCount = lod === 0 ? 3 : 2;
+      for (let r = 0; r < rowCount; r += 1) {
+        const yRow = bandY0 + ((r + 0.5) / rowCount) * bandH;
+        ribParts.push(
+          buildContouredBandMesh({
+            yCenterMeters: yRow,
+            widthMeters: bandH * 0.16,
+            thicknessMeters: 0.0055,
+            radialSegments: radialSegs,
+            verticalSamples: 2,
+            radiusAtY: () => outerR,
+            bevelMeters: 0.001,
+          }),
+        );
+      }
+      for (let s = 0; s < ribCount; s += 1) {
+        const theta = (s / ribCount) * Math.PI * 2;
+        ribParts.push(
+          rotateMeshEulerXYZ(
+            buildBox(0.012, bandH, 0.006, 0, bandY0, outerR + 0.001, 0.001, lod, style),
+            0,
+            theta,
+            0,
+          ),
+        );
+      }
+      builder.addPart({
+        partId: 'perforated-grid',
+        parentId: 'shell',
+        label: 'Perforated Louver Grid',
+        materialSlot: 'shell',
+        material: shellMat,
+        mesh: mergeMeshes(ribParts),
+      });
+    }
 
     // Decorative reinforcing horizontal metal bands at LOD0–1
     if (lod <= 1) {
@@ -323,7 +585,7 @@ export function generateStreetBinAsset(
           thicknessMeters: isRetro ? 0.009 : 0.006,
           radialSegments: radialSegs,
           verticalSamples: 2,
-          radiusAtY: () => outerR * 0.99,
+          radiusAtY: () => outerR * 0.995,
           bevelMeters: 0.0025,
         }),
         buildContouredBandMesh({
@@ -361,6 +623,25 @@ export function generateStreetBinAsset(
         material: metalMat,
         mesh: mergeMeshes(bandMeshes),
       });
+
+      if (p.hasServiceDoor) {
+        const doorH = clamp((bodyTopY - plinthH) * 0.36, 0.14, 0.24);
+        const doorW = clamp(outerR * 0.68, 0.11, 0.18);
+        const doorMesh = buildServiceDoorMesh(doorW, doorH, useFluted ? 0.006 : 0.004, lod, style, outerR);
+        const doorY = plinthH + (bodyTopY - plinthH) * 0.5;
+        const doorPlaced =
+          isRetro || isSteampunk || usePerforated
+            ? translateMesh(rotateMeshEulerXYZ(doorMesh, 0, Math.PI * 0.5, 0), outerR + 0.002, doorY, 0)
+            : translateMesh(doorMesh, 0, doorY, outerR + 0.002);
+        builder.addPart({
+          partId: 'service-door',
+          parentId: 'shell',
+          label: 'Service Access Door',
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: doorPlaced,
+        });
+      }
 
       if (isRetro && isComponentInstanceEnabled(recipe, 'status-lights', true)) {
         const slotCount = Math.round(
@@ -631,6 +912,22 @@ export function generateStreetBinAsset(
         material: lidMat,
         mesh: mergeMeshes(hoodPosts),
       });
+
+      if (p.hasAshtrayTop && lod < 2) {
+        builder.addPart({
+          partId: 'ashtray-top',
+          parentId: 'lid',
+          label: 'Ashtray Snuffer Top',
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: translateMesh(
+            buildAshtrayTopMesh(p.widthMeters, p.depthMeters, true, lod, style, radialSegs),
+            0,
+            domeTopY - 0.006,
+            0,
+          ),
+        });
+      }
     } else if (p.lidStyle === 'hinged') {
       const hingeY = bodyTopY + rimH;
       const hingeZ = -outerR - 0.005;
@@ -662,6 +959,30 @@ export function generateStreetBinAsset(
         pivot: [0, hingeY, hingeZ],
         mesh: placedLid,
       });
+
+      if (p.hasAshtrayTop && lod < 2) {
+        const rawAsh = translateMesh(
+          buildAshtrayTopMesh(p.widthMeters, p.depthMeters, true, lod, style, radialSegs),
+          0,
+          lidH - 0.002,
+          0,
+        );
+        const ashPlaced = translateMesh(
+          rotateMeshEulerXYZ(translateMesh(rawAsh, 0, 0, -hingeZ), -degreesToRadians(p.lidAngleDegrees), 0, 0),
+          0,
+          hingeY,
+          hingeZ,
+        );
+        builder.addPart({
+          partId: 'ashtray-top',
+          parentId: 'lid',
+          label: 'Ashtray Snuffer Top',
+          materialSlot: 'metal',
+          material: metalMat,
+          pivot: [0, hingeY, hingeZ],
+          mesh: ashPlaced,
+        });
+      }
 
       // Rear metal hinge knuckle
       builder.addPart({
@@ -702,65 +1023,170 @@ export function generateStreetBinAsset(
     const halfD = p.depthMeters * 0.5;
     const zOffset = isMounted ? 0.055 : 0; // Offset forward from mounting post on mounted variant
 
-    const shellParts: MeshData[] = [
+    const useSlatted = p.claddingStyle === 'slatted-wood' && lod < 2;
+    const useFluted = p.claddingStyle === 'fluted' && lod < 2;
+    const usePerforated = p.claddingStyle === 'perforated' && lod < 2;
+    const slatDepth = useSlatted ? 0.011 : 0;
+    const outerHalfW = Math.max(wall + 0.02, halfW - slatDepth);
+    const outerHalfD = Math.max(wall + 0.02, halfD - slatDepth);
+    const coreW = outerHalfW * 2;
+    const coreD = outerHalfD * 2;
+
+    const structuralShellParts: MeshData[] = [
       // Bottom floor slab
-      buildBox(p.widthMeters, wall, p.depthMeters, 0, baseY, zOffset, bevel * 0.5, lod, style),
+      buildBox(coreW, wall, coreD, 0, baseY, zOffset, bevel * 0.5, lod, style),
       // Left & Right walls
-      buildBox(wall, bodyH - wall, p.depthMeters, -halfW + wall * 0.5, floorTopY, zOffset, bevel * 0.5, lod, style),
-      buildBox(wall, bodyH - wall, p.depthMeters, halfW - wall * 0.5, floorTopY, zOffset, bevel * 0.5, lod, style),
+      buildBox(wall, bodyH - wall, coreD, -outerHalfW + wall * 0.5, floorTopY, zOffset, bevel * 0.5, lod, style),
+      buildBox(wall, bodyH - wall, coreD, outerHalfW - wall * 0.5, floorTopY, zOffset, bevel * 0.5, lod, style),
       // Front & Back walls
       buildBox(
-        p.widthMeters - wall * 2,
+        coreW - wall * 2,
         bodyH - wall,
         wall,
         0,
         floorTopY,
-        zOffset + halfD - wall * 0.5,
+        zOffset + outerHalfD - wall * 0.5,
         bevel * 0.5,
         lod,
         style,
       ),
       buildBox(
-        p.widthMeters - wall * 2,
+        coreW - wall * 2,
         bodyH - wall,
         wall,
         0,
         floorTopY,
-        zOffset - halfD + wall * 0.5,
+        zOffset - outerHalfD + wall * 0.5,
         bevel * 0.5,
         lod,
         style,
       ),
     ];
 
-    if (!isMounted) {
+    if (!isMounted && !useSlatted) {
       // Recessed plinth pedestal touching Y=0
-      shellParts.push(
+      structuralShellParts.push(
         buildBox(p.widthMeters - 0.02, baseY, p.depthMeters - 0.02, 0, 0, zOffset, 0.002, lod, style),
       );
     }
 
-    builder.addPart({
-      partId: 'shell',
-      parentId: null,
-      label: isMounted ? 'Mounted Bin Shell' : 'Rectangular Bin Body',
-      materialSlot: 'shell',
-      material: shellMat,
-      mesh: mergeMeshes(shellParts),
-    });
+    const slatShellParts: MeshData[] = [];
+    if (useSlatted) {
+      // Grounded plinth + vertical exterior slats on shellMat over metal core
+      if (!isMounted) {
+        slatShellParts.push(
+          buildBox(p.widthMeters - 0.02, baseY, p.depthMeters - 0.02, 0, 0, zOffset, 0.002, lod, style),
+        );
+      }
+      const slatH = Math.max(0.06, bodyH - 0.028);
+      const slatBottomY = baseY + 0.014;
+      const frontCount = Math.max(4, Math.round(p.widthMeters / (lod === 0 ? 0.055 : 0.095)));
+      const frontPitch = (p.widthMeters - 0.02) / frontCount;
+      const frontSlatW = frontPitch * 0.68;
+      for (let i = 0; i < frontCount; i += 1) {
+        const x = -(p.widthMeters - 0.02) * 0.5 + (i + 0.5) * frontPitch;
+        slatShellParts.push(
+          buildBox(frontSlatW, slatH, slatDepth, x, slatBottomY, zOffset + halfD - slatDepth * 0.5, 0.002, lod, style),
+          buildBox(frontSlatW, slatH, slatDepth, x, slatBottomY, zOffset - halfD + slatDepth * 0.5, 0.002, lod, style),
+        );
+      }
+      const sideCount = Math.max(3, Math.round(p.depthMeters / (lod === 0 ? 0.055 : 0.095)));
+      const sidePitch = (p.depthMeters - slatDepth * 2 - 0.012) / sideCount;
+      const sideSlatD = sidePitch * 0.68;
+      for (let i = 0; i < sideCount; i += 1) {
+        const z = zOffset - (p.depthMeters - slatDepth * 2 - 0.012) * 0.5 + (i + 0.5) * sidePitch;
+        slatShellParts.push(
+          buildBox(slatDepth, slatH, sideSlatD, -halfW + slatDepth * 0.5, slatBottomY, z, 0.002, lod, style),
+          buildBox(slatDepth, slatH, sideSlatD, halfW - slatDepth * 0.5, slatBottomY, z, 0.002, lod, style),
+        );
+      }
+      builder.addPart({
+        partId: 'cladding-core',
+        parentId: 'shell',
+        label: 'Galvanized Inner Box',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: mergeMeshes(structuralShellParts),
+      });
+      builder.addPart({
+        partId: 'shell',
+        parentId: null,
+        label: isMounted ? 'Timber-Slatted Mounted Bin' : 'Timber-Slatted Rectangular Body',
+        materialSlot: 'shell',
+        material: shellMat,
+        mesh: mergeMeshes(slatShellParts),
+      });
+    } else {
+      if (useFluted) {
+        const ribH = Math.max(0.06, bodyH - 0.05);
+        const ribY = baseY + 0.025;
+        const ribCount = Math.max(4, Math.round(p.widthMeters / (lod === 0 ? 0.058 : 0.09)));
+        const ribPitch = (p.widthMeters - 0.04) / ribCount;
+        for (let i = 0; i < ribCount; i += 1) {
+          const rx = -(p.widthMeters - 0.04) * 0.5 + (i + 0.5) * ribPitch;
+          structuralShellParts.push(
+            buildBox(ribPitch * 0.44, ribH, 0.006, rx, ribY, zOffset + halfD + 0.002, 0.001, lod, style),
+            buildBox(ribPitch * 0.44, ribH, 0.006, rx, ribY, zOffset - halfD - 0.002, 0.001, lod, style),
+          );
+        }
+      }
+      builder.addPart({
+        partId: 'shell',
+        parentId: null,
+        label: isMounted ? 'Mounted Bin Shell' : 'Rectangular Bin Body',
+        materialSlot: 'shell',
+        material: shellMat,
+        mesh: mergeMeshes(structuralShellParts),
+      });
+    }
+
+    if (usePerforated) {
+      const bandY0 = baseY + bodyH * 0.24;
+      const bandH = bodyH * 0.42;
+      const panelW = p.widthMeters * 0.84;
+      const backZ = zOffset + halfD + 0.001;
+      builder.addPart({
+        partId: 'perforated-backing',
+        parentId: 'shell',
+        label: 'Perforated Front Panel Backing',
+        materialSlot: 'liner',
+        material: linerMat,
+        mesh: buildBox(panelW, bandH, 0.003, 0, bandY0, backZ, 0, lod, style),
+      });
+      const gridParts: MeshData[] = [];
+      const hBars = lod === 0 ? 4 : 2;
+      for (let r = 0; r <= hBars; r += 1) {
+        gridParts.push(
+          buildBox(panelW, 0.01, 0.005, 0, bandY0 + (r / hBars) * (bandH - 0.01), backZ + 0.002, 0.001, lod, style),
+        );
+      }
+      const vBars = Math.max(3, Math.round(panelW / (lod === 0 ? 0.065 : 0.11)));
+      for (let c = 0; c <= vBars; c += 1) {
+        const vx = -panelW * 0.5 + (c / vBars) * panelW;
+        gridParts.push(buildBox(0.01, bandH, 0.005, vx, bandY0, backZ + 0.002, 0.001, lod, style));
+      }
+      builder.addPart({
+        partId: 'perforated-grid',
+        parentId: 'shell',
+        label: 'Perforated Louver Grid',
+        materialSlot: 'shell',
+        material: shellMat,
+        mesh: mergeMeshes(gridParts),
+      });
+    }
 
     // Compartment dividers for multi-slot selective bins
-    const innerTotalW = p.widthMeters - wall * 2;
+    const innerTotalW = coreW - wall * 2;
     const slotInnerW = (innerTotalW - (slots - 1) * wall) / slots;
     for (let s = 1; s < slots; s += 1) {
-      const divX = -halfW + wall + s * slotInnerW + (s - 0.5) * wall;
+      const divX = -outerHalfW + wall + s * slotInnerW + (s - 0.5) * wall;
       builder.addPart({
         partId: `divider-${s}`,
         parentId: 'shell',
         label: `Compartment Divider ${s}`,
         materialSlot: 'shell',
         material: shellMat,
-        mesh: buildBox(wall, bodyH - wall, p.depthMeters - wall * 2, divX, floorTopY, zOffset, 0, lod, style),
+        mesh: buildBox(wall, bodyH - wall, coreD - wall * 2, divX, floorTopY, zOffset, 0, lod, style),
       });
     }
 
@@ -771,10 +1197,10 @@ export function generateStreetBinAsset(
       buildBox(
         p.widthMeters + rimOver * 2,
         rimH,
-        wall + rimOver,
+        wall + rimOver + slatDepth,
         0,
         bodyTopY,
-        zOffset + halfD - (wall - rimOver) * 0.5,
+        zOffset + halfD - (wall - rimOver + slatDepth) * 0.5,
         bevel * 0.5,
         lod,
         style,
@@ -782,19 +1208,19 @@ export function generateStreetBinAsset(
       buildBox(
         p.widthMeters + rimOver * 2,
         rimH,
-        wall + rimOver,
+        wall + rimOver + slatDepth,
         0,
         bodyTopY,
-        zOffset - halfD + (wall - rimOver) * 0.5,
+        zOffset - halfD + (wall - rimOver + slatDepth) * 0.5,
         bevel * 0.5,
         lod,
         style,
       ),
       buildBox(
-        wall + rimOver,
+        wall + rimOver + slatDepth,
         rimH,
         p.depthMeters - wall * 2,
-        -halfW + (wall - rimOver) * 0.5,
+        -halfW + (wall - rimOver + slatDepth) * 0.5,
         bodyTopY,
         zOffset,
         bevel * 0.5,
@@ -802,10 +1228,10 @@ export function generateStreetBinAsset(
         style,
       ),
       buildBox(
-        wall + rimOver,
+        wall + rimOver + slatDepth,
         rimH,
         p.depthMeters - wall * 2,
-        halfW - (wall - rimOver) * 0.5,
+        halfW - (wall - rimOver + slatDepth) * 0.5,
         bodyTopY,
         zOffset,
         bevel * 0.5,
@@ -822,6 +1248,26 @@ export function generateStreetBinAsset(
       material: lidMat,
       mesh: mergeMeshes(rimParts),
     });
+
+    if (p.hasServiceDoor && lod < 2) {
+      const sideDoor = isRetro || isSteampunk || slots > 1 || usePerforated;
+      const spanW = sideDoor ? p.depthMeters : p.widthMeters;
+      const doorW = clamp(spanW * 0.48, 0.14, 0.26);
+      const doorH = clamp(bodyH * 0.42, 0.16, 0.3);
+      const doorMesh = buildServiceDoorMesh(doorW, doorH, useFluted ? 0.006 : 0.003, lod, style);
+      const doorY = baseY + bodyH * 0.46;
+      const doorPlaced = sideDoor
+        ? translateMesh(rotateMeshEulerXYZ(doorMesh, 0, Math.PI * 0.5, 0), halfW + 0.001, doorY, zOffset)
+        : translateMesh(doorMesh, 0, doorY, zOffset + halfD + 0.001);
+      builder.addPart({
+        partId: 'service-door',
+        parentId: 'shell',
+        label: 'Service Access Door',
+        materialSlot: 'metal',
+        material: metalMat,
+        mesh: doorPlaced,
+      });
+    }
 
     if (isRetro && lod < 2) {
       const frontBezel = translateMesh(
@@ -986,7 +1432,7 @@ export function generateStreetBinAsset(
     // Optional color-coded slot sorting bezels for 2–3 compartment recycling stations
     if (slots > 1) {
       for (let s = 0; s < slots; s += 1) {
-        const slotCenterX = -halfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
+        const slotCenterX = -outerHalfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
         const accentColor = SELECTIVE_ACCENT_COLORS[s % SELECTIVE_ACCENT_COLORS.length] ?? '#2364a8';
         const accentMat = buildMaterialSpec(
           'metal-painted',
@@ -1009,7 +1455,7 @@ export function generateStreetBinAsset(
             0.008,
             slotCenterX,
             bodyTopY - 0.08,
-            zOffset + halfD + 0.004,
+            zOffset + halfD + 0.005,
             0.002,
             lod,
             style,
@@ -1022,10 +1468,10 @@ export function generateStreetBinAsset(
     if (p.hasLiner) {
       const linerParts: MeshData[] = [];
       const lt = 0.005;
-      const linerD = Math.max(0.04, p.depthMeters - wall * 2 - 0.012);
+      const linerD = Math.max(0.04, coreD - wall * 2 - 0.012);
       const linerH = Math.max(0.08, bodyTopY + rimH - floorTopY - 0.004);
       for (let s = 0; s < slots; s += 1) {
-        const cx = -halfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
+        const cx = -outerHalfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
         const lw = Math.max(0.04, slotInnerW - 0.012);
         linerParts.push(
           buildBox(lw, lt, linerD, cx, floorTopY + 0.002, zOffset, 0, lod, style),
@@ -1067,7 +1513,7 @@ export function generateStreetBinAsset(
       const postPlaced = translateMesh(mergeMeshes(mountParts), 0, 0, postZ);
       const bracketUpperY = baseY + bodyH * 0.76;
       const bracketLowerY = baseY + bodyH * 0.24;
-      const bridgeLen = zOffset - halfD - postZ + 0.01;
+      const bridgeLen = zOffset - outerHalfD - postZ + 0.01;
       const bracketParts: MeshData[] = [
         postPlaced,
         buildBox(0.06, 0.036, bridgeLen, 0, bracketUpperY, postZ + bridgeLen * 0.5, 0.002, lod, style),
@@ -1103,8 +1549,9 @@ export function generateStreetBinAsset(
     if (p.lidStyle === 'swing') {
       const hoodBottomY = bodyTopY + rimH;
       const canopyH = Math.max(0.08, p.heightMeters - hoodBottomY);
-      const roofThick = 0.024;
+      const roofThick = 0.022;
       const sideW = Math.max(0.022, wall * 1.4);
+      const roofY = p.heightMeters - roofThick * 1.35;
       const hoodParts: MeshData[] = [
         // Side cheeks + rear panel leaving open front throw-in slot
         buildBox(sideW, canopyH - roofThick, p.depthMeters + 0.012, -halfW + sideW * 0.5, hoodBottomY, zOffset, bevel * 0.4, lod, style),
@@ -1120,25 +1567,40 @@ export function generateStreetBinAsset(
           lod,
           style,
         ),
-        // Overhanging rain canopy roof
+        // Two-stepped architectural rain canopy roof with crowned cap
         buildBox(
           p.widthMeters + 0.024,
           roofThick,
           p.depthMeters + 0.028,
           0,
-          p.heightMeters - roofThick,
-          zOffset,
+          roofY,
+          zOffset + 0.004,
           bevel,
           lod,
           style,
         ),
+        buildBox(
+          p.widthMeters - 0.02,
+          roofThick * 0.55,
+          p.depthMeters - 0.024,
+          0,
+          roofY + roofThick,
+          zOffset,
+          bevel * 0.6,
+          lod,
+          style,
+        ),
       ];
-      // Swing flap per compartment
+      // Divider chute mullions + swing flap per compartment
       for (let s = 0; s < slots; s += 1) {
-        const cx = -halfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
+        const cx = -outerHalfW + wall + slotInnerW * 0.5 + s * (slotInnerW + wall);
         const rawFlap = buildBox(slotInnerW * 0.84, canopyH * 0.52, 0.012, 0, -canopyH * 0.26, 0, 0.002, lod, style);
         const tilted = rotateMeshEulerXYZ(rawFlap, degreesToRadians(16), 0, 0);
-        hoodParts.push(translateMesh(tilted, cx, p.heightMeters - roofThick - 0.008, zOffset + halfD * 0.45));
+        hoodParts.push(translateMesh(tilted, cx, roofY - 0.006, zOffset + halfD * 0.45));
+        if (s > 0) {
+          const divX = -outerHalfW + wall + s * slotInnerW + (s - 0.5) * wall;
+          hoodParts.push(buildBox(wall, canopyH - roofThick, p.depthMeters * 0.72, divX, hoodBottomY, zOffset, 0, lod, style));
+        }
       }
       builder.addPart({
         partId: 'lid',
@@ -1148,6 +1610,22 @@ export function generateStreetBinAsset(
         material: lidMat,
         mesh: mergeMeshes(hoodParts),
       });
+
+      if (p.hasAshtrayTop && lod < 2) {
+        builder.addPart({
+          partId: 'ashtray-top',
+          parentId: 'lid',
+          label: 'Ashtray Snuffer Top',
+          materialSlot: 'metal',
+          material: metalMat,
+          mesh: translateMesh(
+            buildAshtrayTopMesh(p.widthMeters, p.depthMeters, false, lod, style, radialSegs),
+            0,
+            roofY + roofThick * 1.55 - 0.002,
+            zOffset,
+          ),
+        });
+      }
     } else if (p.lidStyle === 'hinged') {
       const hingeY = bodyTopY + rimH;
       const hingeZ = zOffset - halfD - 0.004;
@@ -1169,6 +1647,30 @@ export function generateStreetBinAsset(
         pivot: [0, hingeY, hingeZ],
         mesh: placedLid,
       });
+
+      if (p.hasAshtrayTop && lod < 2) {
+        const rawAsh = translateMesh(
+          buildAshtrayTopMesh(p.widthMeters, p.depthMeters, false, lod, style, radialSegs),
+          0,
+          lidH - 0.002,
+          zOffset,
+        );
+        const ashPlaced = translateMesh(
+          rotateMeshEulerXYZ(translateMesh(rawAsh, 0, 0, -hingeZ), -degreesToRadians(p.lidAngleDegrees), 0, 0),
+          0,
+          hingeY,
+          hingeZ,
+        );
+        builder.addPart({
+          partId: 'ashtray-top',
+          parentId: 'lid',
+          label: 'Ashtray Snuffer Top',
+          materialSlot: 'metal',
+          material: metalMat,
+          pivot: [0, hingeY, hingeZ],
+          mesh: ashPlaced,
+        });
+      }
 
       builder.addPart({
         partId: 'lid-hinge',

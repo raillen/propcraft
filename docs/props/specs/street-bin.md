@@ -18,12 +18,15 @@ ID canônico: `street.street-bin`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `slotCount` | int | 1 | 1–3 / 1 | compartimentos |
 | `mountHeightMeters` | float | 0.20 | 0.10–0.60 / 0.01 | somente mounted |
 | `hasLiner` | bool | true | true, false | saco visual |
+| `claddingStyle` | enum | perforated | smooth, slatted-wood, perforated, fluted | revestimento externo |
+| `hasServiceDoor` | bool | false | true, false | porta frontal de serviço |
+| `hasAshtrayTop` | bool | false | true, false | cinzeiro acoplado no topo |
 
 Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
 
 ## Presets iniciais
 
-Praça: cylindrical, aberta, uma seção. Seletiva: rectangular, 3 seções, largura 0.90 m. Poste: mounted, largura 0.32 m, profundidade 0.30 m.
+Praça: cylindrical, aberta, uma seção. Seletiva: rectangular, 3 seções, largura 0.90 m, `hasServiceDoor`. Poste: mounted, largura 0.32 m, profundidade 0.30 m. Ripada de Alameda: `slatted-wood`, cúpula `swing` e cinzeiro superior. Monolítica Canelada: concreto `fluted` com cinzeiro e porta de serviço. (10 presets oficiais no total, incluindo Atompunk e Steampunk.)
 
 ## Construção modular
 

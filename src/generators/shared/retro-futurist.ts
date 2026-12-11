@@ -281,7 +281,14 @@ export function buildChromePerimeterBezelMesh(
     style,
   } = options;
   const profileKind = options.profile ?? 'rounded';
-  const cornerSegs = Math.max(1, Math.round(resolveCurveSegments(4, lod, style, 1)));
+  const cornerSegs =
+    style === 'retro-ps1'
+      ? 1
+      : lod === 2
+        ? 1
+        : lod === 1
+          ? 3
+          : 6;
   const loop = buildRoundedRectPathPointsXZ(
     widthMeters,
     spanMeters,

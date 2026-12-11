@@ -7,9 +7,11 @@ import {
   createDefaultStreetLightRecipe,
   STREET_LIGHT_DEFAULT_PARAMETERS,
   STREET_LIGHT_PRESETS,
+  type StreetLightArmProfile,
   type StreetLightHeadStyle,
   type StreetLightMountStyle,
   type StreetLightParameters,
+  type StreetLightPoleProfile,
   validateStreetLightSemantics,
 } from '../src/model/families/street/street-light';
 
@@ -65,8 +67,8 @@ function assertHealthyStreetLight(
 }
 
 describe('Prop Family: street.street-light', () => {
-  it('supports led, lantern, and globe heads, flanged/embedded bases, and 1-3 symmetrical arms', () => {
-    const heads: readonly StreetLightHeadStyle[] = ['led', 'lantern', 'globe'];
+  it('supports led, lantern, globe, and acorn heads, flanged/embedded bases, and 1-3 symmetrical arms', () => {
+    const heads: readonly StreetLightHeadStyle[] = ['led', 'lantern', 'globe', 'acorn'];
     const mounts: readonly StreetLightMountStyle[] = ['flanged', 'embedded'];
     for (const headStyle of heads) {
       for (const mountStyle of mounts) {
@@ -84,8 +86,31 @@ describe('Prop Family: street.street-light', () => {
     }
   });
 
-  it('validates and generates all 7 official street-light presets within medium LOD0 budgets', () => {
-    assert.equal(STREET_LIGHT_PRESETS.length, 8);
+  it('supports round/octagonal/fluted shaft profiles, arched/swan-neck/straight/post-top arms, and ladder crossbar', () => {
+    const poles: readonly StreetLightPoleProfile[] = ['round', 'octagonal', 'fluted'];
+    const arms: readonly StreetLightArmProfile[] = ['arched', 'swan-neck', 'straight', 'post-top'];
+    for (const poleProfile of poles) {
+      for (const armProfile of arms) {
+        const asset = assertHealthyStreetLight({
+          poleProfile,
+          armProfile,
+          armCount: 1,
+          headStyle: armProfile === 'post-top' ? 'acorn' : 'led',
+          hasCrossbar: armProfile !== 'straight',
+          heightMeters: 4.0,
+          armReachMeters: 0.75,
+        });
+        assert.equal(asset.parts.some((p) => p.partId === 'crossbar'), armProfile !== 'straight');
+        if (armProfile === 'post-top') {
+          const headSocket = asset.metadata.connectors.find((c) => c.id === 'head-socket-0');
+          assert.ok(headSocket && Math.abs(headSocket.position[0]) < 0.005);
+        }
+      }
+    }
+  });
+
+  it('validates and generates all 10 official street-light presets within medium LOD0 budgets', () => {
+    assert.equal(STREET_LIGHT_PRESETS.length, 10);
     assert.equal(STREET_LIGHT_PRESETS[0]?.id, 'base-neutral');
     for (const preset of STREET_LIGHT_PRESETS) {
       const asset = assertHealthyStreetLight(preset.parameters, {
@@ -105,7 +130,7 @@ describe('Prop Family: street.street-light', () => {
     assert.equal(neutral.parameters.wearRatio, 0);
   });
 
-  it('rejects narrow bases, excessive reach for height, and colliding multi-arm luminaire heads', () => {
+  it('rejects narrow bases, excessive reach for height, colliding multi-arm luminaire heads, and multi-arm post-top mounts', () => {
     const narrowBase = validateStreetLightSemantics({
       ...STREET_LIGHT_DEFAULT_PARAMETERS,
       baseRadiusMeters: 0.08,
@@ -127,6 +152,13 @@ describe('Prop Family: street.street-light', () => {
       headWidthMeters: 0.45,
     });
     assert.ok(headCollision.some((d) => d.code === 'LIGHT_HEADS_COLLIDE'));
+
+    const postTopMulti = validateStreetLightSemantics({
+      ...STREET_LIGHT_DEFAULT_PARAMETERS,
+      armProfile: 'post-top',
+      armCount: 2,
+    });
+    assert.ok(postTopMulti.some((d) => d.code === 'LIGHT_POST_TOP_SINGLE_HEAD'));
   });
 
   it('differentiates artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

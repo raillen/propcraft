@@ -19,8 +19,16 @@ export type DeskLampStyle =
   | 'articulated-architect'
   | 'classic-shade'
   | 'mushroom-dome'
-  | 'banker';
-export type DeskLampShadeShape = 'cone' | 'cylinder' | 'dome' | 'banker-trough';
+  | 'banker'
+  | 'gooseneck'
+  | 'linear-bar';
+export type DeskLampShadeShape =
+  | 'cone'
+  | 'cylinder'
+  | 'dome'
+  | 'banker-trough'
+  | 'pleated'
+  | 'linear-bar';
 export type DeskLampBaseShape = 'round' | 'weighted-square' | 'clamp';
 
 export interface DeskLampParameters extends ParameterRecord {
@@ -35,6 +43,8 @@ export interface DeskLampParameters extends ParameterRecord {
   readonly armAngleDegrees: number;
   readonly upperArmAngleDegrees: number;
   readonly headTiltDegrees: number;
+  readonly hasExposedSprings: boolean;
+  readonly hasPullChain: boolean;
   readonly isLit: boolean;
   readonly emissiveStrength: number;
   readonly glowColor: string;
@@ -65,6 +75,7 @@ const BODY_MATERIAL_CHOICES = [
 
 const SHADE_MATERIAL_CHOICES = [
   { value: 'metal-painted', label: 'Painted Metal', weight: 2.8 },
+  { value: 'metal-steel', label: 'Brushed Steel', weight: 1.6 },
   { value: 'fabric-woven', label: 'Linen Fabric', weight: 2.4 },
   { value: 'glass-clear', label: 'Tinted Glass', weight: 2.0 },
   { value: 'plastic-molded', label: 'Opal Acrylic', weight: 1.8 },
@@ -94,10 +105,12 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Structural stem and arm architecture of the desk lamp.',
     defaultValue: 'articulated-architect',
     choices: [
-      { value: 'articulated-architect', label: 'Articulated Architect', weight: 3.0 },
-      { value: 'classic-shade', label: 'Classic Bedside Abajur', weight: 2.6 },
-      { value: 'mushroom-dome', label: 'Mid-Century Mushroom', weight: 2.0 },
-      { value: 'banker', label: 'Library Banker', weight: 2.0 },
+      { value: 'articulated-architect', label: 'Articulated Architect', weight: 2.8 },
+      { value: 'classic-shade', label: 'Classic Bedside Abajur', weight: 2.4 },
+      { value: 'mushroom-dome', label: 'Mid-Century Mushroom', weight: 1.9 },
+      { value: 'banker', label: 'Library Banker', weight: 1.9 },
+      { value: 'gooseneck', label: 'Flexible Gooseneck', weight: 1.8 },
+      { value: 'linear-bar', label: 'Cantilever LED Bar', weight: 1.6 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -111,10 +124,12 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Silhouette geometry of the lamp shade.',
     defaultValue: 'cone',
     choices: [
-      { value: 'cone', label: 'Tapered Cone', weight: 3.0 },
-      { value: 'cylinder', label: 'Drum Cylinder', weight: 2.2 },
-      { value: 'dome', label: 'Hemispherical Dome', weight: 2.4 },
-      { value: 'banker-trough', label: 'Banker Hood Trough', weight: 1.8 },
+      { value: 'cone', label: 'Tapered Cone', weight: 2.8 },
+      { value: 'cylinder', label: 'Drum Cylinder', weight: 2.1 },
+      { value: 'dome', label: 'Hemispherical Dome', weight: 2.2 },
+      { value: 'banker-trough', label: 'Banker Hood Trough', weight: 1.6 },
+      { value: 'pleated', label: 'Pleated Accordion Skirt', weight: 1.7 },
+      { value: 'linear-bar', label: 'Linear LED Diffuser Bar', weight: 1.4 },
     ],
     group: 'geometry',
     affects: 'geometry',
@@ -212,7 +227,11 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     step: 0.01,
     defaultValue: 0.22,
     group: 'geometry',
-    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect' || p['lampStyle'] === 'banker',
+    visibleWhen: (p) =>
+      p['lampStyle'] === 'articulated-architect' ||
+      p['lampStyle'] === 'banker' ||
+      p['lampStyle'] === 'gooseneck' ||
+      p['lampStyle'] === 'linear-bar',
     affects: 'geometry',
     randomPolicy: 'triangular',
     dependencies: ['lampStyle', 'heightMeters', 'baseRadiusMeters'],
@@ -261,10 +280,45 @@ export const DESK_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     step: 1,
     defaultValue: 28,
     group: 'geometry',
-    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect' || p['lampStyle'] === 'banker',
+    visibleWhen: (p) =>
+      p['lampStyle'] === 'articulated-architect' ||
+      p['lampStyle'] === 'banker' ||
+      p['lampStyle'] === 'gooseneck' ||
+      p['lampStyle'] === 'linear-bar',
     affects: 'geometry',
     randomPolicy: 'triangular',
     subSeedComponent: 'dimensions',
+  },
+  {
+    key: 'hasExposedSprings',
+    type: 'bool',
+    label: 'Exposed Tension Springs',
+    description: 'Adds classic Anglepoise-style external helical tension springs flanking the lower arm struts.',
+    defaultValue: false,
+    trueWeight: 0.45,
+    group: 'details',
+    visibleWhen: (p) => p['lampStyle'] === 'articulated-architect',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['lampStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasPullChain',
+    type: 'bool',
+    label: 'Beaded Pull Chain',
+    description: 'Adds a classic brass beaded pull-chain and acorn finial hanging beneath the lamp socket.',
+    defaultValue: false,
+    trueWeight: 0.38,
+    group: 'details',
+    visibleWhen: (p) =>
+      p['lampStyle'] === 'classic-shade' ||
+      p['lampStyle'] === 'mushroom-dome' ||
+      p['lampStyle'] === 'banker',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['lampStyle'],
+    subSeedComponent: 'details',
   },
   {
     key: 'isLit',
@@ -460,6 +514,8 @@ export const DESK_LAMP_DEFAULT_PARAMETERS: DeskLampParameters = {
   armAngleDegrees: 22,
   upperArmAngleDegrees: 36,
   headTiltDegrees: 28,
+  hasExposedSprings: false,
+  hasPullChain: false,
   isLit: true,
   emissiveStrength: 1.35,
   glowColor: '#ffdca2',
@@ -758,6 +814,80 @@ export const DESK_LAMP_PRESETS: readonly DeskLampPresetDefinition[] = [
       colorVariation: 0.06,
     },
   },
+  {
+    id: 'anglepoise-studio-cream',
+    name: 'Luminária Anglepoise Molas Aparentes',
+    description: 'Clássica luminária de arquiteto estilo Anglepoise em creme acetinado com molas externas visíveis, cúpula cônica e ferragens cromadas.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'desk-lamp-anglepoise-cream',
+    parameters: {
+      lampStyle: 'articulated-architect',
+      shadeShape: 'cone',
+      baseShape: 'round',
+      heightMeters: 0.52,
+      baseRadiusMeters: 0.1,
+      shadeRadiusMeters: 0.09,
+      shadeHeightMeters: 0.15,
+      armReachMeters: 0.24,
+      armAngleDegrees: 24,
+      upperArmAngleDegrees: 34,
+      headTiltDegrees: 30,
+      hasExposedSprings: true,
+      hasPullChain: false,
+      isLit: true,
+      emissiveStrength: 1.4,
+      glowColor: '#ffe0a8',
+      bodyMaterial: 'metal-painted',
+      bodyColor: '#e8dfc8',
+      shadeMaterial: 'metal-painted',
+      shadeColor: '#e8dfc8',
+      hardwareMaterial: 'metal-chrome',
+      hardwareColor: '#cfd7df',
+      roughness: 0.28,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.04,
+      colorVariation: 0.03,
+    },
+  },
+  {
+    id: 'modern-led-task-bar',
+    name: 'Luminária Linear LED Arquitetônica',
+    description: 'Luminária cantilever contemporânea com barra difusora LED linear horizontal, haste inclinada e base quadrada escalonada.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'desk-lamp-linear-led-bar',
+    parameters: {
+      lampStyle: 'linear-bar',
+      shadeShape: 'linear-bar',
+      baseShape: 'weighted-square',
+      heightMeters: 0.44,
+      baseRadiusMeters: 0.085,
+      shadeRadiusMeters: 0.16,
+      shadeHeightMeters: 0.08,
+      armReachMeters: 0.2,
+      armAngleDegrees: 16,
+      upperArmAngleDegrees: 30,
+      headTiltDegrees: 14,
+      hasExposedSprings: false,
+      hasPullChain: false,
+      isLit: true,
+      emissiveStrength: 1.55,
+      glowColor: '#fff0d6',
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#23272e',
+      shadeMaterial: 'metal-steel',
+      shadeColor: '#23272e',
+      hardwareMaterial: 'metal-chrome',
+      hardwareColor: '#aeb7c2',
+      roughness: 0.32,
+      textureScale: 1.0,
+      finish: 'satin',
+      wearRatio: 0.02,
+      colorVariation: 0.02,
+    },
+  },
 ] as const;
 
 export function createDefaultDeskLampRecipe(
@@ -851,7 +981,11 @@ export function validateDeskLampSemantics(parameters: ParameterRecord): readonly
     });
   }
 
-  if (lampStyle === 'articulated-architect') {
+  if (
+    lampStyle === 'articulated-architect' ||
+    lampStyle === 'gooseneck' ||
+    lampStyle === 'linear-bar'
+  ) {
     if (armReach > height * 0.85) {
       diagnostics.push({
         code: 'DESK_LAMP_REACH_TOO_LONG',
@@ -862,12 +996,12 @@ export function validateDeskLampSemantics(parameters: ParameterRecord): readonly
         hint: `Reduza o Alcance do Braço para no máximo ${(height * 0.85).toFixed(2)} m ou aumente a Altura Total.`,
       });
     }
-    if (baseR < armReach * 0.24) {
+    if (baseShape !== 'clamp' && baseR < armReach * 0.24) {
       diagnostics.push({
         code: 'DESK_LAMP_BASE_UNSTABLE',
         severity: 'error',
         path: 'parameters.baseRadiusMeters',
-        relatedPaths: ['parameters.armReachMeters'],
+        relatedPaths: ['parameters.armReachMeters', 'parameters.baseShape'],
         message: `A base (raio ${(baseR * 100).toFixed(1)} cm) é estreita demais para sustentar o braço projetado em ${(armReach * 100).toFixed(0)} cm sem tombar.`,
         hint: `Aumente o Raio da Base para pelo menos ${(armReach * 0.24).toFixed(3)} m ou reduza o Alcance do Braço.`,
       });

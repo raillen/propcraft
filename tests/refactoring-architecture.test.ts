@@ -488,9 +488,9 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.notEqual(computeAssetGeometrySignature(agent.getSnapshot().lastValidResult), sigBase);
   });
 
-  it('T12: validates all 23 families × 3 implemented designs (neutral, atompunk, steampunk) with grounding, finite verts, and GLB 2.0 round-trip', () => {
+  it('T12: validates all 38 families × 3 implemented designs (neutral, atompunk, steampunk) with grounding, finite verts, and GLB 2.0 round-trip', () => {
     const allFamilies = createGeneratorRegistry().listFamilies();
-    assert.equal(allFamilies.length, 23);
+    assert.equal(allFamilies.length, 38);
     const designs: readonly DesignStyleId[] = ['neutral', 'atompunk', 'steampunk'];
     const agent = createStudioAgent();
 
@@ -629,7 +629,7 @@ describe('Refactoring Architecture Acceptance Suite (T01–T15)', () => {
     assert.ok((described.data?.archetypes?.length ?? 0) >= 1);
 
     // catalog.list returns implemented families cleanly
-    assert.equal(PROP_CATALOG.filter((f) => f.status === 'implemented').length, 23);
+    assert.equal(PROP_CATALOG.filter((f) => f.status === 'implemented').length, 38);
     const catList = agent.registry.dispatch('catalog.list', {});
     assert.equal(catList.ok, true);
   });

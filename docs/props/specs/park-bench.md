@@ -18,12 +18,16 @@ ID canônico: `street.park-bench`. Gerador v1 proposto; schemaVersion 1. Priorid
 | `slatGapMeters` | float | 0.012 | 0.004–0.025 / 0.001 | espaçamento |
 | `frameStyle` | enum | metal | metal, wood, concrete | estrutura |
 | `hasArms` | bool | true | true, false | braços |
+| `backProfile` | enum | contoured-lumbar | straight, arched, contoured-lumbar | perfil do espaldar |
+| `armStyle` | enum | scroll | scroll, straight, loop | desenho dos braços |
+| `hasCenterDivider` | bool | false | true, false | braço divisor central |
+| `seatTiltDegrees` | float | 3 | 0–7 / 0.5 | inclinação do assento |
 
 Além disso, seed, style, lod, paleta/material por slot e locks seguem contrato comum. Passos são de UI, validação aceita valores finitos dentro dos limites. Angulações em graus na receita de UI/API, converter para radianos em geometria; campos inativos preservados, sem efeito. Defaults efetivos devem validar; presets são overrides explícitos e versionados. Flags/enum são escolha discreta, cores paleta ponderada, dimensões distribuição triangular centrada no preset salvo regra específica; parâmetros derivados não são sorteados isoladamente.
 
 ## Presets iniciais
 
-Praça: default metal/madeira. Jardim: largura 1.20 m, wood, sem braços. Concreto: largura 1.80 m, concrete, 6 ripas.
+Praça: default metal/madeira. Jardim: largura 1.20 m, wood, sem braços. Concreto: largura 1.80 m, concrete, 6 ripas. Central Park (3 Braços Scroll): 1.95 m, espaldar `arched`, braços `scroll` + `hasCenterDivider`. Praça Contornado em Concreto: 1.85 m, `contoured-lumbar` e braços `loop`. (10 presets oficiais no total, incluindo Atompunk e Steampunk.)
 
 ## Construção modular
 

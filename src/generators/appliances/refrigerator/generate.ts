@@ -137,6 +137,9 @@ interface DoorSpec {
   readonly height: number;
   readonly hingeOnRight: boolean;
   readonly includeDispenser: boolean;
+  readonly kind?: 'swing' | 'drawer';
+  readonly includeDoorBins?: boolean;
+  readonly isFrenchLeft?: boolean;
 }
 
 export function generateRefrigeratorAsset(
@@ -171,6 +174,7 @@ export function generateRefrigeratorAsset(
     'fridge.main',
   );
   const isRetro = designStyle === 'atompunk';
+  const isRetroRounded = isRetro || p.cornerStyle === 'retro-rounded';
   const isSteampunk = designStyle === 'steampunk';
   const enamelOverride = resolveDesignSlotOverride(recipe, 'enamel');
   const interiorOverride = resolveDesignSlotOverride(recipe, 'interior');
@@ -339,11 +343,27 @@ export function generateRefrigeratorAsset(
   const innerRearZ = bodyRearZ + wall;
   const innerCenterZ = innerRearZ + innerDepth * 0.5;
 
+  const crownShape = isRetroRounded && lod < 2 ? 'rounded-rectangle' : 'rectangle';
   const shellParts: MeshData[] = [
     // Bottom insulated slab
     buildBox(p.widthMeters, wall, bodyDepth, 0, footH, bodyCenterZ, bevel * 0.6, lod, style),
-    // Top crown slab
-    buildBox(p.widthMeters, wall, bodyDepth, 0, innerTopY, bodyCenterZ, bevel, lod, style),
+    // Top crown slab (contoured front corners in retro-rounded mode)
+    translateMesh(
+      buildExtrudedPanelMesh({
+        widthMeters: Math.max(0.002, p.widthMeters),
+        depthMeters: Math.max(0.002, bodyDepth),
+        thicknessMeters: Math.max(0.002, wall),
+        shape: crownShape,
+        cornerRadiusMeters: Math.min(p.widthMeters, bodyDepth) * 0.08,
+        bevelMeters: lod === 2 ? 0 : Math.min(bevel, Math.min(p.widthMeters, wall, bodyDepth) * 0.22),
+        lod,
+        style: lod === 2 ? 'realistic-pbr' : style,
+        yBottomMeters: 0,
+      }),
+      0,
+      innerTopY,
+      bodyCenterZ,
+    ),
     // Left & right insulated side walls
     buildBox(wall, innerH, bodyDepth, -halfW + wall * 0.5, innerBottomY, bodyCenterZ, bevel * 0.5, lod, style),
     buildBox(wall, innerH, bodyDepth, halfW - wall * 0.5, innerBottomY, bodyCenterZ, bevel * 0.5, lod, style),
@@ -681,6 +701,7 @@ export function generateRefrigeratorAsset(
   let fridgeYBottom = innerBottomY + linerT;
   let fridgeYTop = innerTopY - linerT;
   let duplexSplitY = innerTopY;
+  let bottomFreezerSplitY = innerBottomY;
   let sbsSplitX = 0;
 
   if (p.layout === 'duplex') {
@@ -699,6 +720,43 @@ export function generateRefrigeratorAsset(
     if (freezerH >= 0.34) {
       interiorParts.push(
         buildBox(innerW - linerT * 2 - 0.008, 0.012, innerDepth - 0.04, 0, duplexSplitY + freezerH * 0.48, innerCenterZ - 0.01, 0, lod, 'realistic-pbr'),
+      );
+    }
+  } else if (p.layout === 'bottom-freezer' || p.layout === 'french-door') {
+    const freezerH = innerH * p.freezerRatio;
+    bottomFreezerSplitY = innerBottomY + freezerH;
+    fridgeYBottom = bottomFreezerSplitY + dividerT * 0.5;
+    builder.addPart({
+      partId: 'divider',
+      parentId: 'shell',
+      label: 'Bottom Freezer Horizontal Mullion',
+      materialSlot: 'enamel',
+      material: enamelMat,
+      mesh: buildBox(
+        innerW,
+        dividerT,
+        innerDepth + 0.004,
+        0,
+        bottomFreezerSplitY - dividerT * 0.5,
+        innerCenterZ,
+        0.002,
+        lod,
+        'realistic-pbr',
+      ),
+    });
+    if (freezerH >= 0.24 && lod < 2) {
+      interiorParts.push(
+        buildBox(
+          innerW - linerT * 2 - 0.02,
+          0.012,
+          innerDepth - 0.055,
+          0,
+          innerBottomY + freezerH * 0.48,
+          innerCenterZ - 0.012,
+          0,
+          lod,
+          'realistic-pbr',
+        ),
       );
     }
   } else if (p.layout === 'side-by-side') {
@@ -724,6 +782,10 @@ export function generateRefrigeratorAsset(
     }
   }
 
+  // Reserve front interior depth clearance when interior door bottle bins are enabled
+  const doorBinDepth = p.hasDoorBins ? Math.min(0.064, Math.max(0.036, innerDepth * 0.13)) : 0;
+  const shelfClearance = p.hasDoorBins ? doorBinDepth + 0.026 : 0.045;
+
   // Lower vegetable crisper drawer bin inside refrigerator compartment
   const fridgeZoneW = Math.max(0.1, fridgeXMax - fridgeXMin);
   const fridgeZoneCx = (fridgeXMin + fridgeXMax) * 0.5;
@@ -731,13 +793,30 @@ export function generateRefrigeratorAsset(
   const crisperH = Math.min(0.18, fridgeZoneH * 0.18);
   if (crisperH >= 0.08 && lod <= 1) {
     const cw = fridgeZoneW - 0.016;
-    const cd = innerDepth - 0.045;
-    const cz = innerRearZ + linerT + cd * 0.5 + 0.01;
+    const cd = Math.max(0.09, innerDepth - shelfClearance);
+    const cz = innerRearZ + linerT + cd * 0.5 + 0.008;
     interiorParts.push(
       buildBox(cw, 0.01, cd, fridgeZoneCx, fridgeYBottom + 0.004, cz, 0, lod, style),
       buildBox(cw, crisperH, 0.012, fridgeZoneCx, fridgeYBottom + 0.004, cz + cd * 0.5 - 0.006, 0.002, lod, style),
       buildBox(0.01, crisperH, cd, fridgeZoneCx - cw * 0.5 + 0.005, fridgeYBottom + 0.004, cz, 0, lod, style),
       buildBox(0.01, crisperH, cd, fridgeZoneCx + cw * 0.5 - 0.005, fridgeYBottom + 0.004, cz, 0, lod, style),
+    );
+  }
+
+  // Ceiling LED dome housing in main fridge compartment (LOD0)
+  if (lod === 0) {
+    interiorParts.push(
+      buildBox(
+        Math.min(0.22, fridgeZoneW * 0.45),
+        0.014,
+        0.06,
+        fridgeZoneCx,
+        fridgeYTop - 0.016,
+        innerCenterZ + innerDepth * 0.08,
+        0.003,
+        lod,
+        style,
+      ),
     );
   }
 
@@ -754,7 +833,7 @@ export function generateRefrigeratorAsset(
   const shelfStartY = fridgeYBottom + (crisperH >= 0.08 ? crisperH + 0.015 : 0);
   const shelfSpanH = Math.max(0.12, fridgeYTop - shelfStartY);
   const shelfStepY = shelfSpanH / (p.shelfCount + 1);
-  const shelfDepth = Math.max(0.1, innerDepth - 0.045);
+  const shelfDepth = Math.max(0.09, innerDepth - shelfClearance);
   const shelfCenterZ = innerRearZ + linerT + shelfDepth * 0.5;
 
   for (let s = 0; s < p.shelfCount; s += 1) {
@@ -783,7 +862,7 @@ export function generateRefrigeratorAsset(
     });
   }
 
-  // 4. Articulated doors (single / duplex / side-by-side) with magnetic gaskets, handles, hinges & optional dispenser
+  // 4. Articulated doors (single / duplex / side-by-side / bottom-freezer / french-door)
   const doorGap = 0.008;
   const doorSpecs: DoorSpec[] = [];
 
@@ -798,6 +877,8 @@ export function generateRefrigeratorAsset(
       height: shellH - 0.004,
       hingeOnRight: true,
       includeDispenser: false,
+      kind: 'swing',
+      includeDoorBins: p.hasDoorBins,
     });
   } else if (p.layout === 'duplex') {
     const lowerDoorTop = duplexSplitY - doorGap * 0.5;
@@ -813,6 +894,8 @@ export function generateRefrigeratorAsset(
         height: Math.max(0.25, lowerDoorTop - (footH + 0.004)),
         hingeOnRight: true,
         includeDispenser: false,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
       },
       {
         partId: 'freezer-door',
@@ -824,6 +907,86 @@ export function generateRefrigeratorAsset(
         height: Math.max(0.18, p.heightMeters - upperDoorBottom),
         hingeOnRight: true,
         includeDispenser: false,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
+      },
+    );
+  } else if (p.layout === 'bottom-freezer') {
+    const lowerDoorTop = bottomFreezerSplitY - doorGap * 0.5;
+    const upperDoorBottom = bottomFreezerSplitY + doorGap * 0.5;
+    doorSpecs.push(
+      {
+        partId: 'fridge-door',
+        label: 'Upper Refrigerator Door',
+        handleId: 'handle-0',
+        xLeft: -halfW,
+        width: p.widthMeters,
+        yBottom: upperDoorBottom,
+        height: Math.max(0.25, p.heightMeters - upperDoorBottom),
+        hingeOnRight: true,
+        includeDispenser: false,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
+      },
+      {
+        partId: 'freezer-door',
+        label: 'Lower Freezer Pull Drawer',
+        handleId: 'handle-1',
+        xLeft: -halfW,
+        width: p.widthMeters,
+        yBottom: footH + 0.004,
+        height: Math.max(0.18, lowerDoorTop - (footH + 0.004)),
+        hingeOnRight: true,
+        includeDispenser: false,
+        kind: 'drawer',
+        includeDoorBins: false,
+      },
+    );
+  } else if (p.layout === 'french-door') {
+    const lowerDoorTop = bottomFreezerSplitY - doorGap * 0.5;
+    const upperDoorBottom = bottomFreezerSplitY + doorGap * 0.5;
+    const leafW = layout.frenchDoorLeafWidthMeters;
+    const upperH = Math.max(0.25, p.heightMeters - upperDoorBottom);
+    doorSpecs.push(
+      {
+        partId: 'fridge-door',
+        label: 'Upper Left French Door',
+        handleId: 'handle-0',
+        xLeft: -halfW,
+        width: leafW,
+        yBottom: upperDoorBottom,
+        height: upperH,
+        hingeOnRight: false,
+        includeDispenser: p.hasDispenser,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
+        isFrenchLeft: true,
+      },
+      {
+        partId: 'fridge-door-right',
+        label: 'Upper Right French Door',
+        handleId: 'handle-1',
+        xLeft: -halfW + leafW + doorGap,
+        width: leafW,
+        yBottom: upperDoorBottom,
+        height: upperH,
+        hingeOnRight: true,
+        includeDispenser: false,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
+      },
+      {
+        partId: 'freezer-door',
+        label: 'Lower Freezer Pull Drawer',
+        handleId: 'handle-2',
+        xLeft: -halfW,
+        width: p.widthMeters,
+        yBottom: footH + 0.004,
+        height: Math.max(0.18, lowerDoorTop - (footH + 0.004)),
+        hingeOnRight: true,
+        includeDispenser: false,
+        kind: 'drawer',
+        includeDoorBins: false,
       },
     );
   } else {
@@ -840,6 +1003,8 @@ export function generateRefrigeratorAsset(
         height: shellH - 0.004,
         hingeOnRight: false,
         includeDispenser: p.hasDispenser,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
       },
       {
         partId: 'fridge-door',
@@ -851,6 +1016,8 @@ export function generateRefrigeratorAsset(
         height: shellH - 0.004,
         hingeOnRight: true,
         includeDispenser: false,
+        kind: 'swing',
+        includeDoorBins: p.hasDoorBins,
       },
     );
   }
@@ -858,14 +1025,24 @@ export function generateRefrigeratorAsset(
   const doorAngleRad = degreesToRadians(p.doorAngleDegrees);
 
   for (const spec of doorSpecs) {
-    const pivotX = spec.hingeOnRight ? spec.xLeft + spec.width : spec.xLeft;
+    const isDrawer = spec.kind === 'drawer';
     const pivotZ = bodyFrontZ + sealT;
-    const signedAngle = spec.hingeOnRight ? doorAngleRad : -doorAngleRad;
-    const localCx = spec.hingeOnRight ? -spec.width * 0.5 : spec.width * 0.5;
+    const pivotX = isDrawer ? 0 : spec.hingeOnRight ? spec.xLeft + spec.width : spec.xLeft;
+    const signedAngle = isDrawer ? 0 : spec.hingeOnRight ? doorAngleRad : -doorAngleRad;
+    const drawerSlideZ = isDrawer ? Math.sin(doorAngleRad) * Math.min(0.32, innerDepth * 0.5) : 0;
+    const localCx = isDrawer ? 0 : spec.hingeOnRight ? -spec.width * 0.5 : spec.width * 0.5;
 
-    // Insulated beveled front door slab in hinge-local coordinates (rounded corners in retro-futurist to hug chrome bezel)
+    const placeDoorLocalMesh = (mesh: MeshData): MeshData =>
+      translateMesh(
+        rotateMeshEulerXYZ(mesh, 0, signedAngle, 0),
+        pivotX,
+        0,
+        pivotZ + drawerSlideZ,
+      );
+
+    // Insulated beveled front door slab in hinge-local coordinates (rounded corners in retro-rounded)
     const doorSlab =
-      isRetro && lod < 2
+      isRetroRounded && lod < 2
         ? translateMesh(
             rotateMeshEulerXYZ(
               buildExtrudedPanelMesh({
@@ -873,7 +1050,7 @@ export function generateRefrigeratorAsset(
                 depthMeters: Math.max(0.002, spec.height),
                 thicknessMeters: Math.max(0.002, doorT),
                 shape: 'rounded-rectangle',
-                cornerRadiusMeters: Math.min(spec.width, spec.height) * 0.14,
+                cornerRadiusMeters: Math.min(spec.width, spec.height) * (isRetro ? 0.14 : 0.1),
                 bevelMeters: Math.min(bevel * 1.25, doorT * 0.28),
                 lod,
                 style,
@@ -898,12 +1075,6 @@ export function generateRefrigeratorAsset(
             lod,
             style,
           );
-    const placedDoor = translateMesh(
-      rotateMeshEulerXYZ(doorSlab, 0, signedAngle, 0),
-      pivotX,
-      0,
-      pivotZ,
-    );
 
     builder.addPart({
       partId: spec.partId,
@@ -911,8 +1082,8 @@ export function generateRefrigeratorAsset(
       label: spec.label,
       materialSlot: 'enamel',
       material: doorMat,
-      pivot: [pivotX, spec.yBottom + spec.height * 0.5, pivotZ],
-      mesh: placedDoor,
+      pivot: [pivotX, spec.yBottom + spec.height * 0.5, pivotZ + drawerSlideZ],
+      mesh: placeDoorLocalMesh(doorSlab),
     });
 
     if (isRetro && lod < 2) {
@@ -938,12 +1109,7 @@ export function generateRefrigeratorAsset(
         label: `${spec.label} Chrome Trim`,
         materialSlot: 'metal',
         material: metalMat,
-        mesh: translateMesh(
-          rotateMeshEulerXYZ(doorBezelLocal, 0, signedAngle, 0),
-          pivotX,
-          0,
-          pivotZ,
-        ),
+        mesh: placeDoorLocalMesh(doorBezelLocal),
       });
 
       if (
@@ -996,12 +1162,7 @@ export function generateRefrigeratorAsset(
           label: `${spec.label} Cosmic Porthole`,
           materialSlot: 'display',
           material: createRetroFuturistMaterial('cosmos-screen'),
-          mesh: translateMesh(
-            rotateMeshEulerXYZ(screenDisc, 0, signedAngle, 0),
-            pivotX,
-            0,
-            pivotZ,
-          ),
+          mesh: placeDoorLocalMesh(screenDisc),
         });
         builder.addPart({
           partId: `${spec.partId}-porthole-bezel`,
@@ -1009,12 +1170,7 @@ export function generateRefrigeratorAsset(
           label: `${spec.label} Porthole Chrome Ring`,
           materialSlot: 'metal',
           material: metalMat,
-          mesh: translateMesh(
-            rotateMeshEulerXYZ(bezelRing, 0, signedAngle, 0),
-            pivotX,
-            0,
-            pivotZ,
-          ),
+          mesh: placeDoorLocalMesh(bezelRing),
         });
       }
     }
@@ -1048,12 +1204,7 @@ export function generateRefrigeratorAsset(
         label: `${spec.label} Brass Boiler Gauge Housing`,
         materialSlot: 'metal',
         material: metalMat,
-        mesh: translateMesh(
-          rotateMeshEulerXYZ(translateMesh(gauge.housingMesh, localCx, gaugeY, doorT - 0.002), 0, signedAngle, 0),
-          pivotX,
-          0,
-          pivotZ,
-        ),
+        mesh: placeDoorLocalMesh(translateMesh(gauge.housingMesh, localCx, gaugeY, doorT - 0.002)),
       });
       builder.addPart({
         partId: `${spec.partId}-steampunk-gauge-dial`,
@@ -1061,16 +1212,11 @@ export function generateRefrigeratorAsset(
         label: `${spec.label} Boiler Pressure Dial`,
         materialSlot: 'display',
         material: createSteampunkMaterial('gauge-dial'),
-        mesh: translateMesh(
-          rotateMeshEulerXYZ(translateMesh(gauge.dialMesh, localCx, gaugeY, doorT - 0.002), 0, signedAngle, 0),
-          pivotX,
-          0,
-          pivotZ,
-        ),
+        mesh: placeDoorLocalMesh(translateMesh(gauge.dialMesh, localCx, gaugeY, doorT - 0.002)),
       });
     }
 
-    // Magnetic rubber perimeter gasket frame seated on back of door
+    // Magnetic rubber perimeter gasket frame seated on back of door (+ French door center flipper mullion)
     const gBorder = 0.018;
     const gInset = 0.012;
     const gw = Math.max(0.06, spec.width - gInset * 2);
@@ -1081,95 +1227,189 @@ export function generateRefrigeratorAsset(
       buildBox(gBorder, gh - gBorder * 2, sealT, localCx - gw * 0.5 + gBorder * 0.5, spec.yBottom + gInset + gBorder, -sealT * 0.5, 0, lod, style),
       buildBox(gBorder, gh - gBorder * 2, sealT, localCx + gw * 0.5 - gBorder * 0.5, spec.yBottom + gInset + gBorder, -sealT * 0.5, 0, lod, style),
     ];
-    const placedGasket = translateMesh(
-      rotateMeshEulerXYZ(mergeMeshes(gasketParts), 0, signedAngle, 0),
-      pivotX,
-      0,
-      pivotZ,
-    );
+    if (spec.isFrenchLeft && lod < 2) {
+      gasketParts.push(
+        buildBox(0.018, spec.height - 0.02, sealT + 0.012, spec.width - 0.004, spec.yBottom + 0.01, -sealT * 0.4, 0.002, lod, style),
+      );
+    }
     builder.addPart({
       partId: `${spec.partId}-seal`,
       parentId: spec.partId,
       label: `${spec.label} Gasket`,
       materialSlot: 'seal',
       material: sealMat,
-      mesh: placedGasket,
+      mesh: placeDoorLocalMesh(mergeMeshes(gasketParts)),
     });
 
-    // Door handles transformed rigidly with parent door
-    const handleEdgeInset = Math.min(0.048, spec.width * 0.14);
-    const localHandleX = spec.hingeOnRight
-      ? -spec.width + handleEdgeInset
-      : spec.width - handleEdgeInset;
-    const handleLen = clamp(spec.height * 0.34, 0.16, 0.58);
-    const isUpperFreezer = spec.partId === 'freezer-door' && p.layout === 'duplex';
-    const handleBaseY = isUpperFreezer
-      ? spec.yBottom + 0.04
-      : clamp(spec.yBottom + spec.height * 0.55 - handleLen * 0.5, spec.yBottom + 0.06, spec.yBottom + spec.height - handleLen - 0.05);
+    // Pull-out freezer bin walls (drawer layout) OR interior door bottle bins (swing door layout)
+    if (isDrawer && lod < 2) {
+      const binW = Math.max(0.16, innerW - linerT * 2 - 0.024);
+      const binD = Math.min(0.28, innerDepth * 0.48);
+      const binH = Math.max(0.08, spec.height * 0.56);
+      const binBottomY = spec.yBottom + 0.018;
+      const binCz = -sealT - binD * 0.5 - 0.006;
+      const binParts: MeshData[] = [
+        buildBox(binW, 0.01, binD, 0, binBottomY, binCz, 0, lod, style),
+        buildBox(0.01, binH, binD, -binW * 0.5 + 0.005, binBottomY, binCz, 0, lod, style),
+        buildBox(0.01, binH, binD, binW * 0.5 - 0.005, binBottomY, binCz, 0, lod, style),
+        buildBox(binW - 0.02, binH, 0.01, 0, binBottomY, binCz - binD * 0.5 + 0.005, 0, lod, style),
+      ];
+      builder.addPart({
+        partId: `${spec.partId}-drawer-bin`,
+        parentId: spec.partId,
+        label: 'Freezer Pull-Out Basket',
+        materialSlot: 'interior',
+        material: interiorMat,
+        mesh: placeDoorLocalMesh(mergeMeshes(binParts)),
+      });
+    } else if (!isDrawer && spec.includeDoorBins && lod < 2) {
+      const binW = Math.max(0.08, spec.width - 0.11);
+      const binD = doorBinDepth;
+      const binCount = spec.height >= 0.85 ? 3 : spec.height >= 0.45 ? 2 : 1;
+      const binZ = -sealT - binD * 0.5 - 0.006;
+      const binMeshes: MeshData[] = [];
+      for (let b = 0; b < binCount; b += 1) {
+        const by = spec.yBottom + 0.1 + ((spec.height - 0.22) * (b + 0.5)) / binCount;
+        const guardH = 0.044;
+        binMeshes.push(
+          buildBox(binW, 0.009, binD, localCx, by, binZ, 0.001, lod, style),
+          buildBox(binW, guardH, 0.008, localCx, by + 0.009, binZ - binD * 0.5 + 0.004, 0.001, lod, style),
+          buildBox(0.008, guardH, binD, localCx - binW * 0.5 + 0.004, by + 0.009, binZ, 0, lod, style),
+          buildBox(0.008, guardH, binD, localCx + binW * 0.5 - 0.004, by + 0.009, binZ, 0, lod, style),
+        );
+      }
+      builder.addPart({
+        partId: `${spec.partId}-door-bins`,
+        parentId: spec.partId,
+        label: `${spec.label} Bottle Bins`,
+        materialSlot: 'interior',
+        material: interiorMat,
+        mesh: placeDoorLocalMesh(mergeMeshes(binMeshes)),
+      });
+    }
 
+    // Door handles transformed rigidly with parent door
     const handleParts: MeshData[] = [];
-    if (p.handleStyle === 'bar') {
-      if (isRetro && lod < 2) {
-        const arcPath = buildFilletedPolyline({
-          points: [
-            [localHandleX, handleBaseY, doorT - 0.002],
-            [localHandleX, handleBaseY, doorT + 0.048],
-            [localHandleX, handleBaseY + handleLen, doorT + 0.048],
-            [localHandleX, handleBaseY + handleLen, doorT - 0.002],
-          ],
-          bendRadiusMeters: 0.022,
-          segmentsPerBend: lod === 0 ? 4 : 2,
-        });
+    if (isDrawer) {
+      const drawerBarW = clamp(spec.width * 0.62, 0.18, spec.width - 0.1);
+      const drawerBarY = spec.yBottom + spec.height - Math.min(0.055, spec.height * 0.24);
+      if (p.handleStyle === 'bar') {
+        if (isRetroRounded && lod < 2) {
+          const dArcPath = buildFilletedPolyline({
+            points: [
+              [-drawerBarW * 0.5, drawerBarY, doorT - 0.002],
+              [-drawerBarW * 0.5, drawerBarY, doorT + 0.046],
+              [drawerBarW * 0.5, drawerBarY, doorT + 0.046],
+              [drawerBarW * 0.5, drawerBarY, doorT - 0.002],
+            ],
+            bendRadiusMeters: 0.015,
+            segmentsPerBend: lod === 0 ? 4 : 2,
+          });
+          handleParts.push(
+            buildSweepTubeMesh({
+              path: dArcPath,
+              radiusXMeters: 0.01,
+              crossSection: 'round',
+              capEnds: true,
+              lod,
+              style,
+            }),
+          );
+        } else {
+          handleParts.push(
+            buildBox(drawerBarW, 0.018, 0.018, 0, drawerBarY - 0.009, doorT + 0.032, 0.003, lod, style),
+          );
+          if (lod === 0) {
+            handleParts.push(
+              buildBox(0.016, 0.014, 0.028, -drawerBarW * 0.5 + 0.028, drawerBarY - 0.007, doorT + 0.014, 0.001, lod, style),
+              buildBox(0.016, 0.014, 0.028, drawerBarW * 0.5 - 0.028, drawerBarY - 0.007, doorT + 0.014, 0.001, lod, style),
+            );
+          }
+        }
+      } else if (p.handleStyle === 'recessed') {
         handleParts.push(
-          buildSweepTubeMesh({
-            path: arcPath,
-            radiusXMeters: 0.011,
-            crossSection: 'round',
-            capEnds: true,
-            lod,
-            style,
-          }),
+          buildBox(drawerBarW * 0.72, 0.028, 0.008, 0, drawerBarY - 0.014, doorT + 0.003, 0.002, lod, style),
         );
       } else {
-        const barThick = 0.018;
         handleParts.push(
-          buildBox(barThick, handleLen, barThick, localHandleX, handleBaseY, doorT + 0.032, 0.003, lod, style),
+          buildBox(spec.width - 0.02, 0.018, 0.01, 0, spec.yBottom + spec.height - 0.022, doorT + 0.004, 0.002, lod, style),
         );
-        if (lod === 0) {
-          handleParts.push(
-            buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
-            buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
-          );
-        }
       }
-    } else if (p.handleStyle === 'recessed') {
-      handleParts.push(
-        buildBox(0.032, handleLen * 0.72, 0.008, localHandleX, handleBaseY + handleLen * 0.14, doorT + 0.003, 0.002, lod, style),
-      );
     } else {
-      // Integrated sleek edge trim strip along opening edge
-      const lipX = spec.hingeOnRight ? -spec.width + 0.014 : spec.width - 0.014;
+      const handleEdgeInset = Math.min(0.048, spec.width * 0.14);
+      const localHandleX = spec.hingeOnRight
+        ? -spec.width + handleEdgeInset
+        : spec.width - handleEdgeInset;
+      const handleLen = clamp(spec.height * 0.34, 0.16, 0.58);
+      const isUpperFreezer = spec.partId === 'freezer-door' && p.layout === 'duplex';
+      const handleBaseY = isUpperFreezer
+        ? spec.yBottom + 0.04
+        : clamp(spec.yBottom + spec.height * 0.55 - handleLen * 0.5, spec.yBottom + 0.06, spec.yBottom + spec.height - handleLen - 0.05);
+
+      if (p.handleStyle === 'bar') {
+        if (isRetroRounded && lod < 2) {
+          const arcPath = buildFilletedPolyline({
+            points: [
+              [localHandleX, handleBaseY, doorT - 0.002],
+              [localHandleX, handleBaseY, doorT + 0.048],
+              [localHandleX, handleBaseY + handleLen, doorT + 0.048],
+              [localHandleX, handleBaseY + handleLen, doorT - 0.002],
+            ],
+            bendRadiusMeters: 0.016,
+            segmentsPerBend: lod === 0 ? 4 : 2,
+          });
+          handleParts.push(
+            buildSweepTubeMesh({
+              path: arcPath,
+              radiusXMeters: 0.011,
+              crossSection: 'round',
+              capEnds: true,
+              lod,
+              style,
+            }),
+          );
+        } else {
+          const barThick = 0.018;
+          handleParts.push(
+            buildBox(barThick, handleLen, barThick, localHandleX, handleBaseY, doorT + 0.032, 0.003, lod, style),
+          );
+          if (lod === 0) {
+            handleParts.push(
+              buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + 0.025, doorT + 0.014, 0.001, lod, style),
+              buildBox(0.014, 0.016, 0.028, localHandleX, handleBaseY + handleLen - 0.041, doorT + 0.014, 0.001, lod, style),
+            );
+          }
+        }
+      } else if (p.handleStyle === 'recessed') {
+        handleParts.push(
+          buildBox(0.032, handleLen * 0.72, 0.008, localHandleX, handleBaseY + handleLen * 0.14, doorT + 0.003, 0.002, lod, style),
+        );
+      } else {
+        // Integrated sleek edge trim strip along opening edge
+        const lipX = spec.hingeOnRight ? -spec.width + 0.014 : spec.width - 0.014;
+        handleParts.push(
+          buildBox(0.018, spec.height - 0.02, 0.01, lipX, spec.yBottom + 0.01, doorT + 0.004, 0.002, lod, style),
+        );
+      }
+    }
+
+    // Heritage chrome script plate on retro-rounded neutral fridge door
+    if (!isRetro && p.cornerStyle === 'retro-rounded' && spec.partId === 'fridge-door' && lod === 0 && !spec.includeDispenser) {
       handleParts.push(
-        buildBox(0.018, spec.height - 0.02, 0.01, lipX, spec.yBottom + 0.01, doorT + 0.004, 0.002, lod, style),
+        buildBox(Math.min(0.11, spec.width * 0.25), 0.014, 0.005, localCx, spec.yBottom + spec.height * 0.82, doorT + 0.002, 0.002, lod, style),
       );
     }
 
-    const placedHandle = translateMesh(
-      rotateMeshEulerXYZ(mergeMeshes(handleParts), 0, signedAngle, 0),
-      pivotX,
-      0,
-      pivotZ,
-    );
     builder.addPart({
       partId: spec.handleId,
       parentId: spec.partId,
       label: `${spec.label} Handle`,
       materialSlot: 'metal',
       material: metalMat,
-      mesh: placedHandle,
+      mesh: placeDoorLocalMesh(mergeMeshes(handleParts)),
     });
 
-    if (lod === 0) {
+    if (lod === 0 && !isDrawer) {
       const hingeOffsetX = spec.hingeOnRight ? -0.014 : 0.014;
       const hingeMeshes: MeshData[] = [
         buildBox(0.022, 0.026, 0.018, hingeOffsetX, spec.yBottom + 0.015, 0, 0.001, lod, style),
@@ -1181,20 +1421,15 @@ export function generateRefrigeratorAsset(
         label: `${spec.label} Hinges`,
         materialSlot: 'metal',
         material: metalMat,
-        mesh: translateMesh(
-          rotateMeshEulerXYZ(mergeMeshes(hingeMeshes), 0, signedAngle, 0),
-          pivotX,
-          0,
-          pivotZ,
-        ),
+        mesh: placeDoorLocalMesh(mergeMeshes(hingeMeshes)),
       });
     }
 
-    // Optional front water/ice dispenser alcove on side-by-side freezer leaf
+    // Optional front water/ice dispenser alcove on side-by-side freezer leaf or french-door upper left leaf
     if (spec.includeDispenser) {
       const dispW = Math.min(0.24, spec.width * 0.62);
-      const dispH = Math.min(0.32, spec.height * 0.22);
-      const dispBottomY = clamp(p.heightMeters * 0.56, spec.yBottom + 0.3, spec.yBottom + spec.height - dispH - 0.12);
+      const dispH = Math.min(0.32, Math.max(0.22, spec.height * 0.22));
+      const dispBottomY = clamp(p.heightMeters * 0.56, spec.yBottom + 0.16, spec.yBottom + spec.height - dispH - 0.1);
       const dispParts: MeshData[] = [
         // Outer dark dispenser bezel frame + recessed cavity backing
         buildBox(dispW, dispH, 0.016, localCx, dispBottomY, doorT + 0.006, 0.003, lod, style),
@@ -1203,32 +1438,18 @@ export function generateRefrigeratorAsset(
         // Upper dispenser spout hood
         buildBox(dispW * 0.92, 0.048, 0.026, localCx, dispBottomY + dispH - 0.048, doorT + 0.012, 0.002, lod, style),
       ];
-      const placedDispenser = translateMesh(
-        rotateMeshEulerXYZ(mergeMeshes(dispParts), 0, signedAngle, 0),
-        pivotX,
-        0,
-        pivotZ,
-      );
       builder.addPart({
         partId: 'dispenser-alcove',
         parentId: spec.partId,
         label: 'Water & Ice Dispenser',
         materialSlot: 'seal',
         material: sealMat,
-        mesh: placedDispenser,
+        mesh: placeDoorLocalMesh(mergeMeshes(dispParts)),
       });
 
       // Subtle glowing digital control strip above dispenser
-      const panelMesh = translateMesh(
-        rotateMeshEulerXYZ(
-          buildBox(dispW * 0.8, 0.036, 0.008, localCx, dispBottomY + dispH + 0.012, doorT + 0.006, 0.001, lod, style),
-          0,
-          signedAngle,
-          0,
-        ),
-        pivotX,
-        0,
-        pivotZ,
+      const panelMesh = placeDoorLocalMesh(
+        buildBox(dispW * 0.8, 0.036, 0.008, localCx, dispBottomY + dispH + 0.012, doorT + 0.006, 0.001, lod, style),
       );
       builder.addPart({
         partId: 'dispenser-display',
