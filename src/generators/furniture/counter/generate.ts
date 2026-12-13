@@ -16,6 +16,7 @@ import type {
 } from '../../../model/assets/contract';
 import {
   COUNTER_DEFAULT_PARAMETERS,
+  COUNTER_DRAWER_BANK_HEIGHT_METERS,
   COUNTER_GENERATOR_ID,
   COUNTER_GENERATOR_VERSION,
   COUNTER_RECEPTION_DESK_HEIGHT_METERS,
@@ -412,6 +413,7 @@ export function generateCounterAsset(
   const halfD = totalD * 0.5;
   const isReception = params.counterStyle === 'reception';
   const isLCorner = params.counterStyle === 'l-corner';
+  const isWaterfall = params.counterStyle === 'waterfall-island';
   const isAtompunk = designStyle === 'atompunk';
 
   const bodyD = Math.max(0.24, totalD - overhang);
@@ -425,11 +427,15 @@ export function generateCounterAsset(
   const topParts: MeshData[] = [];
   const bodyParts: MeshData[] = [];
   const accentParts: MeshData[] = [];
+  const glassParts: MeshData[] = [];
 
   // 1. Recessed toe-kick plinth grounded strictly at Y = 0
-  const toeInsetSide = 0.032;
+  const sideInset = isWaterfall ? topT : 0.015;
+  const bodyW = Math.max(0.32, totalW - sideInset * 2);
+  const bodyHalfW = bodyW * 0.5;
+  const toeInsetSide = isWaterfall ? topT + 0.012 : 0.032;
   const toeInsetFront = 0.04;
-  const toeW = Math.max(0.3, totalW - toeInsetSide * 2);
+  const toeW = Math.max(0.26, totalW - toeInsetSide * 2);
   const toeD = Math.max(0.18, bodyD - toeInsetFront);
   const toeCenterZ = (-halfD + (bodyFrontZ - toeInsetFront)) * 0.5;
   bodyParts.push(
@@ -453,10 +459,33 @@ export function generateCounterAsset(
     );
   }
 
+  // Waterfall Island: full-height mitered countertop stone/slab side cheeks grounded cleanly at Y = 0
+  if (isWaterfall) {
+    const legRiseH = carcassTopY + 0.002;
+    for (const sx of [-1, 1] as const) {
+      topParts.push(
+        buildBox(
+          topT,
+          legRiseH,
+          totalD,
+          sx * (halfW - topT * 0.5),
+          0,
+          0,
+          lod === 2 ? 0 : Math.min(0.006, topT * 0.2),
+          lod,
+          style,
+        ),
+      );
+      // Subtle floor protective reveal shadow pad under mitered waterfall cheeks (LOD0)
+      if (lod === 0) {
+        accentParts.push(
+          buildBox(topT * 0.65, 0.003, totalD - 0.04, sx * (halfW - topT * 0.5), 0, 0, 0, 2, style),
+        );
+      }
+    }
+  }
+
   // 2. Main open-back carcass (left/right cheeks, bottom floor, front wall, rear upper stretcher, shelves)
-  const sideInset = 0.015;
-  const bodyW = totalW - sideInset * 2;
-  const bodyHalfW = bodyW * 0.5;
   const innerW = bodyW - wallT * 2;
   const innerD = bodyD - wallT;
 
@@ -512,9 +541,11 @@ export function generateCounterAsset(
     );
   }
 
-  // Rear operator storage shelves (open -Z) with front chamfered edge nosing
+  // Rear operator storage shelves (open -Z) with optional upper utility drawer bank
   const shelfElevations: number[] = [];
-  const availableCavityH = carcassTopY - innerFloorY;
+  const drawerReserveH = params.hasDrawerBank ? COUNTER_DRAWER_BANK_HEIGHT_METERS : 0;
+  const shelfTopLimitY = carcassTopY - drawerReserveH;
+  const availableCavityH = Math.max(0.18, shelfTopLimitY - innerFloorY);
   const shelfT = 0.02;
   const shelfBays = params.shelfCount + 1;
   const shelfSpanD = Math.max(0.14, innerD - 0.02);
@@ -533,12 +564,53 @@ export function generateCounterAsset(
     }
   }
 
+  // Rear operator utility drawer bank directly under countertop
+  if (params.hasDrawerBank) {
+    const deckY = shelfTopLimitY;
+    const deckT = 0.02;
+    bodyParts.push(
+      buildBox(innerW, deckT, innerD - 0.01, 0, deckY, shelfCenterZ, 0.002, lod, style),
+    );
+    const drawerGap = 0.005;
+    const drawerCols = innerW >= 1.55 ? 3 : 2;
+    const drawerFaceY = deckY + deckT + drawerGap;
+    const drawerFaceH = Math.max(0.06, carcassTopY - drawerFaceY - 0.006);
+    const dividerW = 0.018;
+    const totalSlotW = innerW - dividerW * (drawerCols - 1) - drawerGap * (drawerCols + 1);
+    const drawerFaceW = Math.max(0.18, totalSlotW / drawerCols);
+    const drawerFaceZ = -halfD + 0.014;
+
+    for (let d = 1; d < drawerCols; d += 1) {
+      const divX = -innerW * 0.5 + d * (innerW / drawerCols);
+      bodyParts.push(
+        buildBox(dividerW, drawerFaceH + drawerGap, innerD - 0.02, divX, deckY + deckT, shelfCenterZ, 0.001, lod, style),
+      );
+    }
+
+    for (let c = 0; c < drawerCols; c += 1) {
+      const dx = -innerW * 0.5 + drawerGap + drawerFaceW * 0.5 + c * (drawerFaceW + dividerW + drawerGap);
+      bodyParts.push(
+        buildBox(drawerFaceW, drawerFaceH, 0.02, dx, drawerFaceY, drawerFaceZ, 0.003, lod, style),
+      );
+      if (lod < 2) {
+        const pullW = Math.min(0.16, drawerFaceW * 0.38);
+        const pullY = drawerFaceY + drawerFaceH * 0.55;
+        const pullZ = drawerFaceZ - 0.014;
+        accentParts.push(
+          buildBox(pullW, 0.01, 0.01, dx, pullY - 0.005, pullZ - 0.008, 0.001, 2, style),
+          buildBox(0.01, 0.01, 0.012, dx - pullW * 0.42, pullY - 0.005, pullZ, 0.001, 2, style),
+          buildBox(0.01, 0.01, 0.012, dx + pullW * 0.42, pullY - 0.005, pullZ, 0.001, 2, style),
+        );
+      }
+    }
+  }
+
   // Central vertical cabinet divider for wide counters (>= 1.6 m)
   if (totalW >= 1.6 && lod < 2) {
     bodyParts.push(
       buildBox(
         0.022,
-        carcassH - wallT,
+        Math.max(0.16, shelfTopLimitY - innerFloorY),
         innerD - 0.016,
         0,
         innerFloorY,
@@ -574,7 +646,7 @@ export function generateCounterAsset(
       widthMeters: totalW,
       depthMeters: totalD,
       thicknessMeters: topT,
-      shape: isAtompunk && lod < 2 ? 'rounded-rectangle' : 'rectangle',
+      shape: isAtompunk && !isWaterfall && lod < 2 ? 'rounded-rectangle' : 'rectangle',
       cornerRadiusMeters: topCornerR,
       bevelMeters: lod === 2 ? 0 : Math.min(0.007, topT * 0.22),
       lod,
@@ -587,7 +659,7 @@ export function generateCounterAsset(
   if (lod < 2) {
     bodyParts.push(
       buildBox(
-        bodyW + 0.008,
+        isWaterfall ? bodyW : bodyW + 0.008,
         0.016,
         bodyD + Math.min(0.02, overhang * 0.35),
         0,
@@ -602,8 +674,8 @@ export function generateCounterAsset(
 
   // Cantilevered under-countertop corbel brackets supporting front overhang (>= 0.08 m)
   if (!isReception && overhang >= 0.08 && lod < 2) {
-    const corbelStartX = isLCorner ? -halfW + wingW + 0.14 : -bodyHalfW + 0.16;
-    const corbelEndX = bodyHalfW - 0.16;
+    const corbelStartX = isLCorner ? -halfW + wingW + 0.14 : -bodyHalfW + (isWaterfall ? 0.12 : 0.16);
+    const corbelEndX = bodyHalfW - (isWaterfall ? 0.12 : 0.16);
     if (corbelEndX - corbelStartX >= 0.18) {
       const corbelCount = corbelEndX - corbelStartX >= 1.3 ? 3 : 2;
       for (let c = 0; c < corbelCount; c += 1) {
@@ -877,6 +949,105 @@ export function generateCounterAsset(
     }
   }
 
+  // 6b. Tempered Glass Sneeze Guard & Pass-Through Display Shelf
+  let sneezeShelfTopY: number | undefined;
+  let sneezeShelfWidth = 0;
+  let sneezeShelfDepth = 0;
+  let sneezeShelfCenterZ = 0;
+  if (params.hasSneezeGuard && !isReception) {
+    const guardStartX = isLCorner ? -halfW + wingW + 0.1 : -halfW + (isWaterfall ? topT + 0.08 : 0.1);
+    const guardEndX = halfW - (isWaterfall ? topT + 0.08 : 0.1);
+    const guardSpanW = Math.max(0.36, guardEndX - guardStartX);
+    const guardCenterX = (guardStartX + guardEndX) * 0.5;
+    const postRadius = 0.012;
+    const guardH = 0.34;
+    const glassT = 0.01;
+    const postTopY = workTopY + guardH;
+    const shelfD = Math.min(0.24, totalD * 0.38);
+    const postZ = halfD - shelfD * 0.72;
+    const shelfCenterZGuard = halfD - shelfD * 0.5 - 0.015;
+    const shieldBotZ = halfD - 0.03;
+    const shieldTopZ = shelfCenterZGuard + shelfD * 0.42;
+
+    const postCount = guardSpanW >= 1.45 ? 3 : 2;
+    for (let p = 0; p < postCount; p += 1) {
+      const t = p / (postCount - 1);
+      const px = guardStartX + 0.08 + t * (guardSpanW - 0.16);
+      accentParts.push(
+        buildStrutMesh({
+          start: [px, workTopY, postZ],
+          end: [px, postTopY, postZ],
+          widthMeters: postRadius * 2,
+          isRound: true,
+          lod: 2,
+          style,
+        }),
+      );
+      if (lod < 2) {
+        accentParts.push(
+          translateMesh(buildFlangeCollar(0.024, postRadius * 1.15, 0.014, lod), px, workTopY, postZ),
+          buildStrutMesh({
+            start: [px, postTopY - 0.008, postZ],
+            end: [px, postTopY - 0.008, shieldTopZ],
+            widthMeters: 0.016,
+            isRound: false,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
+
+    // Upper pass-through tempered glass shelf
+    glassParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: guardSpanW,
+          depthMeters: shelfD,
+          thicknessMeters: glassT,
+          shape: 'rectangle',
+          bevelMeters: lod === 0 ? 0.002 : 0,
+          lod: 2,
+          style,
+          yBottomMeters: postTopY,
+        }),
+        guardCenterX,
+        0,
+        shelfCenterZGuard,
+      ),
+    );
+    sneezeShelfTopY = postTopY + glassT;
+    sneezeShelfWidth = guardSpanW;
+    sneezeShelfDepth = shelfD;
+    sneezeShelfCenterZ = shelfCenterZGuard;
+
+    // Angled customer-facing tempered glass splash/sneeze shield
+    const shieldBotY = workTopY + 0.04;
+    const shieldTopY = postTopY;
+    const dy = shieldTopY - shieldBotY;
+    const dz = shieldTopZ - shieldBotZ;
+    const shieldH = Math.hypot(dy, dz);
+    const tiltX = Math.atan2(dz, dy);
+    const rawShield = buildExtrudedPanelMesh({
+      widthMeters: guardSpanW,
+      depthMeters: glassT,
+      thicknessMeters: shieldH,
+      shape: 'rectangle',
+      bevelMeters: 0,
+      lod: 2,
+      style,
+      yBottomMeters: -shieldH * 0.5,
+    });
+    glassParts.push(
+      translateMesh(
+        rotateMeshEulerXYZ(rawShield, -tiltX, 0, 0),
+        guardCenterX,
+        (shieldBotY + shieldTopY) * 0.5,
+        (shieldBotZ + shieldTopZ) * 0.5,
+      ),
+    );
+  }
+
   // 7. V2 Design Style Modular Components
   const trimEnabled = isComponentInstanceEnabled(recipe, 'perimeter-trim', isAtompunk);
   if (isAtompunk && trimEnabled && lod < 2) {
@@ -938,7 +1109,7 @@ export function generateCounterAsset(
   }
 
   if (designStyle === 'steampunk' && lod < 2) {
-    if (lod === 0 && !isLCorner) {
+    if (lod === 0 && !isLCorner && !isWaterfall) {
       accentParts.push(
         translateMesh(
           buildRivetedCornerBracketsMesh({
@@ -1063,6 +1234,30 @@ export function generateCounterAsset(
     });
   }
 
+  if (glassParts.length > 0) {
+    builder.addPart({
+      partId: 'counter-sneeze-glass',
+      parentId: 'counter-body',
+      label: 'Tempered Glass Sneeze Guard',
+      materialSlot: 'accent',
+      material: {
+        preset: 'glass-clear',
+        baseColor: '#dcebf2',
+        roughness: 0.08,
+        metalness: 0.0,
+        textureScale: 1.0,
+        wear: 0.0,
+        rust: 0.0,
+        colorVariation: 0.0,
+        finish: 'gloss',
+        grainDirection: 'horizontal',
+        tintSeed: accentSeed,
+        opacity: 0.3,
+      },
+      mesh: mergeMeshes(glassParts),
+    });
+  }
+
   // 8. Internal sockets, support surfaces & world connectors
   builder.addInternalSocket({
     id: 'top-perimeter',
@@ -1096,6 +1291,22 @@ export function generateCounterAsset(
     normal: [0, 1, 0],
     elevationMeters: totalH,
   });
+
+  if (sneezeShelfTopY !== undefined) {
+    const cx = isLCorner ? -halfW + wingW + (halfW - (-halfW + wingW)) * 0.5 : 0;
+    builder.addSupportSurface({
+      id: 'sneeze-shelf',
+      polygon: buildRectPoly(
+        cx - sneezeShelfWidth * 0.45,
+        cx + sneezeShelfWidth * 0.45,
+        sneezeShelfCenterZ - sneezeShelfDepth * 0.45,
+        sneezeShelfCenterZ + sneezeShelfDepth * 0.45,
+        sneezeShelfTopY,
+      ),
+      normal: [0, 1, 0],
+      elevationMeters: sneezeShelfTopY,
+    });
+  }
 
   const firstShelfY = shelfElevations[0];
   if (firstShelfY !== undefined) {

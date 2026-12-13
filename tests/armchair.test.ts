@@ -71,9 +71,21 @@ function assertHealthyArmchair(
 }
 
 describe('Prop Family: furniture.armchair', () => {
-  it('supports all 4 armchair silhouettes, 4 base styles, 4 arm profiles, and optional lumbar pillow', () => {
-    const styles: readonly ArmchairStyle[] = ['club', 'wingback', 'midcentury-shell', 'modern-tub'];
-    const bases: readonly ArmchairBaseStyle[] = ['tapered-wood', 'metal-sled', 'swivel-pedestal', 'bun-feet'];
+  it('supports all 5 armchair silhouettes, 5 base styles, 4 arm profiles, tufting/piping details, lumbar pillow, and matching ottoman', () => {
+    const styles: readonly ArmchairStyle[] = [
+      'club',
+      'wingback',
+      'midcentury-shell',
+      'modern-tub',
+      'egg-pod',
+    ];
+    const bases: readonly ArmchairBaseStyle[] = [
+      'tapered-wood',
+      'metal-sled',
+      'swivel-pedestal',
+      'four-star-swivel',
+      'bun-feet',
+    ];
     const arms: readonly ArmchairArmStyle[] = ['track', 'rolled', 'sloped', 'wood-frame'];
 
     for (const armchairStyle of styles) {
@@ -81,9 +93,11 @@ describe('Prop Family: furniture.armchair', () => {
         const asset = assertHealthyArmchair({
           armchairStyle,
           baseStyle,
-          backHeightMeters: armchairStyle === 'wingback' ? 1.04 : 0.86,
+          backHeightMeters: armchairStyle === 'wingback' || armchairStyle === 'egg-pod' ? 1.04 : 0.86,
           legHeightMeters: baseStyle === 'bun-feet' ? 0.1 : 0.18,
           hasLumbarPillow: true,
+          hasTufting: armchairStyle === 'club' || armchairStyle === 'wingback',
+          hasPiping: true,
         });
         assert.ok(asset.metrics.triangleCount > 200);
       }
@@ -92,10 +106,22 @@ describe('Prop Family: furniture.armchair', () => {
     for (const armStyle of arms) {
       assertHealthyArmchair({ armchairStyle: 'club', armStyle, hasLumbarPillow: false });
     }
+
+    const withOttoman = assertHealthyArmchair({
+      armchairStyle: 'midcentury-shell',
+      baseStyle: 'four-star-swivel',
+      hasOttoman: true,
+      hasTufting: true,
+    });
+    assert.ok(
+      withOttoman.metadata.supportSurfaces.some((s) => s.id === 'ottoman-top'),
+      'Matching ottoman must publish ottoman-top support surface',
+    );
+    assert.ok(withOttoman.metadata.bounds.max[2] > 0.75);
   });
 
-  it('validates and generates all 8 official armchair presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(ARMCHAIR_PRESETS.length, 8);
+  it('validates and generates all 10 official armchair presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(ARMCHAIR_PRESETS.length, 10);
     assert.equal(ARMCHAIR_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of ARMCHAIR_PRESETS) {
@@ -149,6 +175,13 @@ describe('Prop Family: furniture.armchair', () => {
       legHeightMeters: 0.22,
     });
     assert.ok(tallBun.some((d) => d.code === 'ARMCHAIR_BUN_FEET_TOO_TALL'));
+
+    const shortEgg = validateArmchairSemantics({
+      ...ARMCHAIR_DEFAULT_PARAMETERS,
+      armchairStyle: 'egg-pod',
+      backHeightMeters: 0.86,
+    });
+    assert.ok(shortEgg.some((d) => d.code === 'ARMCHAIR_EGG_POD_NEEDS_TALL_BACK'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within medium budgets', () => {

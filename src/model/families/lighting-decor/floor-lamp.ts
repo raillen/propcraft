@@ -15,12 +15,14 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const FLOOR_LAMP_GENERATOR_ID = 'lighting-decor.floor-lamp';
 export const FLOOR_LAMP_GENERATOR_VERSION = 1;
 
-export type FloorLampStyle = 'column' | 'arc' | 'tripod' | 'torchiere';
+export type FloorLampStyle = 'column' | 'arc' | 'tripod' | 'torchiere' | 'pharmacy' | 'tree-multi';
 export type FloorLampShadeShape = 'drum' | 'cone' | 'dome' | 'uplight-bowl';
+export type FloorLampBaseShape = 'round' | 'square-plinth' | 'four-star';
 
 export interface FloorLampParameters extends ParameterRecord {
   readonly lampStyle: FloorLampStyle;
   readonly shadeShape: FloorLampShadeShape;
+  readonly baseShape: FloorLampBaseShape;
   readonly heightMeters: number;
   readonly baseRadiusMeters: number;
   readonly shadeRadiusMeters: number;
@@ -96,13 +98,15 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'lampStyle',
     type: 'enum',
     label: 'Lamp Archetype',
-    description: 'Standing floor lamp structure: straight column, sweeping arc, three-leg tripod, or uplight torchiere.',
+    description: 'Standing floor lamp structure: straight column, sweeping arc, three-leg tripod, uplight torchiere, articulated pharmacy arm, or 3-branch tree.',
     defaultValue: 'arc',
     choices: [
-      { value: 'arc', label: 'Sweeping Arc', weight: 3.0 },
-      { value: 'column', label: 'Classic Column', weight: 2.8 },
-      { value: 'tripod', label: 'Sculptural Tripod', weight: 2.4 },
-      { value: 'torchiere', label: 'Uplight Torchiere', weight: 2.0 },
+      { value: 'arc', label: 'Sweeping Arc', weight: 2.8 },
+      { value: 'column', label: 'Classic Column', weight: 2.6 },
+      { value: 'tripod', label: 'Sculptural Tripod', weight: 2.2 },
+      { value: 'torchiere', label: 'Uplight Torchiere', weight: 1.8 },
+      { value: 'pharmacy', label: 'Articulated Pharmacy', weight: 1.6 },
+      { value: 'tree-multi', label: '3-Head Tree Lamp', weight: 1.4 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -127,6 +131,24 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'topology',
   },
   {
+    key: 'baseShape',
+    type: 'enum',
+    label: 'Base Geometry',
+    description: 'Floor counterweight base profile for non-tripod floor lamps.',
+    defaultValue: 'round',
+    choices: [
+      { value: 'round', label: 'Spun Round Plinth', weight: 3.2 },
+      { value: 'square-plinth', label: 'Square Architectural Plinth', weight: 1.8 },
+      { value: 'four-star', label: 'Cast Four-Star Cross Base', weight: 1.6 },
+    ],
+    group: 'structure',
+    visibleWhen: (p) => p['lampStyle'] !== 'tripod',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['lampStyle'],
+    subSeedComponent: 'topology',
+  },
+  {
     key: 'heightMeters',
     type: 'float',
     label: 'Total Height',
@@ -144,15 +166,15 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
   {
     key: 'arcReachMeters',
     type: 'float',
-    label: 'Arc Forward Reach',
-    description: 'Horizontal overhang projection (+Z) of the curved arc stem.',
+    label: 'Arm / Arc Forward Reach',
+    description: 'Horizontal overhang projection (+Z) of the curved arc or pharmacy gooseneck arm.',
     unit: 'm',
     min: 0.25,
     max: 1.1,
     step: 0.02,
     defaultValue: 0.62,
     group: 'geometry',
-    visibleWhen: (p) => p['lampStyle'] === 'arc',
+    visibleWhen: (p) => p['lampStyle'] === 'arc' || p['lampStyle'] === 'pharmacy',
     affects: 'geometry',
     randomPolicy: 'triangular',
     dependencies: ['lampStyle', 'heightMeters'],
@@ -162,14 +184,14 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'headTiltDegrees',
     type: 'float',
     label: 'Head Joint Tilt',
-    description: 'Swivel inclination angle of the hanging arc shade joint.',
+    description: 'Swivel inclination angle of the hanging arc or pharmacy reading shade.',
     unit: '°',
     min: -35,
     max: 45,
     step: 1,
     defaultValue: 0,
     group: 'geometry',
-    visibleWhen: (p) => p['lampStyle'] === 'arc',
+    visibleWhen: (p) => p['lampStyle'] === 'arc' || p['lampStyle'] === 'pharmacy',
     affects: 'geometry',
     randomPolicy: 'triangular',
     subSeedComponent: 'dimensions',
@@ -451,6 +473,7 @@ export const FLOOR_LAMP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
 export const FLOOR_LAMP_DEFAULT_PARAMETERS: FloorLampParameters = {
   lampStyle: 'arc',
   shadeShape: 'dome',
+  baseShape: 'round',
   heightMeters: 1.78,
   baseRadiusMeters: 0.19,
   shadeRadiusMeters: 0.18,
@@ -748,6 +771,74 @@ export const FLOOR_LAMP_PRESETS: readonly FloorLampPresetDefinition[] = [
       colorVariation: 0.06,
     },
   },
+  {
+    id: 'pharmacy-brass-reading',
+    name: 'Luminária de Farmácia Latão Articulada',
+    description: 'Luminária de leitura em latão envelhecido com haste regulável, braço pescador inclinado e cúpula cônica direcionável.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'floor-lamp-pharmacy-brass',
+    parameters: {
+      lampStyle: 'pharmacy',
+      shadeShape: 'cone',
+      baseShape: 'round',
+      heightMeters: 1.48,
+      baseRadiusMeters: 0.16,
+      shadeRadiusMeters: 0.13,
+      shadeHeightMeters: 0.16,
+      arcReachMeters: 0.42,
+      headTiltDegrees: 22,
+      isLit: true,
+      emissiveStrength: 1.4,
+      glowColor: '#ffe0a6',
+      bodyMaterial: 'fantasy-ornate',
+      bodyColor: '#c49844',
+      baseMaterial: 'fantasy-ornate',
+      baseColor: '#b98e3b',
+      shadeMaterial: 'fantasy-ornate',
+      shadeColor: '#c49844',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#cfa74e',
+      roughness: 0.3,
+      textureScale: 1.1,
+      finish: 'satin',
+      wearRatio: 0.07,
+      colorVariation: 0.04,
+    },
+  },
+  {
+    id: 'midcentury-tree-3head',
+    name: 'Luminária Árvore Mid-Century 3 Focos',
+    description: 'Luminária árvore escultural com haste central grafite, três braços em arco e cúpulas domo laranja queimado sobre base em mármore.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'floor-lamp-midcentury-tree',
+    parameters: {
+      lampStyle: 'tree-multi',
+      shadeShape: 'dome',
+      baseShape: 'round',
+      heightMeters: 1.84,
+      baseRadiusMeters: 0.18,
+      shadeRadiusMeters: 0.13,
+      shadeHeightMeters: 0.16,
+      isLit: true,
+      emissiveStrength: 1.35,
+      glowColor: '#ffdca2',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#282d34',
+      baseMaterial: 'stone-marble',
+      baseColor: '#e6e2da',
+      shadeMaterial: 'metal-painted',
+      shadeColor: '#cc5628',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c49844',
+      roughness: 0.34,
+      textureScale: 1.2,
+      finish: 'satin',
+      wearRatio: 0.04,
+      colorVariation: 0.03,
+    },
+  },
 ] as const;
 
 export function createDefaultFloorLampRecipe(
@@ -798,8 +889,8 @@ export function validateFloorLampSemantics(parameters: ParameterRecord): readonl
     });
   }
 
-  if (lampStyle === 'arc') {
-    if (arcReach > height * 0.65) {
+  if (lampStyle === 'arc' || lampStyle === 'pharmacy') {
+    if (lampStyle === 'arc' && arcReach > height * 0.65) {
       diagnostics.push({
         code: 'FLOOR_LAMP_ARC_TOO_LONG',
         severity: 'error',
@@ -809,16 +900,37 @@ export function validateFloorLampSemantics(parameters: ParameterRecord): readonl
         hint: `Reduza o Alcance do Arco para no máximo ${(height * 0.65).toFixed(2)} m ou aumente a Altura Total.`,
       });
     }
+    if (lampStyle === 'pharmacy' && arcReach > 0.62) {
+      diagnostics.push({
+        code: 'FLOOR_LAMP_PHARMACY_ARM_TOO_LONG',
+        severity: 'error',
+        path: 'parameters.arcReachMeters',
+        relatedPaths: ['parameters.lampStyle'],
+        message: `O braço articulado de farmácia (${arcReach.toFixed(2)} m) excede o máximo estrutural de 0,62 m.`,
+        hint: 'Reduza o Alcance do Braço para no máximo 0,62 m ou troque para o estilo Arco.',
+      });
+    }
     if (baseR < arcReach * 0.24) {
       diagnostics.push({
         code: 'FLOOR_LAMP_BASE_UNSTABLE',
         severity: 'error',
         path: 'parameters.baseRadiusMeters',
         relatedPaths: ['parameters.arcReachMeters'],
-        message: `A base contrapeso (raio ${(baseR * 100).toFixed(0)} cm) é pequena demais para equilibrar um arco de ${(arcReach * 100).toFixed(0)} cm sem tombar.`,
-        hint: `Aumente o Raio da Base para pelo menos ${(arcReach * 0.24).toFixed(2)} m ou reduza o Alcance do Arco.`,
+        message: `A base contrapeso (raio ${(baseR * 100).toFixed(0)} cm) é pequena demais para equilibrar um alcance de ${(arcReach * 100).toFixed(0)} cm sem tombar.`,
+        hint: `Aumente o Raio da Base para pelo menos ${(arcReach * 0.24).toFixed(2)} m ou reduza o Alcance.`,
       });
     }
+  }
+
+  if (lampStyle === 'tree-multi' && shadeR > 0.22) {
+    diagnostics.push({
+      code: 'FLOOR_LAMP_TREE_SHADE_TOO_WIDE',
+      severity: 'error',
+      path: 'parameters.shadeRadiusMeters',
+      relatedPaths: ['parameters.lampStyle'],
+      message: `Cúpulas com raio acima de 22 cm (${(shadeR * 100).toFixed(0)} cm) colidem entre si nos três braços da luminária árvore.`,
+      hint: 'Reduza o Raio da Cúpula para no máximo 0,22 m ou troque para coluna/tripé.',
+    });
   }
 
   return diagnostics;

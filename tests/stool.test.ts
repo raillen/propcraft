@@ -8,6 +8,7 @@ import {
   createDefaultStoolRecipe,
   STOOL_DEFAULT_PARAMETERS,
   STOOL_PRESETS,
+  type StoolFootrestStyle,
   type StoolParameters,
   type StoolSeatShape,
   type StoolStyle,
@@ -70,9 +71,22 @@ function assertHealthyStool(
 }
 
 describe('Prop Family: furniture.stool', () => {
-  it('supports all 4 stool architectures, all 4 seat profiles, footrest rings, and low lumbar backrest', () => {
-    const styles: readonly StoolStyle[] = ['four-legs', 'three-legs', 'pedestal-swivel', 'drafting-screw'];
-    const shapes: readonly StoolSeatShape[] = ['round', 'square', 'saddle', 'cushioned-drum'];
+  it('supports all 5 stool architectures, all 5 seat profiles, footrest styles, and low lumbar backrest', () => {
+    const styles: readonly StoolStyle[] = [
+      'four-legs',
+      'three-legs',
+      'pedestal-swivel',
+      'drafting-screw',
+      'cantilever-sled',
+    ];
+    const shapes: readonly StoolSeatShape[] = [
+      'round',
+      'square',
+      'saddle',
+      'tractor',
+      'cushioned-drum',
+    ];
+    const footrests: readonly StoolFootrestStyle[] = ['ring', 'double-ring', 'stretchers'];
 
     for (const stoolStyle of styles) {
       for (const seatShape of shapes) {
@@ -82,11 +96,16 @@ describe('Prop Family: furniture.stool', () => {
         const asset = assertHealthyStool({
           stoolStyle,
           seatShape,
+          seatDiameterMeters: seatShape === 'tractor' ? 0.38 : 0.36,
           seatThicknessMeters: seatShape === 'cushioned-drum' ? 0.085 : 0.04,
           hasFootrest: true,
         });
         assert.ok(asset.metrics.triangleCount > 80);
       }
+    }
+
+    for (const footrestStyle of footrests) {
+      assertHealthyStool({ stoolStyle: 'four-legs', hasFootrest: true, footrestStyle });
     }
 
     const withoutBack = assertHealthyStool({ stoolStyle: 'four-legs', hasLowBack: false });
@@ -97,8 +116,8 @@ describe('Prop Family: furniture.stool', () => {
     );
   });
 
-  it('validates and generates all 8 official stool presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(STOOL_PRESETS.length, 8);
+  it('validates and generates all 10 official stool presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(STOOL_PRESETS.length, 10);
     assert.equal(STOOL_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of STOOL_PRESETS) {
@@ -158,6 +177,13 @@ describe('Prop Family: furniture.stool', () => {
       hasLowBack: true,
     });
     assert.ok(narrowBack.some((d) => d.code === 'STOOL_NARROW_FOR_BACKREST'));
+
+    const narrowTractor = validateStoolSemantics({
+      ...STOOL_DEFAULT_PARAMETERS,
+      seatShape: 'tractor',
+      seatDiameterMeters: 0.3,
+    });
+    assert.ok(narrowTractor.some((d) => d.code === 'STOOL_TRACTOR_TOO_NARROW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

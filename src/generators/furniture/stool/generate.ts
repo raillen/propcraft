@@ -49,6 +49,7 @@ import {
 import {
   harmonizeSteampunkMaterial,
 } from '../../shared/steampunk';
+import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
 function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : 0;
@@ -166,6 +167,168 @@ function buildSaddleSeatMesh(
     indices.push(lt0, lb0, lt1, lt1, lb0, lb1);
 
     // Right (+X, ix = segX)
+    const rt0 = iz * ringCols + segX;
+    const rt1 = (iz + 1) * ringCols + segX;
+    const rb0 = botOffset + rt0;
+    const rb1 = botOffset + rt1;
+    indices.push(rt0, rt1, rb0, rt1, rb1, rb0);
+  }
+
+  const normals = new Array<number>(positions.length).fill(0);
+  for (let i = 0; i < indices.length; i += 3) {
+    const ia = indices[i] ?? 0;
+    const ib = indices[i + 1] ?? 0;
+    const ic = indices[i + 2] ?? 0;
+    const ax = positions[ia * 3] ?? 0;
+    const ay = positions[ia * 3 + 1] ?? 0;
+    const az = positions[ia * 3 + 2] ?? 0;
+    const bx = positions[ib * 3] ?? 0;
+    const by = positions[ib * 3 + 1] ?? 0;
+    const bz = positions[ib * 3 + 2] ?? 0;
+    const cx = positions[ic * 3] ?? 0;
+    const cy = positions[ic * 3 + 1] ?? 0;
+    const cz = positions[ic * 3 + 2] ?? 0;
+    const ex1 = bx - ax;
+    const ey1 = by - ay;
+    const ez1 = bz - az;
+    const ex2 = cx - ax;
+    const ey2 = cy - ay;
+    const ez2 = cz - az;
+    const nx = ey1 * ez2 - ez1 * ey2;
+    const ny = ez1 * ex2 - ex1 * ez2;
+    const nz = ex1 * ey2 - ey1 * ex2;
+    for (const idx of [ia, ib, ic]) {
+      normals[idx * 3] = (normals[idx * 3] ?? 0) + nx;
+      normals[idx * 3 + 1] = (normals[idx * 3 + 1] ?? 0) + ny;
+      normals[idx * 3 + 2] = (normals[idx * 3 + 2] ?? 0) + nz;
+    }
+  }
+  for (let i = 0; i < normals.length; i += 3) {
+    const nx = normals[i] ?? 0;
+    const ny = normals[i + 1] ?? 1;
+    const nz = normals[i + 2] ?? 0;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    normals[i] = nx / len;
+    normals[i + 1] = ny / len;
+    normals[i + 2] = nz / len;
+  }
+
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices),
+  };
+}
+
+/**
+ * Builds an ergonomic stamped/cast tractor bucket seat with dual thigh dish cavities,
+ * central pommel ridge, and raised rear cantle with strictly outward CCW normals.
+ */
+function buildTractorSeatMesh(
+  widthMeters: number,
+  depthMeters: number,
+  thicknessMeters: number,
+  yBottomMeters: number,
+  lod: 0 | 1 | 2,
+): MeshData {
+  const segX = lod === 2 ? 6 : lod === 1 ? 10 : 12;
+  const segZ = lod === 2 ? 4 : 6;
+  const halfW = widthMeters * 0.5;
+  const halfD = depthMeters * 0.5;
+  const dishDepth = Math.min(0.022, thicknessMeters * 0.42);
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const evalLocalZ = (nx: number, nz: number): number => {
+    // Heart/kidney contour pull-in on rear & front notch
+    const frontPinch = nz > 0 ? Math.exp(-nx * nx * 6) * 0.08 * halfD : 0;
+    const edgeRound = (1 - Math.exp(-(1 - nx * nx) * 3)) * 0.08;
+    return nz * halfD * (1 - edgeRound * 0.4) - frontPinch;
+  };
+
+  const evalTopY = (nx: number, nz: number): number => {
+    const leftDish = Math.exp(-((nx + 0.45) * (nx + 0.45) * 7 + nz * nz * 3.5)) * dishDepth;
+    const rightDish = Math.exp(-((nx - 0.45) * (nx - 0.45) * 7 + nz * nz * 3.5)) * dishDepth;
+    const rearCantle = nz < -0.3 ? Math.pow((-nz - 0.3) / 0.7, 1.4) * dishDepth * 0.65 : 0;
+    const lipBevel = (nx * nx + nz * nz > 0.82) ? 0.004 : 0;
+    return yBottomMeters + thicknessMeters - leftDish - rightDish + rearCantle - lipBevel;
+  };
+
+  const evalBotY = (nx: number, nz: number): number => {
+    const underCurve = (nx * nx + nz * nz * 0.5) * dishDepth * 0.45;
+    return yBottomMeters + underCurve;
+  };
+
+  const ringCols = segX + 1;
+  const ringRows = segZ + 1;
+
+  for (let iz = 0; iz <= segZ; iz += 1) {
+    const tz = iz / segZ;
+    const nz = tz * 2 - 1;
+    for (let ix = 0; ix <= segX; ix += 1) {
+      const tx = ix / segX;
+      const nx = tx * 2 - 1;
+      positions.push(nx * halfW, evalTopY(nx, nz), evalLocalZ(nx, nz));
+      uvs.push(tx, tz);
+    }
+  }
+
+  const botOffset = ringCols * ringRows;
+  for (let iz = 0; iz <= segZ; iz += 1) {
+    const tz = iz / segZ;
+    const nz = tz * 2 - 1;
+    for (let ix = 0; ix <= segX; ix += 1) {
+      const tx = ix / segX;
+      const nx = tx * 2 - 1;
+      positions.push(nx * halfW, evalBotY(nx, nz), evalLocalZ(nx, nz));
+      uvs.push(tx, tz);
+    }
+  }
+
+  for (let iz = 0; iz < segZ; iz += 1) {
+    for (let ix = 0; ix < segX; ix += 1) {
+      const a = iz * ringCols + ix;
+      const b = a + 1;
+      const c = a + ringCols;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  for (let iz = 0; iz < segZ; iz += 1) {
+    for (let ix = 0; ix < segX; ix += 1) {
+      const a = botOffset + iz * ringCols + ix;
+      const b = a + 1;
+      const c = a + ringCols;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  for (let ix = 0; ix < segX; ix += 1) {
+    const t0 = ix;
+    const t1 = ix + 1;
+    const b0 = botOffset + ix;
+    const b1 = botOffset + ix + 1;
+    indices.push(t0, t1, b0, t1, b1, b0);
+
+    const ft0 = segZ * ringCols + ix;
+    const ft1 = ft0 + 1;
+    const fb0 = botOffset + segZ * ringCols + ix;
+    const fb1 = fb0 + 1;
+    indices.push(ft0, fb0, ft1, ft1, fb0, fb1);
+  }
+
+  for (let iz = 0; iz < segZ; iz += 1) {
+    const lt0 = iz * ringCols;
+    const lt1 = (iz + 1) * ringCols;
+    const lb0 = botOffset + lt0;
+    const lb1 = botOffset + lt1;
+    indices.push(lt0, lb0, lt1, lt1, lb0, lb1);
+
     const rt0 = iz * ringCols + segX;
     const rt1 = (iz + 1) * ringCols + segX;
     const rb0 = botOffset + rt0;
@@ -367,6 +530,10 @@ export function generateStoolAsset(
     seatParts.push(
       buildSaddleSeatMesh(seatD * 1.08, seatD * 0.78, seatT, seatBotY, lod),
     );
+  } else if (params.seatShape === 'tractor') {
+    seatParts.push(
+      buildTractorSeatMesh(seatD * 1.12, seatD * 0.88, seatT, seatBotY, lod),
+    );
   } else if (params.seatShape === 'cushioned-drum') {
     const drumBot = seatBotY + Math.min(0.014, seatT * 0.22);
     const drumH = seatH - drumBot;
@@ -493,32 +660,58 @@ export function generateStoolAsset(
 
     if (params.hasFootrest) {
       const ringR = Math.max(seatR * 0.88, baseR * 0.82);
-      hardwareParts.push(
-        buildTubularRingMesh({
-          yCenterMeters: footY,
-          majorRadiusMeters: ringR,
-          tubeRadiusMeters: 0.0085,
-          radialSegments: lod === 2 ? 8 : Math.max(12, radialSegs),
-          tubeSegments: lod === 2 ? 4 : 6,
-        }),
-        // Two perpendicular radial steel spokes anchoring the footrest ring directly into the column!
-        buildStrutMesh({
-          start: [-ringR, footY, 0],
-          end: [ringR, footY, 0],
-          widthMeters: 0.013,
-          isRound: lod < 2,
-          lod: 2,
-          style,
-        }),
-        buildStrutMesh({
-          start: [0, footY, -ringR],
-          end: [0, footY, ringR],
-          widthMeters: 0.013,
-          isRound: lod < 2,
-          lod: 2,
-          style,
-        }),
-      );
+      if (params.footrestStyle === 'stretchers') {
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [-ringR, footY, 0],
+            end: [ringR, footY, 0],
+            widthMeters: 0.016,
+            isRound: lod < 2,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [0, footY, -ringR],
+            end: [0, footY, ringR],
+            widthMeters: 0.016,
+            isRound: lod < 2,
+            lod: 2,
+            style,
+          }),
+        );
+      } else {
+        const ringYs =
+          params.footrestStyle === 'double-ring' ? [footY, footY - 0.034] : [footY];
+        for (const ry of ringYs) {
+          hardwareParts.push(
+            buildTubularRingMesh({
+              yCenterMeters: ry,
+              majorRadiusMeters: ringR,
+              tubeRadiusMeters: 0.008,
+              radialSegments: lod === 2 ? 6 : 12,
+              tubeSegments: lod === 2 ? 4 : 5,
+            }),
+          );
+        }
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [-ringR, footY, 0],
+            end: [ringR, footY, 0],
+            widthMeters: 0.013,
+            isRound: lod < 2,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [0, footY, -ringR],
+            end: [0, footY, ringR],
+            widthMeters: 0.013,
+            isRound: lod < 2,
+            lod: 2,
+            style,
+          }),
+        );
+      }
     }
   } else if (params.stoolStyle === 'drafting-screw') {
     // Classic industrial adjustable workshop screw stool:
@@ -616,15 +809,138 @@ export function generateStoolAsset(
       const ringY = Math.min(hubY - 0.06, Math.max(0.1, footY));
       const t = ringY / Math.max(0.08, hubY);
       const ringR = botR + (topR - botR) * t;
-      hardwareParts.push(
-        buildTubularRingMesh({
-          yCenterMeters: ringY,
-          majorRadiusMeters: ringR,
-          tubeRadiusMeters: 0.0085,
-          radialSegments: lod === 2 ? 10 : Math.max(12, radialSegs),
-          tubeSegments: 6,
+      if (params.footrestStyle === 'stretchers') {
+        for (let i = 0; i < 4; i += 1) {
+          const ang0 = (i * Math.PI) / 2 + Math.PI / 4;
+          const ang1 = ((i + 1) * Math.PI) / 2 + Math.PI / 4;
+          hardwareParts.push(
+            buildStrutMesh({
+              start: [Math.cos(ang0) * ringR, ringY, Math.sin(ang0) * ringR],
+              end: [Math.cos(ang1) * ringR, ringY, Math.sin(ang1) * ringR],
+              widthMeters: 0.015,
+              isRound: true,
+              lod: 2,
+              style,
+            }),
+          );
+        }
+      } else {
+        const ringYs =
+          params.footrestStyle === 'double-ring' ? [ringY, Math.max(0.06, ringY - 0.032)] : [ringY];
+        for (const ry of ringYs) {
+          const rt = ry / Math.max(0.08, hubY);
+          const rr = botR + (topR - botR) * rt;
+          hardwareParts.push(
+            buildTubularRingMesh({
+              yCenterMeters: ry,
+              majorRadiusMeters: rr,
+              tubeRadiusMeters: 0.008,
+              radialSegments: lod === 2 ? 6 : 12,
+              tubeSegments: lod === 2 ? 4 : 5,
+            }),
+          );
+        }
+      }
+    }
+  } else if (params.stoolStyle === 'cantilever-sled') {
+    const sledX = seatR * 0.84;
+    const frontFloorZ = seatR * 0.78;
+    const rearZ = -seatR * 0.86;
+    const underSeatFrontZ = seatR * 0.58;
+    const underSeatRearZ = -seatR * 0.64;
+    const tubeR = 0.012;
+    const underSeatY = seatBotY - tubeR;
+    footExtent = Math.max(sledX + tubeR, seatR * 0.9);
+    hubPos = [0, footY, underSeatRearZ];
+
+    for (const sx of [-1, 1] as const) {
+      // Swept tubular C-frame sled runner grounded strictly at Y = tubeR (so Ymin === 0)
+      const runnerPath = buildFilletedPolyline({
+        points: [
+          [sx * sledX, tubeR, frontFloorZ],
+          [sx * sledX, tubeR, rearZ],
+          [sx * sledX, underSeatY, underSeatRearZ],
+          [sx * sledX, underSeatY, underSeatFrontZ],
+        ],
+        bendRadiusMeters: 0.055,
+        segmentsPerBend: lod === 2 ? 2 : 3,
+      });
+      frameParts.push(
+        buildSweepTubeMesh({
+          path: runnerPath,
+          radiusXMeters: tubeR,
+          capEnds: true,
+          lod: lod === 2 ? 2 : 1,
+          style,
         }),
       );
+    }
+    // Under-seat mounting frame crossbars & rear floor brace
+    frameParts.push(
+      buildStrutMesh({
+        start: [-sledX, underSeatY, underSeatFrontZ],
+        end: [sledX, underSeatY, underSeatFrontZ],
+        widthMeters: tubeR * 1.9,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+      buildStrutMesh({
+        start: [-sledX, underSeatY, underSeatRearZ],
+        end: [sledX, underSeatY, underSeatRearZ],
+        widthMeters: tubeR * 1.9,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+      buildStrutMesh({
+        start: [-sledX, tubeR, rearZ],
+        end: [sledX, tubeR, rearZ],
+        widthMeters: tubeR * 1.8,
+        isRound: true,
+        lod: 2,
+        style,
+      }),
+    );
+    // Integrated front cantilever footrest bar projecting forward from the rear risers
+    if (params.hasFootrest) {
+      const footFracRear = footY / Math.max(0.08, underSeatY);
+      const riserZAtFoot = rearZ + (underSeatRearZ - rearZ) * footFracRear;
+      const footFrontZ = seatR * 0.68;
+      for (const sx of [-1, 1] as const) {
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [sx * sledX, footY, riserZAtFoot],
+            end: [sx * sledX, footY, footFrontZ],
+            widthMeters: 0.018,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [-sledX, footY, footFrontZ],
+          end: [sledX, footY, footFrontZ],
+          widthMeters: 0.02,
+          isRound: true,
+          lod: 2,
+          style,
+        }),
+      );
+      if (params.footrestStyle === 'double-ring' && lod < 2) {
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [-sledX, footY - 0.032, footFrontZ - 0.04],
+            end: [sledX, footY - 0.032, footFrontZ - 0.04],
+            widthMeters: 0.016,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
     }
   } else if (params.stoolStyle === 'three-legs') {
     const topR = seatR * 0.64;
@@ -750,20 +1066,40 @@ export function generateStoolAsset(
     }
 
     if (params.hasFootrest && footPts.length === 4) {
-      for (let i = 0; i < 4; i += 1) {
-        const a = footPts[i];
-        const b = footPts[(i + 1) % 4];
-        if (a && b) {
+      if (params.footrestStyle === 'ring' || params.footrestStyle === 'double-ring') {
+        const ringYs =
+          params.footrestStyle === 'double-ring' ? [footY, Math.max(0.06, footY - 0.032)] : [footY];
+        for (const ry of ringYs) {
+          const rFrac = ry / Math.max(0.08, seatBotY);
+          const rx = halfBotX + (halfTopX - halfBotX) * rFrac;
+          const rz = halfBotZ + (halfTopZ - halfBotZ) * rFrac;
+          const ringR = Math.hypot(rx, rz);
           hardwareParts.push(
-            buildStrutMesh({
-              start: a,
-              end: b,
-              widthMeters: 0.016,
-              isRound: params.seatShape === 'round' || params.seatShape === 'cushioned-drum',
-              lod: 2,
-              style,
+            buildTubularRingMesh({
+              yCenterMeters: ry,
+              majorRadiusMeters: ringR,
+              tubeRadiusMeters: 0.008,
+              radialSegments: lod === 2 ? 6 : 12,
+              tubeSegments: lod === 2 ? 4 : 5,
             }),
           );
+        }
+      } else {
+        for (let i = 0; i < 4; i += 1) {
+          const a = footPts[i];
+          const b = footPts[(i + 1) % 4];
+          if (a && b) {
+            hardwareParts.push(
+              buildStrutMesh({
+                start: a,
+                end: b,
+                widthMeters: 0.016,
+                isRound: params.seatShape === 'round' || params.seatShape === 'cushioned-drum',
+                lod: 2,
+                style,
+              }),
+            );
+          }
         }
       }
     }

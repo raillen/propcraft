@@ -9,6 +9,7 @@ import {
   DRESSER_DEFAULT_PARAMETERS,
   DRESSER_PRESETS,
   type DresserBaseStyle,
+  type DresserDrawerFrontStyle,
   type DresserHandleStyle,
   type DresserParameters,
   type DresserStyle,
@@ -71,9 +72,10 @@ function assertHealthyDresser(
 }
 
 describe('Prop Family: furniture.dresser', () => {
-  it('supports all 3 drawer architectures, 2 bases, 3 handle styles, and an articulated top drawer', () => {
-    const styles: readonly DresserStyle[] = ['single-column', 'double-column', 'split-top'];
-    const bases: readonly DresserBaseStyle[] = ['tapered-legs', 'recessed-plinth'];
+  it('supports all 4 drawer architectures, 4 bases, 3 drawer front styles, 3 handle styles, crown molding, vanity mirror, and articulated top drawer', () => {
+    const styles: readonly DresserStyle[] = ['single-column', 'double-column', 'split-top', 'triple-column'];
+    const bases: readonly DresserBaseStyle[] = ['tapered-legs', 'recessed-plinth', 'bun-feet', 'metal-sled'];
+    const fronts: readonly DresserDrawerFrontStyle[] = ['flat', 'shaker-framed', 'fluted'];
     const handles: readonly DresserHandleStyle[] = ['knob', 'bar', 'recessed'];
 
     for (const dresserStyle of styles) {
@@ -81,15 +83,26 @@ describe('Prop Family: furniture.dresser', () => {
         assertHealthyDresser({
           dresserStyle,
           baseStyle,
+          widthMeters: dresserStyle === 'triple-column' ? 1.65 : 1.15,
           legHeightMeters: baseStyle === 'recessed-plinth' ? 0.08 : 0.14,
-          drawerCount: dresserStyle === 'double-column' ? 6 : 4,
+          drawerCount: dresserStyle === 'triple-column' || dresserStyle === 'double-column' ? 6 : 4,
+          drawerOpenRatio: 0.25,
         });
       }
+    }
+
+    for (const drawerFrontStyle of fronts) {
+      assertHealthyDresser({ drawerFrontStyle, drawerCount: 4, hasCrownMolding: true });
     }
 
     for (const handleStyle of handles) {
       assertHealthyDresser({ handleStyle, drawerCount: 4 });
     }
+
+    const noMirror = assertHealthyDresser({ heightMeters: 0.86, hasMirror: false });
+    const withMirror = assertHealthyDresser({ heightMeters: 0.86, hasMirror: true });
+    assert.ok(withMirror.parts.some((p) => p.partId === 'dresser-mirror-glass'));
+    assert.ok(withMirror.metadata.bounds.max[1] > noMirror.metadata.bounds.max[1] + 0.55);
 
     const closed = assertHealthyDresser({ drawerOpenRatio: 0 });
     const opened = assertHealthyDresser({ drawerOpenRatio: 0.6 });
@@ -99,8 +112,8 @@ describe('Prop Family: furniture.dresser', () => {
     );
   });
 
-  it('validates and generates all 8 official dresser presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(DRESSER_PRESETS.length, 8);
+  it('validates and generates all 10 official dresser presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(DRESSER_PRESETS.length, 10);
     assert.equal(DRESSER_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of DRESSER_PRESETS) {
@@ -173,15 +186,36 @@ describe('Prop Family: furniture.dresser', () => {
       [],
       'minimum width must stay usable for the double column layout',
     );
+
+    const nonTripleDrawers = validateDresserSemantics({
+      ...DRESSER_DEFAULT_PARAMETERS,
+      dresserStyle: 'triple-column',
+      widthMeters: 1.6,
+      drawerCount: 5,
+    });
+    assert.ok(nonTripleDrawers.some((d) => d.code === 'DRESSER_TRIPLE_COLUMN_DRAWERS'));
+
+    const tallMirrorDresser = validateDresserSemantics({
+      ...DRESSER_DEFAULT_PARAMETERS,
+      heightMeters: 1.24,
+      hasMirror: true,
+    });
+    assert.ok(tallMirrorDresser.some((d) => d.code === 'DRESSER_MIRROR_TOO_TALL_DRESSER'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within medium budgets', () => {
     const styles: readonly ArtisticStyleId[] = ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1'];
     for (const style of styles) {
       const params: Partial<DresserParameters> = {
-        dresserStyle: 'double-column',
+        dresserStyle: 'triple-column',
+        baseStyle: 'metal-sled',
+        drawerFrontStyle: 'fluted',
+        widthMeters: 1.68,
+        heightMeters: 0.88,
         drawerCount: 6,
         handleStyle: 'bar',
+        hasMirror: true,
+        hasCrownMolding: true,
         drawerOpenRatio: 0.3,
       };
       const lod0 = assertHealthyDresser(params, { style, lod: 0 });

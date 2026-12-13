@@ -71,8 +71,8 @@ function assertHealthyCounter(
 }
 
 describe('Prop Family: furniture.counter', () => {
-  it('supports all 4 counter architectures, 4 front panel styles, foot rail, and L-corner geometry', () => {
-    const styles: readonly CounterStyle[] = ['kitchen', 'bar', 'reception', 'l-corner'];
+  it('supports all 5 counter architectures, 4 front panel styles, foot rail, rear drawer bank, sneeze guard, and L-corner geometry', () => {
+    const styles: readonly CounterStyle[] = ['kitchen', 'bar', 'reception', 'l-corner', 'waterfall-island'];
     const fronts: readonly CounterFrontStyle[] = ['paneled', 'slatted', 'fluted', 'smooth'];
 
     for (const counterStyle of styles) {
@@ -82,10 +82,23 @@ describe('Prop Family: furniture.counter', () => {
           frontStyle,
           heightMeters: counterStyle === 'reception' ? 1.08 : 0.94,
           returnLengthMeters: 1.35,
+          shelfCount: 1,
           hasFootRail: counterStyle !== 'reception',
+          hasDrawerBank: counterStyle === 'waterfall-island' || counterStyle === 'bar',
+          hasSneezeGuard: counterStyle === 'bar',
         });
       }
     }
+
+    const withSneeze = assertHealthyCounter({
+      counterStyle: 'bar',
+      hasDrawerBank: true,
+      hasSneezeGuard: true,
+      shelfCount: 1,
+      heightMeters: 1.02,
+    });
+    assert.ok(withSneeze.parts.some((p) => p.partId === 'counter-sneeze-glass'));
+    assert.ok(withSneeze.metadata.supportSurfaces.some((s) => s.id === 'sneeze-shelf'));
 
     const straight = assertHealthyCounter({ counterStyle: 'kitchen', depthMeters: 0.65 });
     const corner = assertHealthyCounter({
@@ -99,8 +112,8 @@ describe('Prop Family: furniture.counter', () => {
     );
   });
 
-  it('validates and generates all 8 official counter presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(COUNTER_PRESETS.length, 8);
+  it('validates and generates all 10 official counter presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(COUNTER_PRESETS.length, 10);
     assert.equal(COUNTER_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of COUNTER_PRESETS) {
@@ -158,15 +171,26 @@ describe('Prop Family: furniture.counter', () => {
       shelfCount: 3,
     });
     assert.ok(crampedShelves.some((d) => d.code === 'COUNTER_SHELVES_TOO_CRAMPED'));
+
+    const sneezeReception = validateCounterSemantics({
+      ...COUNTER_DEFAULT_PARAMETERS,
+      counterStyle: 'reception',
+      heightMeters: 1.08,
+      hasSneezeGuard: true,
+    });
+    assert.ok(sneezeReception.some((d) => d.code === 'COUNTER_SNEEZE_GUARD_RECEPTION_CONFLICT'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within medium budgets', () => {
     const styles: readonly ArtisticStyleId[] = ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1'];
     for (const style of styles) {
       const params: Partial<CounterParameters> = {
-        counterStyle: 'bar',
+        counterStyle: 'waterfall-island',
         frontStyle: 'fluted',
         hasFootRail: true,
+        hasDrawerBank: true,
+        hasSneezeGuard: true,
+        shelfCount: 1,
         heightMeters: 1.04,
       };
       const lod0 = assertHealthyCounter(params, { style, lod: 0 });

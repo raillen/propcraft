@@ -32,7 +32,7 @@ import {
   readComponentParamNumber,
   resolveDesignSlotOverride,
 } from '../../shared/material-resolver';
-import { buildStrutMesh, buildTaperedPostMesh } from '../../shared/panel';
+import { buildExtrudedPanelMesh, buildStrutMesh, buildTaperedPostMesh } from '../../shared/panel';
 import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
@@ -73,6 +73,137 @@ function sampleCubicBezierYZ(
     out.push([0, y, z]);
   }
   return out;
+}
+
+function buildWeightedFloorBaseMeshes(options: {
+  readonly baseShape: FloorLampParameters['baseShape'];
+  readonly baseR: number;
+  readonly discH: number;
+  readonly centerZ: number;
+  readonly radialSegs: number;
+  readonly lod: 0 | 1 | 2;
+  readonly style: AssetRecipe<FloorLampParameters>['artisticStyle'];
+}): { readonly baseParts: MeshData[]; readonly hardwareParts: MeshData[] } {
+  const { baseShape, baseR, discH, centerZ, radialSegs, lod, style } = options;
+  const baseParts: MeshData[] = [];
+  const hardwareParts: MeshData[] = [];
+
+  if (baseShape === 'square-plinth') {
+    const plinthW = baseR * 1.88;
+    const step1H = discH * 0.72;
+    const step2H = discH * 0.34;
+    baseParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: plinthW,
+          depthMeters: plinthW,
+          thicknessMeters: step1H,
+          shape: 'rounded-rectangle',
+          cornerRadiusMeters: 0.012,
+          bevelMeters: 0.004,
+          lod: lod === 2 ? 2 : 1,
+          style,
+          yBottomMeters: 0,
+        }),
+        0,
+        0,
+        centerZ,
+      ),
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: plinthW * 0.74,
+          depthMeters: plinthW * 0.74,
+          thicknessMeters: step2H,
+          shape: 'rounded-rectangle',
+          cornerRadiusMeters: 0.01,
+          bevelMeters: 0.003,
+          lod: 2,
+          style,
+          yBottomMeters: step1H - 0.002,
+        }),
+        0,
+        0,
+        centerZ,
+      ),
+    );
+  } else if (baseShape === 'four-star') {
+    const hubH = Math.max(0.052, discH * 1.2);
+    baseParts.push(
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: 0.018, radius: 0.044 },
+            { y: hubH, radius: 0.032 },
+          ],
+          radialSegments: lod === 2 ? 6 : 10,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        0,
+        centerZ,
+      ),
+    );
+    for (let i = 0; i < 4; i += 1) {
+      const ang = (i * Math.PI) * 0.5;
+      const gx = Math.cos(ang) * baseR;
+      const gz = centerZ + Math.sin(ang) * baseR;
+      baseParts.push(
+        buildTaperedPostMesh({
+          bottomCenterX: gx,
+          bottomCenterZ: gz,
+          topCenterX: Math.cos(ang) * 0.032,
+          topCenterZ: centerZ + Math.sin(ang) * 0.032,
+          yBottomMeters: 0.01,
+          heightMeters: hubH - 0.02,
+          bottomWidthMeters: 0.022,
+          bottomDepthMeters: 0.022,
+          topWidthMeters: 0.03,
+          topDepthMeters: 0.03,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
+      hardwareParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.016 },
+              { y: 0.014, radius: 0.013 },
+            ],
+            radialSegments: lod === 2 ? 5 : 8,
+            capBottom: true,
+            capTop: true,
+          }),
+          gx,
+          0,
+          gz,
+        ),
+      );
+    }
+  } else {
+    baseParts.push(
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: 0, radius: baseR },
+            { y: discH * 0.45, radius: baseR * 0.97 },
+            { y: discH * 0.82, radius: baseR * 0.78 },
+            { y: discH, radius: baseR * 0.3 },
+          ],
+          radialSegments: radialSegs,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        0,
+        centerZ,
+      ),
+    );
+  }
+
+  return { baseParts, hardwareParts };
 }
 
 export function generateFloorLampAsset(
@@ -325,24 +456,17 @@ export function generateFloorLampAsset(
     baseTopY = plinthH;
     footprintR = baseR;
 
-    // Weighted cylindrical marble/metal counterweight plinth strictly at Y = 0
-    baseParts.push(
-      translateMesh(
-        buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: baseR },
-            { y: plinthH * 0.88, radius: baseR * 0.99 },
-            { y: plinthH, radius: baseR * 0.9 },
-          ],
-          radialSegments: radialSegs,
-          capBottom: true,
-          capTop: true,
-        }),
-        0,
-        0,
-        baseCenterZ,
-      ),
-    );
+    const arcBase = buildWeightedFloorBaseMeshes({
+      baseShape: params.baseShape,
+      baseR,
+      discH: plinthH,
+      centerZ: baseCenterZ,
+      radialSegs,
+      lod,
+      style,
+    });
+    baseParts.push(...arcBase.baseParts);
+    hardwareParts.push(...arcBase.hardwareParts);
     // Socket collar exiting counterweight plinth
     hardwareParts.push(
       translateMesh(
@@ -544,6 +668,182 @@ export function generateFloorLampAsset(
         0,
       ),
     );
+  } else if (params.lampStyle === 'pharmacy') {
+    const reach = params.arcReachMeters;
+    baseCenterZ = -reach * 0.26;
+    const headZ = baseCenterZ + reach;
+    const discH = 0.044;
+    baseTopY = discH;
+    footprintR = baseR;
+
+    const pharmBase = buildWeightedFloorBaseMeshes({
+      baseShape: params.baseShape,
+      baseR,
+      discH,
+      centerZ: baseCenterZ,
+      radialSegs,
+      lod,
+      style,
+    });
+    baseParts.push(...pharmBase.baseParts);
+    hardwareParts.push(...pharmBase.hardwareParts);
+
+    const headY = Math.max(discH + shadeH + 0.35, totalH - shadeH * 0.68);
+    const arcEndLocalY = params.shadeShape === 'dome' ? shadeH * 0.57 : shadeH * 0.52;
+    headPivot = [0, headY, headZ];
+    headSwivelOriginLocalY = arcEndLocalY;
+    headPitchRad = -degreesToRadians(params.headTiltDegrees ?? 0);
+
+    const elbowY = Math.min(totalH - 0.02, headY + arcEndLocalY + 0.14);
+    collarPos = [0, discH + (elbowY - discH) * 0.52, baseCenterZ];
+
+    // Vertical lower + upper telescoping stem column aligned to baseCenterZ
+    stemParts.push(
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: discH * 0.85, radius: 0.022 },
+            { y: collarPos[1], radius: 0.016 },
+            { y: collarPos[1] + 0.03, radius: 0.012 },
+            { y: elbowY - 0.01, radius: 0.012 },
+          ],
+          radialSegments: lod === 2 ? 6 : 10,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        0,
+        baseCenterZ,
+      ),
+    );
+    // Locking telescoping clutch collar & upper elbow joint
+    hardwareParts.push(
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -0.022, radius: 0.019 },
+            { y: 0.022, radius: 0.019 },
+          ],
+          radialSegments: lod === 2 ? 6 : 10,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        collarPos[1],
+        baseCenterZ,
+      ),
+      translateMesh(
+        rotateMeshEulerXYZ(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: -0.02, radius: 0.016 },
+              { y: 0.02, radius: 0.016 },
+            ],
+            radialSegments: lod === 2 ? 6 : 8,
+            capBottom: true,
+            capTop: true,
+          }),
+          0,
+          0,
+          Math.PI * 0.5,
+        ),
+        0,
+        elbowY,
+        baseCenterZ,
+      ),
+    );
+    // Cantilevered gooseneck arm descending slightly to the swiveling task head
+    const armSegs = lod === 2 ? 4 : 6;
+    const armPath = sampleCubicBezierYZ(
+      [elbowY, baseCenterZ],
+      [elbowY + 0.035, baseCenterZ + reach * 0.32],
+      [headY + arcEndLocalY + 0.075, headZ - reach * 0.14],
+      [headY + arcEndLocalY, headZ],
+      armSegs,
+    );
+    stemParts.push(
+      buildSweepTubeMesh({
+        path: armPath,
+        radiusXMeters: 0.011,
+        capEnds: true,
+        lod: lod === 2 ? 2 : 1,
+        style,
+      }),
+    );
+    if (lod < 2) {
+      hardwareParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: -0.018, radius: 0.013 },
+                { y: 0.018, radius: 0.013 },
+              ],
+              radialSegments: 8,
+              capBottom: true,
+              capTop: true,
+            }),
+            0,
+            0,
+            Math.PI * 0.5,
+          ),
+          0,
+          headY + arcEndLocalY,
+          headZ,
+        ),
+      );
+    }
+  } else if (params.lampStyle === 'tree-multi') {
+    const discH = 0.044;
+    baseTopY = discH;
+    footprintR = baseR;
+
+    const treeBase = buildWeightedFloorBaseMeshes({
+      baseShape: params.baseShape,
+      baseR,
+      discH,
+      centerZ: 0,
+      radialSegs,
+      lod,
+      style,
+    });
+    baseParts.push(...treeBase.baseParts);
+    hardwareParts.push(...treeBase.hardwareParts);
+
+    const hubY = totalH * 0.52;
+    collarPos = [0, hubY, 0];
+    headPivot = [0, totalH - shadeH * 0.5, 0];
+
+    // Central vertical trunk rising to 3-branch splitter manifold
+    stemParts.push(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: discH * 0.85, radius: 0.026 },
+          { y: hubY - 0.02, radius: 0.018 },
+          { y: hubY + 0.04, radius: 0.016 },
+        ],
+        radialSegments: lod === 2 ? 6 : 10,
+        capBottom: true,
+        capTop: true,
+      }),
+    );
+    hardwareParts.push(
+      translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -0.025, radius: 0.026 },
+            { y: 0.018, radius: 0.032 },
+            { y: 0.052, radius: 0.022 },
+          ],
+          radialSegments: lod === 2 ? 6 : 10,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        hubY,
+        0,
+      ),
+    );
   } else {
     // Classic Column or Uplight Torchiere
     const isTorchiere = params.lampStyle === 'torchiere';
@@ -551,20 +851,17 @@ export function generateFloorLampAsset(
     baseTopY = discH;
     footprintR = baseR;
 
-    // Stepped spun weighted disc base strictly grounded at Y = 0
-    baseParts.push(
-      buildRevolutionSurfaceMesh({
-        profile: [
-          { y: 0, radius: baseR },
-          { y: discH * 0.45, radius: baseR * 0.97 },
-          { y: discH * 0.82, radius: baseR * 0.78 },
-          { y: discH, radius: baseR * 0.3 },
-        ],
-        radialSegments: radialSegs,
-        capBottom: true,
-        capTop: true,
-      }),
-    );
+    const colBase = buildWeightedFloorBaseMeshes({
+      baseShape: params.baseShape,
+      baseR,
+      discH,
+      centerZ: 0,
+      radialSegs,
+      lod,
+      style,
+    });
+    baseParts.push(...colBase.baseParts);
+    hardwareParts.push(...colBase.hardwareParts);
 
     headPivot = [0, totalH - shadeH * 0.5, 0];
     const stemTopY =
@@ -640,9 +937,11 @@ export function generateFloorLampAsset(
   }
 
   // 2. Hollow Shade Profile + Physical 3-Spoke Metallic Spider Wire Fitter
+  const isTreeMulti = params.lampStyle === 'tree-multi';
   const shadeWall = 0.006;
   let localShade: MeshData;
-  const isArcHanging = params.lampStyle === 'arc';
+  const isArcHanging =
+    params.lampStyle === 'arc' || params.lampStyle === 'pharmacy' || isTreeMulti;
   const isUplight = params.shadeShape === 'uplight-bowl';
   const bulbOrientation: 'up' | 'down' = isArcHanging ? 'down' : 'up';
 
@@ -650,7 +949,9 @@ export function generateFloorLampAsset(
   let bulbSocketLocalY = isArcHanging ? shadeH * 0.34 : -shadeH * 0.34 + 0.048;
 
   if (params.shadeShape === 'uplight-bowl') {
-    const bowlSegs = Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
+    const bowlSegs = isTreeMulti
+      ? (lod === 2 ? 5 : lod === 1 ? 8 : 10)
+      : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
     const neckR = Math.max(0.03, shadeR * 0.24);
     const outerWall = buildRevolutionSurfaceMesh({
       profile: [
@@ -703,8 +1004,12 @@ export function generateFloorLampAsset(
       );
     }
   } else if (params.shadeShape === 'dome') {
-    const domeSegs = lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
-    const latRings = lod === 2 ? 3 : lod === 1 ? 6 : 8;
+    const domeSegs = isTreeMulti
+      ? (lod === 2 ? 5 : lod === 1 ? 8 : 10)
+      : lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
+    const latRings = isTreeMulti
+      ? (lod === 2 ? 2 : lod === 1 ? 3 : 4)
+      : lod === 2 ? 3 : lod === 1 ? 6 : 8;
     const baseY = -shadeH * 0.42;
     const outerProfile: { y: number; radius: number }[] = [];
     const innerProfile: { y: number; radius: number }[] = [];
@@ -767,7 +1072,9 @@ export function generateFloorLampAsset(
       );
     }
   } else if (params.shadeShape === 'cone') {
-    const coneSegs = lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
+    const coneSegs = isTreeMulti
+      ? (lod === 2 ? 5 : lod === 1 ? 8 : 10)
+      : lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
     const topR = Math.max(0.048, shadeR * 0.48);
     const innerTopR = Math.max(0.024, topR - shadeWall);
     const innerBotR = Math.max(0.028, shadeR - shadeWall);
@@ -807,26 +1114,30 @@ export function generateFloorLampAsset(
     localShade = mergeMeshes([outerWall, innerWall, topRim, botRim]);
 
     // Physical 3-spoke metallic spider wire fitter firmly anchoring the cone shade to the socket collar!
-    const spiderY = isArcHanging ? shadeH * 0.4 : -shadeH * 0.34 + 0.018;
-    const spiderOuterY = isArcHanging ? shadeH * 0.4 : Math.min(shadeH * 0.2, spiderY + 0.015);
-    const frac = Math.max(0, Math.min(1, (spiderOuterY + shadeH * 0.5) / Math.max(0.01, shadeH)));
-    const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
-    localHeadHardwareParts.push(
-      buildShadeSpiderFitterMesh({
-        innerYMeters: spiderY,
-        outerYMeters: spiderOuterY,
-        innerCollarRadiusMeters: 0.025,
-        outerRimRadiusMeters: innerRAtSpider,
-        wireRadiusMeters: 0.003,
-        spokeCount: 3,
-        includeOuterHoop: true,
-        lod,
-        style,
-      }),
-    );
+    if (!isTreeMulti) {
+      const spiderY = isArcHanging ? shadeH * 0.4 : -shadeH * 0.34 + 0.018;
+      const spiderOuterY = isArcHanging ? shadeH * 0.4 : Math.min(shadeH * 0.2, spiderY + 0.015);
+      const frac = Math.max(0, Math.min(1, (spiderOuterY + shadeH * 0.5) / Math.max(0.01, shadeH)));
+      const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
+      localHeadHardwareParts.push(
+        buildShadeSpiderFitterMesh({
+          innerYMeters: spiderY,
+          outerYMeters: spiderOuterY,
+          innerCollarRadiusMeters: 0.025,
+          outerRimRadiusMeters: innerRAtSpider,
+          wireRadiusMeters: 0.003,
+          spokeCount: 3,
+          includeOuterHoop: true,
+          lod,
+          style,
+        }),
+      );
+    }
   } else {
     // Linen / Metal Drum Cylinder
-    const drumSegs = lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
+    const drumSegs = isTreeMulti
+      ? (lod === 2 ? 5 : lod === 1 ? 8 : 10)
+      : lod === 2 ? 6 : Math.max(10, Math.round(resolveCurveSegments(20, lod, style, 10)));
     const topR = shadeR * 0.96;
     const innerTopR = Math.max(0.025, topR - shadeWall);
     const innerBotR = Math.max(0.025, shadeR - shadeWall);
@@ -866,39 +1177,25 @@ export function generateFloorLampAsset(
     localShade = mergeMeshes([outerWall, innerWall, topRim, botRim]);
 
     // Physical 3-spoke metallic spider wire fitter anchoring the drum shade cleanly to the central socket!
-    const spiderY = isArcHanging ? shadeH * 0.4 : -shadeH * 0.34 + 0.018;
-    const frac = Math.max(0, Math.min(1, (spiderY + shadeH * 0.5) / Math.max(0.01, shadeH)));
-    const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
-    localHeadHardwareParts.push(
-      buildShadeSpiderFitterMesh({
-        innerYMeters: spiderY,
-        outerYMeters: spiderY,
-        innerCollarRadiusMeters: 0.025,
-        outerRimRadiusMeters: innerRAtSpider,
-        wireRadiusMeters: 0.003,
-        spokeCount: 3,
-        includeOuterHoop: true,
-        lod,
-        style,
-      }),
-    );
-  }
-
-  const placeInHeadSpace = (mesh: MeshData): MeshData => {
-    if (Math.abs(headPitchRad) < 1e-5) {
-      return translateMesh(mesh, headPivot[0], headPivot[1], headPivot[2]);
+    if (!isTreeMulti) {
+      const spiderY = isArcHanging ? shadeH * 0.4 : -shadeH * 0.34 + 0.018;
+      const frac = Math.max(0, Math.min(1, (spiderY + shadeH * 0.5) / Math.max(0.01, shadeH)));
+      const innerRAtSpider = innerBotR + (innerTopR - innerBotR) * frac;
+      localHeadHardwareParts.push(
+        buildShadeSpiderFitterMesh({
+          innerYMeters: spiderY,
+          outerYMeters: spiderY,
+          innerCollarRadiusMeters: 0.025,
+          outerRimRadiusMeters: innerRAtSpider,
+          wireRadiusMeters: 0.003,
+          spokeCount: 3,
+          includeOuterHoop: true,
+          lod,
+          style,
+        }),
+      );
     }
-    const shifted = translateMesh(mesh, 0, -headSwivelOriginLocalY, 0);
-    const rotated = rotateMeshEulerXYZ(shifted, headPitchRad, 0, 0);
-    return translateMesh(
-      rotated,
-      headPivot[0],
-      headPivot[1] + headSwivelOriginLocalY,
-      headPivot[2],
-    );
-  };
-
-  const placedShade = placeInHeadSpace(localShade);
+  }
 
   // 3. Correctly Oriented Emissive Bulb / Edison Caged Tube
   const uprightDomeHeadroom =
@@ -913,7 +1210,7 @@ export function generateFloorLampAsset(
   let bulbLocalY =
     bulbSocketLocalY + (bulbOrientation === 'up' ? bulbR * 1.4 : -bulbR * 1.4);
 
-  if (designStyle === 'steampunk' && lod < 2) {
+  if (designStyle === 'steampunk' && lod < 2 && !isTreeMulti) {
     const edisonH = Math.min(shadeH * 0.58, 0.1, uprightDomeHeadroom * 0.85);
     const edison = buildEdisonFilamentTubeMesh({
       radiusMeters: Math.max(0.016, bulbR * 0.68),
@@ -933,12 +1230,14 @@ export function generateFloorLampAsset(
     localBulbMesh = translateMesh(orientGlow, 0, bulbSocketLocalY, 0);
     bulbLocalY = bulbSocketLocalY + (bulbOrientation === 'up' ? edisonH * 0.55 : -edisonH * 0.55);
   } else {
-    const bulbSegs = lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(12, lod, style, 8)));
+    const bulbSegs = isTreeMulti
+      ? (lod === 2 ? 4 : 6)
+      : lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(12, lod, style, 8)));
     const bulb = buildLightBulbMesh({
       radiusMeters: bulbR,
       orientation: bulbOrientation,
       radialSegments: bulbSegs,
-      lod,
+      lod: isTreeMulti ? 2 : lod,
     });
     if (lod < 2) {
       localHeadHardwareParts.push(translateMesh(bulb.screwBaseMesh, 0, bulbSocketLocalY, 0));
@@ -946,10 +1245,95 @@ export function generateFloorLampAsset(
     localBulbMesh = translateMesh(bulb.glassBulbMesh, 0, bulbSocketLocalY, 0);
   }
 
-  for (const part of localHeadHardwareParts) {
-    hardwareParts.push(placeInHeadSpace(part));
+  let placedShade: MeshData;
+  let bulbMesh: MeshData;
+
+  if (isTreeMulti) {
+    const hubY = totalH * 0.52;
+    const branchR = Math.max(0.2, shadeR * 1.48);
+    const heights = [totalH * 0.82, totalH * 0.91, totalH * 1.0] as const;
+    const angles = [-Math.PI * 0.5, -Math.PI * 0.5 + (Math.PI * 2) / 3, -Math.PI * 0.5 + (Math.PI * 4) / 3] as const;
+    const branchTilt = degreesToRadians(24);
+    const headAnchorY = params.shadeShape === 'dome' ? shadeH * 0.56 : shadeH * 0.5;
+    const allShades: MeshData[] = [];
+    const allBulbs: MeshData[] = [];
+    const branchSegs = lod === 2 ? 3 : 5;
+
+    for (let b = 0; b < 3; b += 1) {
+      const ang = angles[b] ?? 0;
+      const topY = heights[b] ?? totalH;
+      const hY = topY - shadeH * 0.56;
+      const socketTopLocal = translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -0.022, radius: 0.015 },
+            { y: 0.016, radius: 0.018 },
+            { y: 0.036, radius: 0.013 },
+          ],
+          radialSegments: lod === 2 ? 5 : 8,
+          capBottom: true,
+          capTop: true,
+        }),
+        0,
+        headAnchorY - 0.012,
+        0,
+      );
+      const branchShiftedParts = (m: MeshData): MeshData => {
+        const tilted = rotateMeshEulerXYZ(
+          translateMesh(m, 0, -headAnchorY, 0),
+          -branchTilt,
+          0,
+          0,
+        );
+        const placedZ = translateMesh(tilted, 0, hY + headAnchorY, branchR);
+        return rotateMeshEulerXYZ(placedZ, 0, ang, 0);
+      };
+
+      const yzPath = sampleCubicBezierYZ(
+        [hubY + 0.03, 0],
+        [hubY + (hY - hubY) * 0.62, branchR * 0.28],
+        [hY + headAnchorY + 0.14, branchR * 0.78],
+        [hY + headAnchorY + 0.025, branchR],
+        branchSegs,
+      );
+      const localTube = buildSweepTubeMesh({
+        path: yzPath,
+        radiusXMeters: 0.01,
+        capEnds: true,
+        lod: 2,
+        style,
+      });
+      stemParts.push(rotateMeshEulerXYZ(localTube, 0, ang, 0));
+      allShades.push(branchShiftedParts(localShade));
+      allBulbs.push(branchShiftedParts(localBulbMesh));
+      hardwareParts.push(branchShiftedParts(socketTopLocal));
+      for (const hw of localHeadHardwareParts) {
+        hardwareParts.push(branchShiftedParts(hw));
+      }
+    }
+    placedShade = mergeMeshes(allShades);
+    bulbMesh = mergeMeshes(allBulbs);
+  } else {
+    const placeInHeadSpace = (mesh: MeshData): MeshData => {
+      if (Math.abs(headPitchRad) < 1e-5) {
+        return translateMesh(mesh, headPivot[0], headPivot[1], headPivot[2]);
+      }
+      const shifted = translateMesh(mesh, 0, -headSwivelOriginLocalY, 0);
+      const rotated = rotateMeshEulerXYZ(shifted, headPitchRad, 0, 0);
+      return translateMesh(
+        rotated,
+        headPivot[0],
+        headPivot[1] + headSwivelOriginLocalY,
+        headPivot[2],
+      );
+    };
+
+    placedShade = placeInHeadSpace(localShade);
+    for (const part of localHeadHardwareParts) {
+      hardwareParts.push(placeInHeadSpace(part));
+    }
+    bulbMesh = placeInHeadSpace(localBulbMesh);
   }
-  const bulbMesh = placeInHeadSpace(localBulbMesh);
 
   // 4. V2 Design Style Modular Components (compact lod: 1 for <= 4,000 tris simple budget!)
   const lightStripEnabled = isComponentInstanceEnabled(

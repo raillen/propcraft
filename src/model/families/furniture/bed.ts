@@ -15,8 +15,14 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const BED_GENERATOR_ID = 'furniture.bed';
 export const BED_GENERATOR_VERSION = 1;
 
-export type BedLayout = 'single' | 'double' | 'bunk' | 'platform';
-export type BedHeadboardStyle = 'panel' | 'slatted' | 'upholstered' | 'iron-bars' | 'none';
+export type BedLayout = 'single' | 'double' | 'bunk' | 'platform' | 'canopy';
+export type BedHeadboardStyle =
+  | 'panel'
+  | 'slatted'
+  | 'upholstered'
+  | 'winged-upholstered'
+  | 'iron-bars'
+  | 'none';
 
 export interface BedParameters extends ParameterRecord {
   readonly bedLayout: BedLayout;
@@ -28,7 +34,9 @@ export interface BedParameters extends ParameterRecord {
   readonly mattressThicknessMeters: number;
   readonly headboardHeightMeters: number;
   readonly bunkHeightMeters: number;
+  readonly canopyHeightMeters: number;
   readonly hasFootboard: boolean;
+  readonly hasStorageDrawers: boolean;
   readonly pillowCount: number;
   readonly hasBlanket: boolean;
   readonly frameMaterial: MaterialPresetId;
@@ -82,13 +90,14 @@ export const BED_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'bedLayout',
     type: 'enum',
     label: 'Bed Layout',
-    description: 'Structural bed configuration: single, double/queen, two-tier bunk with ladder, or low platform.',
+    description: 'Structural bed configuration: single, double/queen, two-tier bunk with ladder, low platform, or four-poster canopy.',
     defaultValue: 'double',
     choices: [
-      { value: 'double', label: 'Double / Queen', weight: 3.4 },
-      { value: 'single', label: 'Single / Twin', weight: 2.4 },
-      { value: 'platform', label: 'Low Platform', weight: 2.2 },
-      { value: 'bunk', label: 'Two-Tier Bunk', weight: 1.6 },
+      { value: 'double', label: 'Double / Queen', weight: 3.2 },
+      { value: 'single', label: 'Single / Twin', weight: 2.2 },
+      { value: 'platform', label: 'Low Platform', weight: 2.0 },
+      { value: 'bunk', label: 'Two-Tier Bunk', weight: 1.4 },
+      { value: 'canopy', label: 'Four-Poster Canopy', weight: 1.4 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -102,11 +111,12 @@ export const BED_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Back headboard architectural treatment at the head of the bed (-Z).',
     defaultValue: 'panel',
     choices: [
-      { value: 'panel', label: 'Solid Panel', weight: 3.0 },
-      { value: 'slatted', label: 'Vertical Slatted', weight: 2.4 },
-      { value: 'upholstered', label: 'Upholstered Tufted', weight: 2.4 },
-      { value: 'iron-bars', label: 'Iron Spindle Bars', weight: 1.8 },
-      { value: 'none', label: 'No Headboard', weight: 0.9 },
+      { value: 'panel', label: 'Solid Panel', weight: 2.8 },
+      { value: 'slatted', label: 'Vertical Slatted', weight: 2.2 },
+      { value: 'upholstered', label: 'Upholstered Tufted', weight: 2.2 },
+      { value: 'winged-upholstered', label: 'Winged Upholstered', weight: 1.6 },
+      { value: 'iron-bars', label: 'Iron Spindle Bars', weight: 1.6 },
+      { value: 'none', label: 'No Headboard', weight: 0.8 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -227,6 +237,23 @@ export const BED_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'structure',
   },
   {
+    key: 'canopyHeightMeters',
+    type: 'float',
+    label: 'Canopy Frame Height',
+    description: 'Total height of the four corner posts and overhead perimeter cornice rails for canopy beds.',
+    unit: 'm',
+    min: 1.88,
+    max: 2.28,
+    step: 0.02,
+    defaultValue: 2.08,
+    group: 'structure',
+    visibleWhen: (p) => p['bedLayout'] === 'canopy',
+    affects: 'geometry',
+    randomPolicy: 'triangular',
+    dependencies: ['bedLayout', 'bedHeightMeters', 'mattressThicknessMeters'],
+    subSeedComponent: 'structure',
+  },
+  {
     key: 'hasFootboard',
     type: 'bool',
     label: 'Footboard',
@@ -237,6 +264,20 @@ export const BED_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     visibleWhen: (p) => p['bedLayout'] !== 'platform',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasStorageDrawers',
+    type: 'bool',
+    label: 'Under-Bed Storage Drawers',
+    description: 'Adds built-in sliding storage drawers along the left and right sides beneath the mattress deck.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    visibleWhen: (p) => p['bedLayout'] !== 'platform' && p['bedLayout'] !== 'bunk',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['bedLayout', 'bedHeightMeters', 'legHeightMeters'],
     subSeedComponent: 'details',
   },
   {
@@ -442,7 +483,9 @@ export const BED_DEFAULT_PARAMETERS: BedParameters = {
   mattressThicknessMeters: 0.22,
   headboardHeightMeters: 1.08,
   bunkHeightMeters: 1.38,
+  canopyHeightMeters: 2.08,
   hasFootboard: false,
+  hasStorageDrawers: false,
   pillowCount: 2,
   hasBlanket: true,
   frameMaterial: 'wood-light',
@@ -744,6 +787,77 @@ export const BED_PRESETS: readonly BedPresetDefinition[] = [
       colorVariation: 0.06,
     },
   },
+  {
+    id: 'four-poster-canopy-walnut',
+    name: 'Cama Dossel Quatro Colunas Nogueira',
+    description: 'Cama de casal dossel em nogueira escura com quatro colunas altas, sanca superior em esquadro e enxoval em linho verde-musgo.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'bed-four-poster-canopy',
+    parameters: {
+      bedLayout: 'canopy',
+      headboardStyle: 'panel',
+      widthMeters: 1.65,
+      lengthMeters: 2.1,
+      bedHeightMeters: 0.36,
+      legHeightMeters: 0.16,
+      mattressThicknessMeters: 0.22,
+      headboardHeightMeters: 1.12,
+      canopyHeightMeters: 2.12,
+      hasFootboard: false,
+      hasStorageDrawers: false,
+      pillowCount: 2,
+      hasBlanket: true,
+      frameMaterial: 'wood-dark',
+      frameColor: '#523522',
+      mattressMaterial: 'fabric-woven',
+      mattressColor: '#ede8de',
+      beddingMaterial: 'fabric-woven',
+      beddingColor: '#4c5d4f',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c49844',
+      roughness: 0.48,
+      textureScale: 1.3,
+      finish: 'satin',
+      wearRatio: 0.06,
+      colorVariation: 0.05,
+    },
+  },
+  {
+    id: 'storage-winged-linen',
+    name: 'Cama Casal Baú & Cabeceira Winged',
+    description: 'Cama estofada em linho natural com cabeceira envolvente com abas laterais, gavetões inferiores embutidos e manta terracota.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'bed-storage-winged-linen',
+    parameters: {
+      bedLayout: 'double',
+      headboardStyle: 'winged-upholstered',
+      widthMeters: 1.65,
+      lengthMeters: 2.08,
+      bedHeightMeters: 0.42,
+      legHeightMeters: 0.1,
+      mattressThicknessMeters: 0.22,
+      headboardHeightMeters: 1.18,
+      hasFootboard: false,
+      hasStorageDrawers: true,
+      pillowCount: 4,
+      hasBlanket: true,
+      frameMaterial: 'fabric-woven',
+      frameColor: '#7c6550',
+      mattressMaterial: 'fabric-woven',
+      mattressColor: '#f1ede4',
+      beddingMaterial: 'fabric-woven',
+      beddingColor: '#9e533e',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#9aa3ad',
+      roughness: 0.8,
+      textureScale: 1.6,
+      finish: 'matte',
+      wearRatio: 0.04,
+      colorVariation: 0.04,
+    },
+  },
 ] as const;
 
 export function createDefaultBedRecipe(
@@ -773,6 +887,8 @@ export function validateBedSemantics(parameters: ParameterRecord): readonly Diag
   const mattressT = Number(parameters['mattressThicknessMeters']);
   const headboardH = Number(parameters['headboardHeightMeters']);
   const bunkH = Number(parameters['bunkHeightMeters']);
+  const canopyH = Number(parameters['canopyHeightMeters']);
+  const hasStorageDrawers = parameters['hasStorageDrawers'] === true;
   const pillowCount = Number(parameters['pillowCount']);
 
   if (layout !== 'platform' && bedH < legH + 0.08) {
@@ -806,6 +922,39 @@ export function validateBedSemantics(parameters: ParameterRecord): readonly Diag
       relatedPaths: ['parameters.bedHeightMeters', 'parameters.mattressThicknessMeters'],
       message: `O vão livre do beliche entre o colchão inferior (${mattressTopY.toFixed(2)} m) e o estrado superior (${bunkH.toFixed(2)} m) é menor que o mínimo confortável de 62 cm.`,
       hint: `Aumente a Altura do Beliche Superior para pelo menos ${(mattressTopY + 0.62).toFixed(2)} m ou reduza a altura/espessura da cama inferior.`,
+    });
+  }
+
+  if (layout === 'canopy' && canopyH < mattressTopY + 1.25) {
+    diagnostics.push({
+      code: 'BED_CANOPY_TOO_LOW',
+      severity: 'error',
+      path: 'parameters.canopyHeightMeters',
+      relatedPaths: ['parameters.bedHeightMeters', 'parameters.mattressThicknessMeters'],
+      message: `A altura do dossel (${canopyH.toFixed(2)} m) deixa menos de 1,25 m livres acima do colchão (${mattressTopY.toFixed(2)} m).`,
+      hint: `Aumente a Altura do Dossel para pelo menos ${(mattressTopY + 1.25).toFixed(2)} m ou reduza a altura do estrado.`,
+    });
+  }
+
+  if (hasStorageDrawers && (layout === 'platform' || layout === 'bunk')) {
+    diagnostics.push({
+      code: 'BED_DRAWERS_UNSUPPORTED_LAYOUT',
+      severity: 'error',
+      path: 'parameters.hasStorageDrawers',
+      relatedPaths: ['parameters.bedLayout'],
+      message: `Gavetas inferiores não são suportadas no layout ${layout === 'platform' ? 'plataforma baixa' : 'beliche'}.`,
+      hint: 'Desative as Gavetas Inferiores ou altere o layout para Solteiro, Casal ou Dossel.',
+    });
+  }
+
+  if (hasStorageDrawers && layout !== 'platform' && layout !== 'bunk' && (bedH < 0.36 || bedH - legH < 0.22)) {
+    diagnostics.push({
+      code: 'BED_DRAWERS_HEIGHT_TOO_LOW',
+      severity: 'error',
+      path: 'parameters.bedHeightMeters',
+      relatedPaths: ['parameters.legHeightMeters', 'parameters.hasStorageDrawers'],
+      message: `Para acomodar gavetas laterais sob o estrado, a caixa precisa de ao menos 0,22 m de altura útil e estrado em pelo menos 0,36 m.`,
+      hint: `Aumente a Altura do Estrado para pelo menos ${Math.max(0.36, legH + 0.22).toFixed(2)} m ou reduza a Altura dos Pés para no máximo 0,12 m.`,
     });
   }
 

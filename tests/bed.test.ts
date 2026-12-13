@@ -69,12 +69,13 @@ function assertHealthyBed(
 }
 
 describe('Prop Family: furniture.bed', () => {
-  it('supports all 4 bed layouts, 5 headboard styles, footboards, blankets, pillows, and bunk upper tier', () => {
-    const layouts: readonly BedLayout[] = ['single', 'double', 'platform', 'bunk'];
+  it('supports all 5 bed layouts, 6 headboard styles, storage drawers, footboards, blankets, pillows, and bunk/canopy structures', () => {
+    const layouts: readonly BedLayout[] = ['single', 'double', 'platform', 'bunk', 'canopy'];
     const headboards: readonly BedHeadboardStyle[] = [
       'panel',
       'slatted',
       'upholstered',
+      'winged-upholstered',
       'iron-bars',
       'none',
     ];
@@ -87,6 +88,9 @@ describe('Prop Family: furniture.bed', () => {
         widthMeters,
         pillowCount,
         hasFootboard: bedLayout !== 'platform',
+        hasStorageDrawers: bedLayout === 'double',
+        bedHeightMeters: bedLayout === 'double' ? 0.42 : 0.34,
+        legHeightMeters: bedLayout === 'double' ? 0.1 : 0.16,
       });
       if (bedLayout === 'bunk') {
         assert.ok(
@@ -96,6 +100,12 @@ describe('Prop Family: furniture.bed', () => {
         assert.ok(
           asset.metadata.bounds.max[1] > 1.6,
           `Bunk bed should stand taller than 1.60 m, got ${asset.metadata.bounds.max[1]}`,
+        );
+      }
+      if (bedLayout === 'canopy') {
+        assert.ok(
+          asset.metadata.bounds.max[1] >= 2.0,
+          `Canopy bed should reach >= 2.00 m, got ${asset.metadata.bounds.max[1]}`,
         );
       }
     }
@@ -111,8 +121,8 @@ describe('Prop Family: furniture.bed', () => {
     assert.ok(kingFourPillows.parts.some((p) => p.partId === 'bed-bedding'));
   });
 
-  it('validates and generates all 8 official bed presets within complex LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(BED_PRESETS.length, 8);
+  it('validates and generates all 10 official bed presets within complex LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(BED_PRESETS.length, 10);
     assert.equal(BED_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of BED_PRESETS) {
@@ -171,6 +181,31 @@ describe('Prop Family: furniture.bed', () => {
       pillowCount: 4,
     });
     assert.ok(crowdedPillows.some((d) => d.code === 'BED_TOO_NARROW_FOR_PILLOWS'));
+
+    const lowCanopy = validateBedSemantics({
+      ...BED_DEFAULT_PARAMETERS,
+      bedLayout: 'canopy',
+      bedHeightMeters: 0.44,
+      mattressThicknessMeters: 0.28,
+      canopyHeightMeters: 1.88,
+    });
+    assert.ok(lowCanopy.some((d) => d.code === 'BED_CANOPY_TOO_LOW'));
+
+    const drawersOnPlatform = validateBedSemantics({
+      ...BED_DEFAULT_PARAMETERS,
+      bedLayout: 'platform',
+      hasStorageDrawers: true,
+    });
+    assert.ok(drawersOnPlatform.some((d) => d.code === 'BED_DRAWERS_UNSUPPORTED_LAYOUT'));
+
+    const shallowDrawers = validateBedSemantics({
+      ...BED_DEFAULT_PARAMETERS,
+      bedLayout: 'double',
+      bedHeightMeters: 0.3,
+      legHeightMeters: 0.14,
+      hasStorageDrawers: true,
+    });
+    assert.ok(shallowDrawers.some((d) => d.code === 'BED_DRAWERS_HEIGHT_TOO_LOW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

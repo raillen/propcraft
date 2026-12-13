@@ -48,6 +48,7 @@ import {
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
+  buildTurnedVictorianFootMesh,
   createSteampunkMaterial,
   harmonizeSteampunkMaterial,
 } from '../../shared/steampunk';
@@ -178,6 +179,8 @@ export function generateDresserAsset(
   const totalD = params.depthMeters;
   const totalH = params.heightMeters;
   const isPlinth = params.baseStyle === 'recessed-plinth';
+  const isBunFeet = params.baseStyle === 'bun-feet';
+  const isMetalSled = params.baseStyle === 'metal-sled';
   const baseH = params.legHeightMeters;
 
   const topT = DRESSER_TOP_THICKNESS_METERS;
@@ -194,6 +197,7 @@ export function generateDresserAsset(
   const topParts: MeshData[] = [];
   const drawerParts: MeshData[] = [];
   const hardwareParts: MeshData[] = [];
+  const mirrorGlassParts: MeshData[] = [];
 
   const innerW = carcassW - panelT * 2;
   const innerD = carcassD - panelT;
@@ -218,10 +222,56 @@ export function generateDresserAsset(
         yBottomMeters: 0,
       }),
     );
+  } else if (isMetalSled) {
+    const sledInsetX = carcassW * 0.5 - 0.055;
+    const sledHalfZ = carcassD * 0.5 - 0.045;
+    const barW = 0.018;
+    footExtentX = sledInsetX + barW * 0.5;
+    footExtentZ = sledHalfZ + barW * 0.5;
+    const sledXs = totalW >= 1.45 && lod < 2 ? [-sledInsetX, 0, sledInsetX] : [-sledInsetX, sledInsetX];
+
+    for (const sx of sledXs) {
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [sx, barW * 0.5, -sledHalfZ],
+          end: [sx, barW * 0.5, sledHalfZ],
+          widthMeters: barW,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
+      for (const sz of [-1, 1] as const) {
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [sx, barW * 0.5, sz * sledHalfZ],
+            end: [sx, carcassBotY + 0.004, sz * sledHalfZ],
+            widthMeters: 0.016,
+            isRound: false,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
+    if (lod < 2) {
+      for (const sz of [-1, 1] as const) {
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [-sledInsetX, carcassBotY - 0.01, sz * sledHalfZ],
+            end: [sledInsetX, carcassBotY - 0.01, sz * sledHalfZ],
+            widthMeters: 0.014,
+            isRound: false,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
   } else {
     const insetX = carcassW * 0.5 - 0.05;
     const insetZ = carcassD * 0.5 - 0.05;
-    const splay = 0.018;
+    const splay = isBunFeet ? 0 : 0.018;
     footExtentX = insetX + splay;
     footExtentZ = insetZ + splay;
 
@@ -262,6 +312,22 @@ export function generateDresserAsset(
             style,
           }),
         );
+      } else if (isBunFeet) {
+        bodyParts.push(
+          translateMesh(
+            buildTurnedVictorianFootMesh({
+              topRadiusMeters: 0.028,
+              bottomRadiusMeters: 0.02,
+              heightMeters: carcassBotY + 0.004,
+              yBottomMeters: 0,
+              lod: lod === 0 ? 1 : lod,
+              style,
+            }),
+            topX,
+            0,
+            topZ,
+          ),
+        );
       } else {
         bodyParts.push(
           buildTaperedPostMesh({
@@ -282,9 +348,51 @@ export function generateDresserAsset(
         );
       }
     }
+
+    // Center support feet for extra-wide dressers (>= 1.55 m)
+    if (totalW >= 1.55 && lod < 2) {
+      for (const sz of [-1, 1] as const) {
+        const z = sz * insetZ;
+        if (isBunFeet) {
+          bodyParts.push(
+            translateMesh(
+              buildTurnedVictorianFootMesh({
+                topRadiusMeters: 0.024,
+                bottomRadiusMeters: 0.018,
+                heightMeters: carcassBotY + 0.004,
+                yBottomMeters: 0,
+                lod: 1,
+                style,
+              }),
+              0,
+              0,
+              z,
+            ),
+          );
+        } else {
+          bodyParts.push(
+            buildTaperedPostMesh({
+              bottomCenterX: 0,
+              bottomCenterZ: z,
+              topCenterX: 0,
+              topCenterZ: z,
+              yBottomMeters: 0,
+              heightMeters: carcassBotY + 0.006,
+              bottomWidthMeters: 0.024,
+              bottomDepthMeters: 0.024,
+              topWidthMeters: 0.036,
+              topDepthMeters: 0.036,
+              isRound: false,
+              lod: 1,
+              style,
+            }),
+          );
+        }
+      }
+    }
   }
 
-  // 2. Hollow carcass (bottom deck, side panels, back panel)
+  // 2. Hollow carcass (bottom deck, side panels, back panel, optional cornice molding)
   const panelBevel = lod === 2 ? 0 : 0.002;
   bodyParts.push(
     buildExtrudedPanelMesh({
@@ -335,7 +443,49 @@ export function generateDresserAsset(
     ),
   );
 
-  // 3. Beveled tabletop slab
+  if (params.hasCrownMolding && lod < 2) {
+    const crownH = 0.022;
+    const crownD = 0.016;
+    const crownY = carcassTopY - crownH;
+    bodyParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: carcassW + 0.016,
+          depthMeters: crownD,
+          thicknessMeters: crownH,
+          shape: 'rectangle',
+          bevelMeters: 0.003,
+          lod: 2,
+          style,
+          yBottomMeters: crownY,
+        }),
+        0,
+        0,
+        carcassD * 0.5 - crownD * 0.5 + 0.006,
+      ),
+    );
+    for (const sx of [-1, 1] as const) {
+      bodyParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: crownD,
+            depthMeters: carcassD + 0.01,
+            thicknessMeters: crownH,
+            shape: 'rectangle',
+            bevelMeters: 0.003,
+            lod: 2,
+            style,
+            yBottomMeters: crownY,
+          }),
+          sx * (carcassW * 0.5 + 0.002),
+          0,
+          0.002,
+        ),
+      );
+    }
+  }
+
+  // 3. Beveled tabletop slab & Optional Rear Vanity Mirror
   topParts.push(
     buildExtrudedPanelMesh({
       widthMeters: totalW,
@@ -350,6 +500,129 @@ export function generateDresserAsset(
     }),
   );
 
+  let mirrorTopY = totalH;
+  if (params.hasMirror) {
+    const mirrorW = Math.min(totalW - 0.14, Math.max(0.56, totalW * 0.68));
+    const mirrorH = Math.min(0.68, Math.max(0.44, totalW * 0.5));
+    const frameT = 0.036;
+    const frameD = 0.026;
+    const mirrorBotY = totalH + 0.065;
+    const mirrorZ = -totalD * 0.5 + 0.046;
+    mirrorTopY = mirrorBotY + mirrorH;
+    const stanchionH = mirrorBotY + mirrorH * 0.72 - (totalH - 0.004);
+
+    // Twin vertical stanchion posts anchored on rear tabletop
+    for (const sx of [-1, 1] as const) {
+      bodyParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.034,
+            depthMeters: 0.034,
+            thicknessMeters: stanchionH,
+            shape: 'rectangle',
+            bevelMeters: lod === 2 ? 0 : 0.002,
+            lod: 2,
+            style,
+            yBottomMeters: totalH - 0.004,
+          }),
+          sx * (mirrorW * 0.5 + 0.017),
+          0,
+          mirrorZ,
+        ),
+      );
+    }
+
+    // Outer mitered wood mirror frame (top, bottom, left, right)
+    bodyParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: mirrorW,
+          depthMeters: frameD,
+          thicknessMeters: frameT,
+          shape: 'rectangle',
+          bevelMeters: lod === 2 ? 0 : 0.003,
+          lod: lod === 2 ? 2 : 1,
+          style,
+          yBottomMeters: mirrorBotY,
+        }),
+        0,
+        0,
+        mirrorZ,
+      ),
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: mirrorW,
+          depthMeters: frameD,
+          thicknessMeters: frameT,
+          shape: 'rectangle',
+          bevelMeters: lod === 2 ? 0 : 0.003,
+          lod: lod === 2 ? 2 : 1,
+          style,
+          yBottomMeters: mirrorBotY + mirrorH - frameT,
+        }),
+        0,
+        0,
+        mirrorZ,
+      ),
+    );
+    const sideMirrorH = Math.max(0.1, mirrorH - frameT * 2);
+    for (const sx of [-1, 1] as const) {
+      bodyParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: frameT,
+            depthMeters: frameD,
+            thicknessMeters: sideMirrorH,
+            shape: 'rectangle',
+            bevelMeters: lod === 2 ? 0 : 0.003,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: mirrorBotY + frameT,
+          }),
+          sx * (mirrorW * 0.5 - frameT * 0.5),
+          0,
+          mirrorZ,
+        ),
+      );
+    }
+
+    // Mirror backing board + reflective glass face
+    bodyParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: mirrorW - frameT * 2,
+          depthMeters: 0.008,
+          thicknessMeters: sideMirrorH,
+          shape: 'rectangle',
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: mirrorBotY + frameT,
+        }),
+        0,
+        0,
+        mirrorZ - 0.006,
+      ),
+    );
+    mirrorGlassParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: mirrorW - frameT * 2,
+          depthMeters: 0.006,
+          thicknessMeters: sideMirrorH,
+          shape: 'rectangle',
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: mirrorBotY + frameT,
+        }),
+        0,
+        0,
+        mirrorZ + 0.004,
+      ),
+    );
+  }
+
   // 4. Drawer grid (rows of faces, articulated top-right drawer)
   const interiorBotY = carcassBotY + panelT;
   const interiorH = carcassH - panelT;
@@ -361,12 +634,18 @@ export function generateDresserAsset(
   const fullFaceW = innerW - gap * 2;
   const halfFaceW = columnInnerW - gap * 2;
   const columnCenterX = panelT * 0.5 + columnInnerW * 0.5;
+
+  const tripleColInnerW = (innerW - panelT * 2) / 3;
+  const tripleFaceW = tripleColInnerW - gap * 2;
+  const tripleDivOffsetX = (tripleColInnerW + panelT) * 0.5;
+  const tripleSlotStepX = tripleColInnerW + panelT;
+
   const dividerBackZ = -carcassD * 0.5 + panelT * 0.75;
   const dividerFrontZ = carcassD * 0.5 - faceT - 0.004;
   const dividerDepth = Math.max(0.05, dividerFrontZ - dividerBackZ);
   const dividerCenterZ = (dividerFrontZ + dividerBackZ) * 0.5;
 
-  const buildVerticalDivider = (yBottomMeters: number, heightMeters: number): void => {
+  const buildVerticalDivider = (centerX: number, yBottomMeters: number, heightMeters: number): void => {
     bodyParts.push(
       translateMesh(
         buildExtrudedPanelMesh({
@@ -379,7 +658,7 @@ export function generateDresserAsset(
           style,
           yBottomMeters,
         }),
-        0,
+        centerX,
         0,
         dividerCenterZ,
       ),
@@ -387,13 +666,24 @@ export function generateDresserAsset(
   };
 
   const isDoubleColumn = params.dresserStyle === 'double-column';
+  const isTripleColumn = params.dresserStyle === 'triple-column';
   const isSplitTop = params.dresserStyle === 'split-top';
   if (isDoubleColumn) {
-    buildVerticalDivider(interiorBotY, interiorH);
+    buildVerticalDivider(0, interiorBotY, interiorH);
+  } else if (isTripleColumn) {
+    buildVerticalDivider(-tripleDivOffsetX, interiorBotY, interiorH);
+    buildVerticalDivider(tripleDivOffsetX, interiorBotY, interiorH);
   }
 
   const rowSlots = (row: number): readonly DrawerFaceSlot[] => {
     const isTopRow = row === rowCount - 1;
+    if (isTripleColumn) {
+      return [
+        { centerX: -tripleSlotStepX, faceWidthMeters: tripleFaceW, isArticulated: false },
+        { centerX: 0, faceWidthMeters: tripleFaceW, isArticulated: false },
+        { centerX: tripleSlotStepX, faceWidthMeters: tripleFaceW, isArticulated: isTopRow },
+      ];
+    }
     if (isDoubleColumn) {
       return [
         { centerX: -columnCenterX, faceWidthMeters: halfFaceW, isArticulated: false },
@@ -411,7 +701,7 @@ export function generateDresserAsset(
 
   if (isSplitTop) {
     const splitBotY = interiorBotY + gap + (rowCount - 1) * (faceH + gap);
-    buildVerticalDivider(splitBotY, faceH);
+    buildVerticalDivider(0, splitBotY, faceH);
   }
 
   for (let row = 0; row < rowCount; row += 1) {
@@ -421,6 +711,7 @@ export function generateDresserAsset(
     for (const slot of rowSlots(row)) {
       const slideZ = slot.isArticulated ? params.drawerOpenRatio * maxSlideMeters : 0;
       const frontFaceZ = carcassD * 0.5 - faceT * 0.5 + slideZ;
+      const faceOuterZ = frontFaceZ + faceT * 0.5;
 
       drawerParts.push(
         translateMesh(
@@ -439,6 +730,85 @@ export function generateDresserAsset(
           frontFaceZ,
         ),
       );
+
+      // Drawer front joinery detailing (Shaker frame or vertical fluted reeds)
+      if (lod < 2 && params.drawerFrontStyle === 'shaker-framed' && faceH > 0.08) {
+        const trimW = Math.min(0.024, faceH * 0.22);
+        const trimD = 0.006;
+        const trimZ = faceOuterZ + trimD * 0.5;
+        drawerParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: slot.faceWidthMeters,
+              depthMeters: trimD,
+              thicknessMeters: trimW,
+              shape: 'rectangle',
+              bevelMeters: 0.001,
+              lod: 2,
+              style,
+              yBottomMeters: faceBotY,
+            }),
+            slot.centerX,
+            0,
+            trimZ,
+          ),
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: slot.faceWidthMeters,
+              depthMeters: trimD,
+              thicknessMeters: trimW,
+              shape: 'rectangle',
+              bevelMeters: 0.001,
+              lod: 2,
+              style,
+              yBottomMeters: faceBotY + faceH - trimW,
+            }),
+            slot.centerX,
+            0,
+            trimZ,
+          ),
+        );
+        for (const sx of [-1, 1] as const) {
+          drawerParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: trimW,
+                depthMeters: trimD,
+                thicknessMeters: Math.max(0.02, faceH - trimW * 2),
+                shape: 'rectangle',
+                bevelMeters: 0.001,
+                lod: 2,
+                style,
+                yBottomMeters: faceBotY + trimW,
+              }),
+              slot.centerX + sx * (slot.faceWidthMeters * 0.5 - trimW * 0.5),
+              0,
+              trimZ,
+            ),
+          );
+        }
+      } else if (lod < 2 && params.drawerFrontStyle === 'fluted' && faceH > 0.06) {
+        const usableW = Math.max(0.1, slot.faceWidthMeters - 0.024);
+        const reedCount =
+          lod === 0
+            ? Math.min(10, Math.max(4, Math.floor(usableW / 0.045)))
+            : Math.min(5, Math.max(3, Math.floor(usableW / 0.08)));
+        const pitch = usableW / reedCount;
+        const reedDiam = Math.min(0.024, pitch * 0.68);
+        for (let r = 0; r < reedCount; r += 1) {
+          const rx = slot.centerX - usableW * 0.5 + (r + 0.5) * pitch;
+          drawerParts.push(
+            buildStrutMesh({
+              start: [rx, faceBotY + 0.008, faceOuterZ + 0.002],
+              end: [rx, faceBotY + faceH - 0.008, faceOuterZ + 0.002],
+              widthMeters: reedDiam,
+              isRound: true,
+              lod: 2,
+              style,
+            }),
+          );
+        }
+      }
 
       // Real hollow inner drawer box when the drawer is open (or at LOD0 for realistic detail)
       if ((slideZ > 0.005 && lod < 2) || lod === 0) {
@@ -505,7 +875,13 @@ export function generateDresserAsset(
 
       // Drawer pull hardware (skipped at LOD2 to respect the triangle budget)
       if (lod < 2) {
-        const pullZ = frontFaceZ + faceT * 0.5;
+        const surfaceOffsetZ =
+          params.drawerFrontStyle === 'fluted'
+            ? 0.009
+            : params.drawerFrontStyle === 'shaker-framed' && params.handleStyle === 'recessed'
+              ? 0.006
+              : 0;
+        const pullZ = faceOuterZ + surfaceOffsetZ;
         if (params.handleStyle === 'knob') {
           const knob = rotateMeshEulerXYZ(
             buildRevolutionSurfaceMesh({
@@ -740,6 +1116,29 @@ export function generateDresserAsset(
     });
   }
 
+  if (mirrorGlassParts.length > 0) {
+    builder.addPart({
+      partId: 'dresser-mirror-glass',
+      parentId: 'dresser-body',
+      label: 'Vanity Mirror Glass',
+      materialSlot: 'mirror',
+      material: {
+        preset: 'metal-chrome',
+        baseColor: '#dce6ec',
+        roughness: 0.05,
+        metalness: 0.95,
+        textureScale: 1.0,
+        wear: 0.0,
+        rust: 0.0,
+        colorVariation: 0.0,
+        finish: 'gloss',
+        grainDirection: 'horizontal',
+        tintSeed: hwSeed,
+      },
+      mesh: mergeMeshes(mirrorGlassParts),
+    });
+  }
+
   // 6. Internal sockets, support surfaces & world connectors
   builder.addInternalSocket({
     id: 'top-perimeter',
@@ -804,5 +1203,6 @@ export function generateDresserAsset(
   });
 
   const generationTimeMs = Math.max(0.05, nowMs() - startTime);
+  void mirrorTopY;
   return builder.build(recipe, extraDiagnostics, generationTimeMs);
 }

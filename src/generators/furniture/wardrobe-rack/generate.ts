@@ -79,6 +79,16 @@ function buildCasterAssembly(
   lod: AssetLod,
   style: ArtisticStyleId,
 ): MeshData {
+  if (lod === 2) {
+    return buildStrutMesh({
+      start: [x, 0, z],
+      end: [x, stemTopY + 0.002, z],
+      widthMeters: wheelR * 1.9,
+      isRound: false,
+      lod: 2,
+      style,
+    });
+  }
   const parts: MeshData[] = [];
   const wheelHalfT = 0.0085;
   // Wheel cylinder aligned along X axis so lowest rim touches strictly at Y = 0
@@ -136,19 +146,13 @@ function buildCasterAssembly(
   parts.push(
     translateMesh(
       buildRevolutionSurfaceMesh({
-        profile:
-          lod === 2
-            ? [
-                { y: yokeTopY, radius: 0.012 },
-                { y: stemTopY + 0.002, radius: 0.01 },
-              ]
-            : [
-                { y: yokeTopY - 0.003, radius: 0.014 },
-                { y: yokeTopY + 0.006, radius: 0.014 },
-                { y: stemTopY + 0.002, radius: 0.01 },
-              ],
+        profile: [
+          { y: yokeTopY - 0.003, radius: 0.014 },
+          { y: yokeTopY + 0.006, radius: 0.014 },
+          { y: stemTopY + 0.002, radius: 0.01 },
+        ],
         radialSegments: lod === 0 ? 8 : 6,
-        capBottom: lod !== 2,
+        capBottom: true,
         capTop: false,
       }),
       x,
@@ -535,18 +539,31 @@ export function generateWardrobeRackAsset(
 
   // Side base skids & crossbars for open-base styles
   if (params.baseStyle !== 'shelf-plinth') {
-    for (const sx of [-1, 1] as const) {
+    const skidXPositions: readonly number[] =
+      params.rackStyle === 'side-ladder-shelf'
+        ? [-uprightHalfW, uprightHalfW - Math.max(0.3, Math.min(0.4, uprightHalfW * 2 * 0.36)), uprightHalfW]
+        : [-uprightHalfW, uprightHalfW];
+    for (const sx of skidXPositions) {
       frameParts.push(
-        buildSweepTubeMesh({
-          path: [
-            [sx * uprightHalfW, baseBarY, -footZ],
-            [sx * uprightHalfW, baseBarY, footZ],
-          ],
-          radiusXMeters: tubeR,
-          capEnds: true,
-          lod: lod === 2 ? 2 : 1,
-          style,
-        }),
+        lod === 2
+          ? buildStrutMesh({
+              start: [sx, baseBarY, -footZ],
+              end: [sx, baseBarY, footZ],
+              widthMeters: tubeR * 2,
+              isRound: false,
+              lod: 2,
+              style,
+            })
+          : buildSweepTubeMesh({
+              path: [
+                [sx, baseBarY, -footZ],
+                [sx, baseBarY, footZ],
+              ],
+              radiusXMeters: tubeR,
+              capEnds: true,
+              lod: 1,
+              style,
+            }),
       );
     }
     if (params.rackStyle !== 'a-frame') {
@@ -555,32 +572,55 @@ export function generateWardrobeRackAsset(
       const zPositions = params.hasBottomShelf && lod < 2 ? [-railZOffset, railZOffset] : [0];
       for (const rz of zPositions) {
         frameParts.push(
-          buildSweepTubeMesh({
-            path: [
-              [-uprightHalfW, baseBarY, rz],
-              [uprightHalfW, baseBarY, rz],
-            ],
-            radiusXMeters: tubeR * 0.85,
-            capEnds: false,
-            lod: 2,
-            style,
-          }),
+          lod === 2
+            ? buildStrutMesh({
+                start: [-uprightHalfW, baseBarY, rz],
+                end: [uprightHalfW, baseBarY, rz],
+                widthMeters: tubeR * 1.7,
+                isRound: false,
+                lod: 2,
+                style,
+              })
+            : buildSweepTubeMesh({
+                path: [
+                  [-uprightHalfW, baseBarY, rz],
+                  [uprightHalfW, baseBarY, rz],
+                ],
+                radiusXMeters: tubeR * 0.85,
+                capEnds: false,
+                lod: 2,
+                style,
+              }),
         );
       }
     }
   }
 
-  // 2. Uprights, Pipe Fittings, Top Garment Rail(s) & Finials
+  // 2. Uprights, Pipe Fittings, Top Garment Rail(s), Overhead Shelf & Finials
+  const isLadderShelf = params.rackStyle === 'side-ladder-shelf';
+  const isTopShelfEligible = params.rackStyle !== 'a-frame' && params.rackStyle !== 'boutique-arch';
+  const hasTopShelf = params.hasTopShelf && isTopShelfEligible;
+  const topShelfT = 0.02;
+  const topShelfBotY = totalH - topShelfT;
+  const railDropForTopShelf = hasTopShelf ? 0.08 : 0;
+
   const railOverhang = 0.065;
-  const railHalfSpan = uprightHalfW + railOverhang;
-  let primaryRailY = topRailY;
+  const ladderTowerW = isLadderShelf ? Math.max(0.3, Math.min(0.4, uprightHalfW * 2 * 0.36)) : 0;
+  const ladderSplitX = uprightHalfW - ladderTowerW;
+  const ladderHalfD = Math.max(0.14, Math.min(footZ * 0.82, halfD - 0.035));
+
+  const railStartX = -uprightHalfW - railOverhang;
+  const railEndX = isLadderShelf ? ladderSplitX : uprightHalfW + railOverhang;
+  const railCenterX = isLadderShelf ? (-uprightHalfW + ladderSplitX) * 0.5 : 0;
+
+  let primaryRailY = (hasTopShelf ? topShelfBotY : topRailY) - railDropForTopShelf;
   let primaryRailZ = 0;
   let secondaryRailY: number | undefined;
   let secondaryRailZ: number | undefined;
 
   const collarSegs = lod === 0 ? 8 : 6;
   const addVerticalFlange = (x: number, y: number, z: number): void => {
-    if (lod < 2) {
+    if (lod === 0) {
       accentParts.push(translateMesh(buildPipeCollar(tubeR * 1.15, 0.026, collarSegs), x, y, z));
     }
   };
@@ -617,7 +657,6 @@ export function generateWardrobeRackAsset(
         style,
       }),
     );
-    // Heavy turned socket collars anchoring the arch feet into the base skids or plinth
     for (const sx of [-1, 1] as const) {
       addVerticalFlange(sx * uprightHalfW, baseBarY + 0.014, 0);
     }
@@ -656,14 +695,13 @@ export function generateWardrobeRackAsset(
           }),
         );
       }
-      // Apex saddle collar clamping both A-legs to the top bar
       addHorizontalCollar(sx * uprightHalfW, topRailY, 0);
     }
     frameParts.push(
       buildSweepTubeMesh({
         path: [
-          [-railHalfSpan, topRailY, 0],
-          [railHalfSpan, topRailY, 0],
+          [railStartX, topRailY, 0],
+          [railEndX, topRailY, 0],
         ],
         radiusXMeters: tubeR,
         capEnds: true,
@@ -673,8 +711,9 @@ export function generateWardrobeRackAsset(
     );
   } else if (params.rackStyle === 'double-rail') {
     const railOffsetZ = Math.min(0.145, totalD * 0.28);
-    const rearRailY = topRailY;
-    const frontRailY = topRailY - 0.14;
+    const rearRailY = primaryRailY;
+    const frontRailY = rearRailY - 0.14;
+    const uprightTopY = hasTopShelf ? topShelfBotY : rearRailY;
     primaryRailY = rearRailY;
     primaryRailZ = -railOffsetZ;
     secondaryRailY = frontRailY;
@@ -685,7 +724,7 @@ export function generateWardrobeRackAsset(
         buildSweepTubeMesh({
           path: [
             [sx * uprightHalfW, baseBarY, -railOffsetZ],
-            [sx * uprightHalfW, rearRailY, -railOffsetZ],
+            [sx * uprightHalfW, uprightTopY, -railOffsetZ],
           ],
           radiusXMeters: tubeR,
           capEnds: true,
@@ -695,7 +734,7 @@ export function generateWardrobeRackAsset(
         buildSweepTubeMesh({
           path: [
             [sx * uprightHalfW, baseBarY, railOffsetZ],
-            [sx * uprightHalfW, frontRailY, railOffsetZ],
+            [sx * uprightHalfW, hasTopShelf ? topShelfBotY : frontRailY, railOffsetZ],
           ],
           radiusXMeters: tubeR,
           capEnds: true,
@@ -711,8 +750,8 @@ export function generateWardrobeRackAsset(
     frameParts.push(
       buildSweepTubeMesh({
         path: [
-          [-railHalfSpan, rearRailY, -railOffsetZ],
-          [railHalfSpan, rearRailY, -railOffsetZ],
+          [railStartX, rearRailY, -railOffsetZ],
+          [railEndX, rearRailY, -railOffsetZ],
         ],
         radiusXMeters: tubeR,
         capEnds: true,
@@ -721,8 +760,8 @@ export function generateWardrobeRackAsset(
       }),
       buildSweepTubeMesh({
         path: [
-          [-railHalfSpan, frontRailY, railOffsetZ],
-          [railHalfSpan, frontRailY, railOffsetZ],
+          [railStartX, frontRailY, railOffsetZ],
+          [railEndX, frontRailY, railOffsetZ],
         ],
         radiusXMeters: tubeR,
         capEnds: true,
@@ -730,14 +769,116 @@ export function generateWardrobeRackAsset(
         style,
       }),
     );
+  } else if (isLadderShelf) {
+    // Left hanging upright + twin divider & right-flank shelf tower posts supporting 3 tiers
+    const uprightTopY = hasTopShelf ? topShelfBotY : topRailY;
+    frameParts.push(
+      lod === 2
+        ? buildStrutMesh({
+            start: [-uprightHalfW, baseBarY, 0],
+            end: [-uprightHalfW, uprightTopY, 0],
+            widthMeters: tubeR * 2,
+            isRound: false,
+            lod: 2,
+            style,
+          })
+        : buildSweepTubeMesh({
+            path: [
+              [-uprightHalfW, baseBarY, 0],
+              [-uprightHalfW, uprightTopY, 0],
+            ],
+            radiusXMeters: tubeR,
+            capEnds: true,
+            lod: 1,
+            style,
+          }),
+    );
+    addVerticalFlange(-uprightHalfW, baseBarY + 0.014, 0);
+    addHorizontalCollar(-uprightHalfW, primaryRailY, 0);
+
+    for (const tx of [ladderSplitX, uprightHalfW] as const) {
+      for (const sz of [-1, 1] as const) {
+        frameParts.push(
+          lod === 2
+            ? buildStrutMesh({
+                start: [tx, baseBarY, sz * ladderHalfD],
+                end: [tx, uprightTopY, sz * ladderHalfD],
+                widthMeters: tubeR * 1.8,
+                isRound: false,
+                lod: 2,
+                style,
+              })
+            : buildSweepTubeMesh({
+                path: [
+                  [tx, baseBarY, sz * ladderHalfD],
+                  [tx, uprightTopY, sz * ladderHalfD],
+                ],
+                radiusXMeters: tubeR * 0.9,
+                capEnds: true,
+                lod: 1,
+                style,
+              }),
+        );
+        addVerticalFlange(tx, baseBarY + 0.014, sz * ladderHalfD);
+      }
+      // Upper tie bar connecting twin front/back posts cleanly at primaryRailY
+      if (lod < 2) {
+        frameParts.push(
+          lod === 0
+            ? buildSweepTubeMesh({
+                path: [
+                  [tx, primaryRailY, -ladderHalfD],
+                  [tx, primaryRailY, ladderHalfD],
+                ],
+                radiusXMeters: tubeR * 0.85,
+                capEnds: true,
+                lod: 2,
+                style,
+              })
+            : buildStrutMesh({
+                start: [tx, primaryRailY, -ladderHalfD],
+                end: [tx, primaryRailY, ladderHalfD],
+                widthMeters: tubeR * 1.7,
+                isRound: false,
+                lod: 2,
+                style,
+              }),
+        );
+      }
+    }
+
+    // Horizontal garment rail spanning strictly the left hanging bay (-railOverhang .. divider)
+    frameParts.push(
+      lod === 2
+        ? buildStrutMesh({
+            start: [railStartX, primaryRailY, 0],
+            end: [railEndX, primaryRailY, 0],
+            widthMeters: tubeR * 2,
+            isRound: false,
+            lod: 2,
+            style,
+          })
+        : buildSweepTubeMesh({
+            path: [
+              [railStartX, primaryRailY, 0],
+              [railEndX, primaryRailY, 0],
+            ],
+            radiusXMeters: tubeR,
+            capEnds: true,
+            lod: 1,
+            style,
+          }),
+    );
+    addHorizontalCollar(ladderSplitX, primaryRailY, 0);
   } else {
     // single-rail
+    const uprightTopY = hasTopShelf ? topShelfBotY : topRailY;
     for (const sx of [-1, 1] as const) {
       frameParts.push(
         buildSweepTubeMesh({
           path: [
             [sx * uprightHalfW, baseBarY, 0],
-            [sx * uprightHalfW, topRailY, 0],
+            [sx * uprightHalfW, uprightTopY, 0],
           ],
           radiusXMeters: tubeR,
           capEnds: true,
@@ -746,13 +887,13 @@ export function generateWardrobeRackAsset(
         }),
       );
       addVerticalFlange(sx * uprightHalfW, baseBarY + 0.014, 0);
-      addHorizontalCollar(sx * uprightHalfW, topRailY, 0);
+      addHorizontalCollar(sx * uprightHalfW, primaryRailY, 0);
     }
     frameParts.push(
       buildSweepTubeMesh({
         path: [
-          [-railHalfSpan, topRailY, 0],
-          [railHalfSpan, topRailY, 0],
+          [railStartX, primaryRailY, 0],
+          [railEndX, primaryRailY, 0],
         ],
         radiusXMeters: tubeR,
         capEnds: true,
@@ -762,7 +903,7 @@ export function generateWardrobeRackAsset(
     );
   }
 
-  // Turned acorn/ball stopper finials on straight hanging rail tips (LOD0)
+  // Turned acorn/ball stopper finials on open hanging rail tips (LOD0)
   if (params.rackStyle !== 'boutique-arch' && lod === 0) {
     const railDefs: readonly (readonly [number, number])[] =
       params.rackStyle === 'double-rail' && secondaryRailY !== undefined && secondaryRailZ !== undefined
@@ -770,9 +911,10 @@ export function generateWardrobeRackAsset(
             [primaryRailY, primaryRailZ],
             [secondaryRailY, secondaryRailZ],
           ]
-        : [[topRailY, 0]];
+        : [[primaryRailY, primaryRailZ]];
+    const capSides: readonly (-1 | 1)[] = isLadderShelf ? [-1] : [-1, 1];
     for (const [ry, rz] of railDefs) {
-      for (const sx of [-1, 1] as const) {
+      for (const sx of capSides) {
         const cap = rotateMeshEulerXYZ(
           buildRevolutionSurfaceMesh({
             profile: [
@@ -790,7 +932,7 @@ export function generateWardrobeRackAsset(
           0,
           sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
         );
-        accentParts.push(translateMesh(cap, sx * railHalfSpan, ry, rz));
+        accentParts.push(translateMesh(cap, sx > 0 ? railEndX : railStartX, ry, rz));
       }
     }
   }
@@ -872,9 +1014,217 @@ export function generateWardrobeRackAsset(
     shelfTopY = baseBarY;
   }
 
-  // 4. Contoured Wishbone Coat Hangers (distributed across double-rail tiers; omitted at LOD2 <= 500 tris)
+  // 3b. Lateral 3-Tier Ladder Shelf Tower (side-ladder-shelf) & Overhead Hat Shelf (hasTopShelf)
+  const ladderShelfLevels: number[] = [];
+  const ladderShelfCenterX = (ladderSplitX + uprightHalfW) * 0.5;
+  const ladderShelfW = Math.max(0.22, ladderTowerW - tubeR * 2);
+  const ladderShelfD = ladderHalfD * 2 + 0.016;
+  if (isLadderShelf) {
+    const ladderMaxY = hasTopShelf ? topShelfBotY - 0.18 : primaryRailY - 0.06;
+    const ladderSpanH = Math.max(0.6, ladderMaxY - baseBarY);
+    const tierT = 0.018;
+    const tierFractions = [0.28, 0.58, 0.88] as const;
+    for (const frac of tierFractions) {
+      const shelfBotY = baseBarY + ladderSpanH * frac;
+      ladderShelfLevels.push(shelfBotY + tierT);
+      // Side ladder crossbar rails under each shelf tier
+      if (lod < 2) {
+        for (const tx of [ladderSplitX, uprightHalfW] as const) {
+          frameParts.push(
+            lod === 0
+              ? buildSweepTubeMesh({
+                  path: [
+                    [tx, shelfBotY - tubeR * 0.5, -ladderHalfD],
+                    [tx, shelfBotY - tubeR * 0.5, ladderHalfD],
+                  ],
+                  radiusXMeters: tubeR * 0.72,
+                  capEnds: true,
+                  lod: 2,
+                  style,
+                })
+              : buildStrutMesh({
+                  start: [tx, shelfBotY - tubeR * 0.5, -ladderHalfD],
+                  end: [tx, shelfBotY - tubeR * 0.5, ladderHalfD],
+                  widthMeters: tubeR * 1.44,
+                  isRound: false,
+                  lod: 2,
+                  style,
+                }),
+          );
+        }
+      }
+      shelfParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: ladderShelfW,
+            depthMeters: ladderShelfD,
+            thicknessMeters: tierT,
+            shape: 'rectangle',
+            bevelMeters: lod === 0 ? 0.002 : 0,
+            lod: 2,
+            style,
+            designStyle,
+            yBottomMeters: shelfBotY,
+          }),
+          ladderShelfCenterX,
+          0,
+          0,
+        ),
+      );
+    }
+  }
+
+  let topShelfTopY: number | undefined;
+  let topShelfW = 0;
+  let topShelfD = 0;
+  if (hasTopShelf) {
+    topShelfW = uprightHalfW * 2 + 0.05;
+    topShelfD = Math.min(totalD * 0.86, footZ * 1.62);
+    const armHalfD = topShelfD * 0.44;
+    const bracketXPositions: readonly number[] = isLadderShelf
+      ? [-uprightHalfW, ladderSplitX, uprightHalfW]
+      : [-uprightHalfW, uprightHalfW];
+    for (const bx of bracketXPositions) {
+      if (lod < 2) {
+        frameParts.push(
+          lod === 0
+            ? buildSweepTubeMesh({
+                path: [
+                  [bx, topShelfBotY - tubeR * 0.75, -armHalfD],
+                  [bx, topShelfBotY - tubeR * 0.75, armHalfD],
+                ],
+                radiusXMeters: tubeR * 0.78,
+                capEnds: true,
+                lod: 2,
+                style,
+              })
+            : buildStrutMesh({
+                start: [bx, topShelfBotY - tubeR * 0.75, -armHalfD],
+                end: [bx, topShelfBotY - tubeR * 0.75, armHalfD],
+                widthMeters: tubeR * 1.56,
+                isRound: false,
+                lod: 2,
+                style,
+              }),
+        );
+      }
+      if (lod < 2 && bx !== ladderSplitX) {
+        addVerticalFlange(bx, topShelfBotY - 0.022, primaryRailZ);
+      }
+    }
+    shelfParts.push(
+      buildExtrudedPanelMesh({
+        widthMeters: topShelfW,
+        depthMeters: topShelfD,
+        thicknessMeters: topShelfT,
+        shape: isAtompunk && lod < 2 ? 'rounded-rectangle' : 'rectangle',
+        cornerRadiusMeters: isAtompunk ? 0.03 : 0,
+        bevelMeters: lod === 0 ? 0.003 : 0,
+        lod: lod === 0 ? 1 : 2,
+        style,
+        designStyle,
+        yBottomMeters: topShelfBotY,
+      }),
+    );
+    topShelfTopY = totalH;
+  }
+
+  // 3c. Turned Side Bag & Hat Pegs (lod < 2)
+  if (params.hasSideHooks && lod < 2) {
+    const hookHeights = [primaryRailY * 0.84, primaryRailY * 0.7];
+    const pegLen = 0.052;
+    for (const sx of [-1, 1] as const) {
+      for (const hy of hookHeights) {
+        if (params.rackStyle === 'a-frame') {
+          const slopeT = (hy - baseBarY) / Math.max(0.2, topRailY - baseBarY);
+          const legZ = footZ * (1 - slopeT);
+          const tipX = sx * (uprightHalfW + pegLen);
+          accentParts.push(
+            buildStrutMesh({
+              start: [sx * uprightHalfW, hy, legZ],
+              end: [tipX, hy + 0.012, legZ],
+              widthMeters: 0.012,
+              isRound: lod === 0,
+              lod: 2,
+              style,
+            }),
+          );
+          if (lod === 0) {
+            accentParts.push(
+              translateMesh(
+                rotateMeshEulerXYZ(
+                  buildRevolutionSurfaceMesh({
+                    profile: [
+                      { y: 0, radius: 0.011 },
+                      { y: 0.01, radius: 0.015 },
+                      { y: 0.016, radius: 0.006 },
+                    ],
+                    radialSegments: 8,
+                    capBottom: true,
+                    capTop: true,
+                  }),
+                  0,
+                  0,
+                  sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+                ),
+                tipX,
+                hy + 0.012,
+                legZ,
+              ),
+            );
+          }
+        } else {
+          const hz =
+            isLadderShelf && sx > 0
+              ? ladderHalfD
+              : params.rackStyle === 'double-rail'
+                ? primaryRailZ
+                : 0;
+          const tipX = sx * (uprightHalfW + pegLen);
+          accentParts.push(
+            buildStrutMesh({
+              start: [sx * uprightHalfW, hy, hz],
+              end: [tipX, hy + 0.012, hz],
+              widthMeters: 0.012,
+              isRound: lod === 0,
+              lod: 2,
+              style,
+            }),
+          );
+          if (lod === 0) {
+            accentParts.push(
+              translateMesh(
+                rotateMeshEulerXYZ(
+                  buildRevolutionSurfaceMesh({
+                    profile: [
+                      { y: 0, radius: 0.011 },
+                      { y: 0.01, radius: 0.015 },
+                      { y: 0.016, radius: 0.006 },
+                    ],
+                    radialSegments: 8,
+                    capBottom: true,
+                    capTop: true,
+                  }),
+                  0,
+                  0,
+                  sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+                ),
+                tipX,
+                hy + 0.012,
+                hz,
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // 4. Contoured Wishbone Coat Hangers (centered strictly in open hanging bay; omitted at LOD2 <= 500 tris)
   if (params.hangerCount > 0 && lod < 2) {
-    const usableHalfW = Math.max(0.16, uprightHalfW - 0.08);
+    const bayMinX = -uprightHalfW + 0.075;
+    const bayMaxX = (isLadderShelf ? ladderSplitX : uprightHalfW) - 0.075;
+    const usableSpanW = Math.max(0.2, bayMaxX - bayMinX);
     const hasTwoTiers =
       params.rackStyle === 'double-rail' &&
       secondaryRailY !== undefined &&
@@ -898,7 +1248,8 @@ export function generateWardrobeRackAsset(
           `hanger.${tierKey}.${i}`,
         );
         const t = count === 1 ? 0.5 + phaseShift : i / (count - 1);
-        const baseX = Math.max(-usableHalfW, Math.min(usableHalfW, -usableHalfW + t * usableHalfW * 2));
+        const clampedT = Math.max(0, Math.min(1, t));
+        const baseX = bayMinX + clampedT * usableSpanW;
         const jitterX = hRng.nextRange(-0.012, 0.012);
         const tiltRad = hRng.nextRange(-0.045, 0.045);
         const { hookMesh, bodyMesh } = buildHangerAssembly(
@@ -1163,6 +1514,37 @@ export function generateWardrobeRackAsset(
     });
   }
 
+  for (let i = 0; i < ladderShelfLevels.length; i += 1) {
+    const tierY = ladderShelfLevels[i];
+    if (tierY !== undefined) {
+      builder.addSupportSurface({
+        id: `ladder-shelf-${i + 1}`,
+        polygon: [
+          [ladderShelfCenterX - ladderShelfW * 0.45, tierY, -ladderShelfD * 0.45],
+          [ladderShelfCenterX + ladderShelfW * 0.45, tierY, -ladderShelfD * 0.45],
+          [ladderShelfCenterX + ladderShelfW * 0.45, tierY, ladderShelfD * 0.45],
+          [ladderShelfCenterX - ladderShelfW * 0.45, tierY, ladderShelfD * 0.45],
+        ],
+        normal: [0, 1, 0],
+        elevationMeters: tierY,
+      });
+    }
+  }
+
+  if (topShelfTopY !== undefined) {
+    builder.addSupportSurface({
+      id: 'top-shelf',
+      polygon: [
+        [-topShelfW * 0.48, topShelfTopY, -topShelfD * 0.46],
+        [topShelfW * 0.48, topShelfTopY, -topShelfD * 0.46],
+        [topShelfW * 0.48, topShelfTopY, topShelfD * 0.46],
+        [-topShelfW * 0.48, topShelfTopY, topShelfD * 0.46],
+      ],
+      normal: [0, 1, 0],
+      elevationMeters: topShelfTopY,
+    });
+  }
+
   builder.addConnector({
     id: 'floor-mount',
     type: 'surface',
@@ -1174,7 +1556,7 @@ export function generateWardrobeRackAsset(
   builder.addConnector({
     id: 'hanger-rail',
     type: 'linear',
-    position: [0, primaryRailY, primaryRailZ],
+    position: [railCenterX, primaryRailY, primaryRailZ],
     rotation: [0, 0, 0],
     normal: [0, 1, 0],
     compatibleTags: ['garment', 'hanger'],

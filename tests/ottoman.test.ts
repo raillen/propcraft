@@ -8,6 +8,7 @@ import {
   createDefaultOttomanRecipe,
   OTTOMAN_DEFAULT_PARAMETERS,
   OTTOMAN_PRESETS,
+  type OttomanCushionStyle,
   type OttomanFootStyle,
   type OttomanParameters,
   type OttomanStyle,
@@ -69,22 +70,30 @@ function assertHealthyOttoman(
 }
 
 describe('Prop Family: furniture.ottoman', () => {
-  it('supports all 3 architectures, 4 foot styles, tufting, piping, and an articulated chest lid', () => {
-    const styles: readonly OttomanStyle[] = ['cube', 'round', 'storage-chest'];
-    const feet: readonly OttomanFootStyle[] = ['tapered-wood', 'bun-feet', 'metal-sled', 'plinth'];
+  it('supports all 4 architectures, 5 foot styles, 3 cushion tailoring styles, serving tray, tufting, piping, and an articulated chest lid', () => {
+    const styles: readonly OttomanStyle[] = ['cube', 'round', 'storage-chest', 'bench-long'];
+    const feet: readonly OttomanFootStyle[] = ['tapered-wood', 'bun-feet', 'metal-sled', 'plinth', 'cross-base'];
+    const cushions: readonly OttomanCushionStyle[] = ['smooth', 'channel-pleated', 'biscuit-tufted'];
 
     for (const ottomanStyle of styles) {
       for (const footStyle of feet) {
         assertHealthyOttoman({
           ottomanStyle,
           footStyle,
-          widthMeters: 0.7,
-          depthMeters: 0.7,
+          widthMeters: ottomanStyle === 'bench-long' ? 1.2 : 0.7,
+          depthMeters: ottomanStyle === 'bench-long' ? 0.46 : 0.7,
           hasTufting: true,
           hasPiping: true,
         });
       }
     }
+
+    for (const cushionStyle of cushions) {
+      assertHealthyOttoman({ ottomanStyle: 'bench-long', widthMeters: 1.2, depthMeters: 0.46, cushionStyle });
+    }
+
+    const withTray = assertHealthyOttoman({ ottomanStyle: 'cube', hasServingTray: true });
+    assert.ok(withTray.metadata.supportSurfaces.some((s) => s.id === 'tray-top'));
 
     const closedLid = assertHealthyOttoman({ ottomanStyle: 'storage-chest', widthMeters: 0.9, depthMeters: 0.5, lidOpenDegrees: 0 });
     const openLid = assertHealthyOttoman({ ottomanStyle: 'storage-chest', widthMeters: 0.9, depthMeters: 0.5, lidOpenDegrees: 80 });
@@ -101,8 +110,8 @@ describe('Prop Family: furniture.ottoman', () => {
     );
   });
 
-  it('validates and generates all 8 official ottoman presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(OTTOMAN_PRESETS.length, 8);
+  it('validates and generates all 10 official ottoman presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(OTTOMAN_PRESETS.length, 10);
     assert.equal(OTTOMAN_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of OTTOMAN_PRESETS) {
@@ -151,18 +160,38 @@ describe('Prop Family: furniture.ottoman', () => {
       legHeightMeters: 0.18,
     });
     assert.ok(shallow.some((d) => d.code === 'OTTOMAN_BODY_TOO_SHALLOW'));
+
+    const shortBench = validateOttomanSemantics({
+      ...OTTOMAN_DEFAULT_PARAMETERS,
+      ottomanStyle: 'bench-long',
+      widthMeters: 0.7,
+      depthMeters: 0.55,
+    });
+    assert.ok(shortBench.some((d) => d.code === 'OTTOMAN_BENCH_TOO_SHORT'));
+
+    const openChestTray = validateOttomanSemantics({
+      ...OTTOMAN_DEFAULT_PARAMETERS,
+      ottomanStyle: 'storage-chest',
+      widthMeters: 0.9,
+      depthMeters: 0.5,
+      lidOpenDegrees: 45,
+      hasServingTray: true,
+    });
+    assert.ok(openChestTray.some((d) => d.code === 'OTTOMAN_TRAY_OPEN_LID_CONFLICT'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {
     const styles: readonly ArtisticStyleId[] = ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1'];
     for (const style of styles) {
       const params: Partial<OttomanParameters> = {
-        ottomanStyle: 'storage-chest',
-        widthMeters: 0.9,
-        depthMeters: 0.5,
-        lidOpenDegrees: 40,
+        ottomanStyle: 'bench-long',
+        footStyle: 'cross-base',
+        cushionStyle: 'biscuit-tufted',
+        widthMeters: 1.2,
+        depthMeters: 0.48,
         hasTufting: true,
         hasPiping: true,
+        hasServingTray: true,
       };
       const lod0 = assertHealthyOttoman(params, { style, lod: 0 });
       const lod1 = assertHealthyOttoman(params, { style, lod: 1 });

@@ -680,7 +680,7 @@ describe('Retrofuturista (retro-futurist) Space-Age Artistic Style Pipeline', ()
   it('ships at least one official retro-futurist preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
     assert.equal(implementedFamilies.length, 38);
-    assert.equal(ALL_PRESETS.length, 368);
+    assert.equal(ALL_PRESETS.length, 388);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

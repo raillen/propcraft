@@ -15,9 +15,10 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const DRESSER_GENERATOR_ID = 'furniture.dresser';
 export const DRESSER_GENERATOR_VERSION = 1;
 
-export type DresserStyle = 'single-column' | 'double-column' | 'split-top';
-export type DresserBaseStyle = 'tapered-legs' | 'recessed-plinth';
+export type DresserStyle = 'single-column' | 'double-column' | 'split-top' | 'triple-column';
+export type DresserBaseStyle = 'tapered-legs' | 'recessed-plinth' | 'bun-feet' | 'metal-sled';
 export type DresserHandleStyle = 'knob' | 'bar' | 'recessed';
+export type DresserDrawerFrontStyle = 'flat' | 'shaker-framed' | 'fluted';
 
 // Shared with the generator so validation, repair and geometry never drift apart.
 export const DRESSER_TOP_THICKNESS_METERS = 0.028;
@@ -30,6 +31,7 @@ export const DRESSER_MIN_DRAWER_FACE_WIDTH_METERS = 0.26;
 export interface DresserParameters extends ParameterRecord {
   readonly dresserStyle: DresserStyle;
   readonly baseStyle: DresserBaseStyle;
+  readonly drawerFrontStyle: DresserDrawerFrontStyle;
   readonly widthMeters: number;
   readonly depthMeters: number;
   readonly heightMeters: number;
@@ -37,6 +39,8 @@ export interface DresserParameters extends ParameterRecord {
   readonly drawerCount: number;
   readonly drawerOpenRatio: number;
   readonly handleStyle: DresserHandleStyle;
+  readonly hasMirror: boolean;
+  readonly hasCrownMolding: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
   readonly topMaterial: MaterialPresetId;
@@ -52,10 +56,13 @@ export interface DresserParameters extends ParameterRecord {
 
 /**
  * Visual drawer rows for a total drawer count: double-column splits each row in two,
- * split-top keeps one split row on top of the full-width rows below it.
+ * triple-column splits each row in three, split-top keeps one split row on top of full-width rows.
  */
 export function resolveDresserRowCount(style: DresserStyle, drawerCount: number): number {
   const total = Math.max(1, Math.round(drawerCount));
+  if (style === 'triple-column') {
+    return Math.max(1, Math.floor(total / 3));
+  }
   if (style === 'double-column') {
     return Math.max(1, Math.floor(total / 2));
   }
@@ -89,6 +96,9 @@ export function computeDresserDrawerFaceWidthMeters(
   const gap = DRESSER_DRAWER_GAP_METERS;
   if (style === 'single-column') {
     return innerW - gap * 2;
+  }
+  if (style === 'triple-column') {
+    return (innerW - DRESSER_PANEL_THICKNESS_METERS * 2) / 3 - gap * 2;
   }
   return (innerW - DRESSER_PANEL_THICKNESS_METERS) / 2 - gap * 2;
 }
@@ -129,12 +139,13 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'dresserStyle',
     type: 'enum',
     label: 'Dresser Architecture',
-    description: 'Structure: one full-width drawer stack, two side-by-side drawer columns, or a split top drawer row above full-width drawers.',
+    description: 'Structure: one full-width drawer stack, two columns, three columns, or a split top row above full-width drawers.',
     defaultValue: 'single-column',
     choices: [
       { value: 'single-column', label: 'Single Column Chest', weight: 3.0 },
       { value: 'double-column', label: 'Double Column Dresser', weight: 2.6 },
       { value: 'split-top', label: 'Split Top Row', weight: 2.0 },
+      { value: 'triple-column', label: 'Triple Column Credenza', weight: 2.0 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -145,16 +156,34 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'baseStyle',
     type: 'enum',
     label: 'Base Style',
-    description: 'Support under the carcass: four tapered legs with an apron frame, or a continuous recessed plinth.',
+    description: 'Support under the carcass: tapered legs, recessed plinth, turned bun feet, or welded metal sled frame.',
     defaultValue: 'tapered-legs',
     choices: [
       { value: 'tapered-legs', label: 'Tapered Legs', weight: 2.8 },
       { value: 'recessed-plinth', label: 'Recessed Plinth', weight: 2.4 },
+      { value: 'bun-feet', label: 'Turned Bun Feet', weight: 1.8 },
+      { value: 'metal-sled', label: 'Metal Sled Frame', weight: 1.8 },
     ],
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'topology',
+  },
+  {
+    key: 'drawerFrontStyle',
+    type: 'enum',
+    label: 'Drawer Front Style',
+    description: 'Joinery detailing on drawer fronts: flat slab, mitered Shaker frame, or vertical fluted reeds.',
+    defaultValue: 'flat',
+    choices: [
+      { value: 'flat', label: 'Flat Slab', weight: 3.0 },
+      { value: 'shaker-framed', label: 'Shaker Framed', weight: 2.2 },
+      { value: 'fluted', label: 'Fluted Reeds', weight: 2.0 },
+    ],
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
   },
   {
     key: 'widthMeters',
@@ -163,7 +192,7 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Left-to-right width along X.',
     unit: 'm',
     min: 0.7,
-    max: 1.8,
+    max: 2.0,
     step: 0.02,
     defaultValue: 1.1,
     group: 'dimensions',
@@ -190,7 +219,7 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'heightMeters',
     type: 'float',
     label: 'Total Height',
-    description: 'Overall vertical height from the floor to the top surface.',
+    description: 'Overall vertical height from the floor to the dresser tabletop.',
     unit: 'm',
     min: 0.6,
     max: 1.4,
@@ -199,14 +228,14 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'dimensions',
     affects: 'geometry',
     randomPolicy: 'triangular',
-    dependencies: ['legHeightMeters', 'drawerCount'],
+    dependencies: ['legHeightMeters', 'drawerCount', 'hasMirror'],
     subSeedComponent: 'dimensions',
   },
   {
     key: 'legHeightMeters',
     type: 'float',
     label: 'Leg / Plinth Height',
-    description: 'Clearance under the carcass for tapered legs or the recessed plinth.',
+    description: 'Clearance under the carcass for legs, bun feet, sled, or recessed plinth.',
     unit: 'm',
     min: 0.04,
     max: 0.24,
@@ -222,9 +251,9 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'drawerCount',
     type: 'int',
     label: 'Drawer Count',
-    description: 'Total number of sliding drawers (even counts required for the double column layout).',
+    description: 'Total number of sliding drawers (even for double-column, multiples of 3 for triple-column).',
     min: 3,
-    max: 8,
+    max: 9,
     step: 1,
     defaultValue: 4,
     group: 'structure',
@@ -259,6 +288,31 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
       { value: 'recessed', label: 'Minimalist Recessed Finger Pull', weight: 2.0 },
     ],
     group: 'structure',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasMirror',
+    type: 'bool',
+    label: 'Rear Vanity Mirror',
+    description: 'Mounts a framed vanity mirror on twin rear stanchions above the dresser top.',
+    defaultValue: false,
+    trueWeight: 0.28,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['heightMeters'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasCrownMolding',
+    type: 'bool',
+    label: 'Stepped Cornice Trim',
+    description: 'Adds a classical stepped molding collar right below the top slab.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'details',
@@ -408,6 +462,7 @@ export const DRESSER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
 export const DRESSER_DEFAULT_PARAMETERS: DresserParameters = {
   dresserStyle: 'single-column',
   baseStyle: 'tapered-legs',
+  drawerFrontStyle: 'flat',
   widthMeters: 1.1,
   depthMeters: 0.48,
   heightMeters: 0.86,
@@ -415,6 +470,8 @@ export const DRESSER_DEFAULT_PARAMETERS: DresserParameters = {
   drawerCount: 4,
   drawerOpenRatio: 0,
   handleStyle: 'bar',
+  hasMirror: false,
+  hasCrownMolding: false,
   bodyMaterial: 'wood-light',
   bodyColor: '#c89f6e',
   topMaterial: 'wood-light',
@@ -453,6 +510,17 @@ export function validateDresserSemantics(parameters: ParameterRecord): readonly 
     });
   }
 
+  if (style === 'triple-column' && drawers % 3 !== 0) {
+    diagnostics.push({
+      code: 'DRESSER_TRIPLE_COLUMN_DRAWERS',
+      severity: 'error',
+      path: 'parameters.drawerCount',
+      relatedPaths: ['parameters.dresserStyle'],
+      message: `A cômoda de coluna tripla divide as gavetas em três colunas iguais e exige múltiplo de 3 (atual ${drawers}).`,
+      hint: 'Escolha 3, 6 ou 9 gavetas, ou alterne para "Double Column Dresser" ou "Single Column Chest".',
+    });
+  }
+
   if (style === 'split-top' && drawers < 3) {
     diagnostics.push({
       code: 'DRESSER_SPLIT_TOP_TOO_FEW',
@@ -472,6 +540,17 @@ export function validateDresserSemantics(parameters: ParameterRecord): readonly 
       relatedPaths: ['parameters.baseStyle'],
       message: `O rodapé recuado (plinth) deve ter no máximo 0.12 m de altura (atual ${legH.toFixed(2)} m).`,
       hint: 'Reduza a altura da base para 0.05–0.10 m ou selecione "Tapered Legs".',
+    });
+  }
+
+  if (p.hasMirror === true && height > 1.08) {
+    diagnostics.push({
+      code: 'DRESSER_MIRROR_TOO_TALL_DRESSER',
+      severity: 'error',
+      path: 'parameters.hasMirror',
+      relatedPaths: ['parameters.heightMeters'],
+      message: `O espelho acoplado ao tampo deve ser usado em cômodas baixas de até 1.08 m (atual ${height.toFixed(2)} m).`,
+      hint: 'Reduza a altura da cômoda para 0.72–1.02 m ou desative o espelho superior.',
     });
   }
 
@@ -735,6 +814,68 @@ export const DRESSER_PRESETS: readonly DresserPresetDefinition[] = [
       roughness: 0.46,
       finish: 'satin',
       wearRatio: 0.24,
+    },
+  },
+  {
+    id: 'wide-triple-fluted-walnut',
+    name: 'Triple-Column Fluted Walnut Credenza',
+    description: 'Wide 6-drawer bedroom credenza with fluted vertical walnut fronts, welded matte-black sled base, and brushed brass bars.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'dresser-triple-fluted-09',
+    parameters: {
+      dresserStyle: 'triple-column',
+      baseStyle: 'metal-sled',
+      drawerFrontStyle: 'fluted',
+      widthMeters: 1.72,
+      depthMeters: 0.48,
+      heightMeters: 0.78,
+      legHeightMeters: 0.16,
+      drawerCount: 6,
+      drawerOpenRatio: 0.15,
+      handleStyle: 'bar',
+      hasMirror: false,
+      hasCrownMolding: false,
+      bodyMaterial: 'wood-dark',
+      bodyColor: '#563724',
+      topMaterial: 'wood-dark',
+      topColor: '#63412b',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c9a252',
+      roughness: 0.42,
+      finish: 'satin',
+      wearRatio: 0.04,
+    },
+  },
+  {
+    id: 'vanity-shaker-mirror-oak',
+    name: 'Vanity Shaker Oak Dresser with Mirror',
+    description: 'Classic Shaker-paneled bedroom dresser on turned bun feet with cornice molding and a rear twin-stanchion vanity mirror.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'dresser-vanity-mirror-10',
+    parameters: {
+      dresserStyle: 'split-top',
+      baseStyle: 'bun-feet',
+      drawerFrontStyle: 'shaker-framed',
+      widthMeters: 1.28,
+      depthMeters: 0.48,
+      heightMeters: 0.86,
+      legHeightMeters: 0.1,
+      drawerCount: 5,
+      drawerOpenRatio: 0,
+      handleStyle: 'knob',
+      hasMirror: true,
+      hasCrownMolding: true,
+      bodyMaterial: 'wood-light',
+      bodyColor: '#d0aa79',
+      topMaterial: 'wood-light',
+      topColor: '#d9b587',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c69e4d',
+      roughness: 0.44,
+      finish: 'satin',
+      wearRatio: 0.05,
     },
   },
 ] as const;

@@ -68,34 +68,50 @@ function assertHealthyWardrobeRack(
 }
 
 describe('Prop Family: furniture.wardrobe-rack', () => {
-  it('supports all 4 rack styles, 3 base supports, bottom shelf, and hangers', () => {
-    const styles: readonly WardrobeRackStyle[] = ['single-rail', 'double-rail', 'a-frame', 'boutique-arch'];
+  it('supports all 5 rack styles, 3 base supports, overhead top shelf, side hooks, bottom shelf, and hangers', () => {
+    const styles: readonly WardrobeRackStyle[] = [
+      'single-rail',
+      'double-rail',
+      'a-frame',
+      'boutique-arch',
+      'side-ladder-shelf',
+    ];
     const bases: readonly WardrobeRackBaseStyle[] = ['casters', 'glides', 'shelf-plinth'];
 
     for (const rackStyle of styles) {
       for (const baseStyle of bases) {
-        assertHealthyWardrobeRack({
+        const asset = assertHealthyWardrobeRack({
           rackStyle,
           baseStyle,
-          widthMeters: 1.2,
+          widthMeters: 1.25,
           depthMeters: 0.5,
-          heightMeters: 1.6,
+          heightMeters: 1.64,
           hasBottomShelf: true,
+          hasTopShelf: rackStyle !== 'a-frame' && rackStyle !== 'boutique-arch',
+          hasSideHooks: rackStyle === 'side-ladder-shelf' || rackStyle === 'a-frame',
           hangerCount: 4,
         });
+        if (rackStyle === 'side-ladder-shelf') {
+          assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'ladder-shelf-1'));
+          assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'ladder-shelf-2'));
+          assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'ladder-shelf-3'));
+          assert.ok(asset.metadata.supportSurfaces.some((s) => s.id === 'top-shelf'));
+          const railConn = asset.metadata.connectors.find((c) => c.id === 'hanger-rail');
+          assert.ok(railConn && railConn.position[0] < 0, 'Hanger rail connector shifts into left hanging bay');
+        }
       }
     }
 
     const empty = assertHealthyWardrobeRack({ hangerCount: 0, hasBottomShelf: false });
-    const loaded = assertHealthyWardrobeRack({ hangerCount: 5, hasBottomShelf: true });
+    const loaded = assertHealthyWardrobeRack({ hangerCount: 5, hasBottomShelf: true, hasTopShelf: true, hasSideHooks: true });
     assert.ok(
       loaded.metrics.triangleCount > empty.metrics.triangleCount,
-      'Adding coat hangers and bottom shelf must increase geometry',
+      'Adding coat hangers, top shelf, side hooks, and bottom shelf must increase geometry',
     );
   });
 
-  it('validates and generates all 8 official wardrobe-rack presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(WARDROBE_RACK_PRESETS.length, 8);
+  it('validates and generates all 10 official wardrobe-rack presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(WARDROBE_RACK_PRESETS.length, 10);
     assert.equal(WARDROBE_RACK_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of WARDROBE_RACK_PRESETS) {
@@ -143,19 +159,35 @@ describe('Prop Family: furniture.wardrobe-rack', () => {
       heightMeters: 1.35,
     });
     assert.ok(lowDouble.some((d) => d.code === 'WARDROBE_RACK_LOW_FOR_COATS'));
+
+    const narrowLadder = validateWardrobeRackSemantics({
+      ...WARDROBE_RACK_DEFAULT_PARAMETERS,
+      rackStyle: 'side-ladder-shelf',
+      widthMeters: 0.8,
+    });
+    assert.ok(narrowLadder.some((d) => d.code === 'WARDROBE_RACK_LADDER_TOO_NARROW'));
+
+    const topShelfOnArch = validateWardrobeRackSemantics({
+      ...WARDROBE_RACK_DEFAULT_PARAMETERS,
+      rackStyle: 'boutique-arch',
+      hasTopShelf: true,
+    });
+    assert.ok(topShelfOnArch.some((d) => d.code === 'WARDROBE_RACK_TOP_SHELF_INCOMPATIBLE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {
     const styles: readonly ArtisticStyleId[] = ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1'];
     for (const style of styles) {
       const params: Partial<WardrobeRackParameters> = {
-        rackStyle: 'double-rail',
+        rackStyle: 'side-ladder-shelf',
         baseStyle: 'casters',
-        widthMeters: 1.3,
-        depthMeters: 0.52,
-        heightMeters: 1.64,
+        widthMeters: 1.35,
+        depthMeters: 0.5,
+        heightMeters: 1.66,
         hasBottomShelf: true,
-        hangerCount: 5,
+        hasTopShelf: true,
+        hasSideHooks: true,
+        hangerCount: 4,
       };
       const lod0 = assertHealthyWardrobeRack(params, { style, lod: 0 });
       const lod1 = assertHealthyWardrobeRack(params, { style, lod: 1 });

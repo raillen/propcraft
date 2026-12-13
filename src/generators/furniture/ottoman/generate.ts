@@ -174,6 +174,7 @@ export function generateOttomanAsset(
 
   const isRound = params.ottomanStyle === 'round';
   const isChest = params.ottomanStyle === 'storage-chest';
+  const isBench = params.ottomanStyle === 'bench-long';
   const totalW = params.widthMeters;
   const totalD = isRound ? params.widthMeters : params.depthMeters;
   const totalH = params.heightMeters;
@@ -194,10 +195,10 @@ export function generateOttomanAsset(
   const frameParts: MeshData[] = [];
   const accentParts: MeshData[] = [];
 
-  // 1. Feet / plinth (strictly grounded at Y = 0)
+  // 1. Feet / plinth / X-pedestal (strictly grounded at Y = 0)
   let footExtentX = halfW * 0.9;
   let footExtentZ = halfD * 0.9;
-  const footPositions: readonly (readonly [number, number])[] = isRound
+  const footPositions: (readonly [number, number])[] = isRound
     ? [
         [-halfW * 0.48, -halfD * 0.48],
         [halfW * 0.48, -halfD * 0.48],
@@ -210,6 +211,9 @@ export function generateOttomanAsset(
         [halfW - 0.07, halfD - 0.07],
         [-(halfW - 0.07), halfD - 0.07],
       ];
+  if (isBench && totalW >= 1.25 && lod < 2 && (params.footStyle === 'tapered-wood' || params.footStyle === 'bun-feet')) {
+    footPositions.push([0, -(halfD - 0.07)], [0, halfD - 0.07]);
+  }
 
   if (params.footStyle === 'plinth') {
     const inset = 0.035;
@@ -256,6 +260,78 @@ export function generateOttomanAsset(
           }),
         );
       }
+    }
+  } else if (params.footStyle === 'cross-base') {
+    const armX = isRound ? halfW * 0.58 : Math.max(0.16, halfW - 0.08);
+    const armZ = isRound ? halfD * 0.58 : Math.max(0.14, halfD - 0.08);
+    const padH = 0.006;
+    const barW = 0.016;
+    footExtentX = armX;
+    footExtentZ = armZ;
+
+    // Central crossing steel X-bars resting on floor leveling pads at Y = 0
+    accentParts.push(
+      buildStrutMesh({
+        start: [-armX, padH + barW * 0.4, -armZ],
+        end: [armX, padH + barW * 0.4, armZ],
+        widthMeters: barW,
+        isRound: false,
+        lod: 2,
+        style,
+      }),
+      buildStrutMesh({
+        start: [-armX, padH + barW * 0.4, armZ],
+        end: [armX, padH + barW * 0.4, -armZ],
+        widthMeters: barW,
+        isRound: false,
+        lod: 2,
+        style,
+      }),
+    );
+
+    // 4 floor pads + rising angled pedestal arms + top mounting spider plate
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        accentParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: 0.028,
+              depthMeters: 0.028,
+              thicknessMeters: padH,
+              shape: 'rectangle',
+              bevelMeters: 0,
+              lod: 2,
+              style,
+              yBottomMeters: 0,
+            }),
+            sx * armX,
+            0,
+            sz * armZ,
+          ),
+          buildStrutMesh({
+            start: [sx * armX * 0.25, padH + barW * 0.4, sz * armZ * 0.25],
+            end: [sx * armX * 0.88, baseBotY + 0.004, sz * armZ * 0.88],
+            widthMeters: barW * 0.9,
+            isRound: false,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
+    if (lod < 2) {
+      accentParts.push(
+        buildExtrudedPanelMesh({
+          widthMeters: armX * 1.4,
+          depthMeters: armZ * 1.4,
+          thicknessMeters: 0.01,
+          shape: 'rectangle',
+          bevelMeters: 0.001,
+          lod: 2,
+          style,
+          yBottomMeters: baseBotY - 0.008,
+        }),
+      );
     }
   } else {
     const useChromeCone = designStyle === 'atompunk' && lod < 2;
@@ -305,6 +381,22 @@ export function generateOttomanAsset(
             topDepthMeters: 0.04,
             isRound: false,
             lod: lod === 0 ? 1 : lod,
+            style,
+          }),
+        );
+      }
+    }
+    if (isBench && legH >= 0.09 && lod < 2) {
+      const spanX = halfW - 0.07;
+      const spanZ = halfD - 0.07;
+      for (const sz of [-1, 1] as const) {
+        frameParts.push(
+          buildStrutMesh({
+            start: [-spanX, baseBotY - 0.018, sz * spanZ],
+            end: [spanX, baseBotY - 0.018, sz * spanZ],
+            widthMeters: 0.022,
+            isRound: false,
+            lod: 2,
             style,
           }),
         );
@@ -393,26 +485,101 @@ export function generateOttomanAsset(
     );
   }
 
-  // 3. Cushion (+ lid board and hinge pivot for the storage chest)
+  // 3. Cushion (+ cushion tailoring, lid board, hinge pivot, and optional serving tray)
   const cushionCornerRadius = isRound ? halfW * 0.98 : 0.05;
   const localTopBaseY = boardT + cushionH;
+
+  const buildCushionTailoring = (): readonly MeshData[] => {
+    if (lod === 2 || params.cushionStyle === 'smooth') {
+      return [];
+    }
+    const meshes: MeshData[] = [];
+    if (params.cushionStyle === 'channel-pleated') {
+      const channelCount = lod === 0 ? Math.max(4, Math.min(9, Math.round(totalW / 0.14))) : 4;
+      const spanW = Math.max(0.24, totalW - 0.12);
+      const pitch = spanW / channelCount;
+      const ribDiam = Math.min(0.055, pitch * 0.42);
+      for (let c = 0; c < channelCount; c += 1) {
+        const cx = -spanW * 0.5 + (c + 0.5) * pitch;
+        const radialX = cx / halfW;
+        const crownLift = maxCrown * Math.max(0, 1 - radialX * radialX);
+        const halfRibZ = isRound
+          ? Math.max(0.06, Math.sqrt(Math.max(0, halfW * halfW - cx * cx)) * 0.78)
+          : Math.max(0.08, halfD - 0.055);
+        meshes.push(
+          buildStrutMesh({
+            start: [cx, localTopBaseY + crownLift * 0.6 - ribDiam * 0.14, -halfRibZ],
+            end: [cx, localTopBaseY + crownLift * 0.6 - ribDiam * 0.14, halfRibZ],
+            widthMeters: ribDiam,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    } else if (params.cushionStyle === 'biscuit-tufted') {
+      const gridCols = lod === 0 ? Math.max(2, Math.round(totalW / 0.24)) : 2;
+      const gridRows = lod === 0 ? Math.max(2, Math.round(totalD / 0.24)) : 2;
+      for (let c = 1; c < gridCols; c += 1) {
+        const bx = -halfW + (c / gridCols) * totalW;
+        const zLimit = isRound ? Math.sqrt(Math.max(0, halfW * halfW - bx * bx)) * 0.78 : halfD - 0.04;
+        if (zLimit > 0.06) {
+          meshes.push(
+            buildStrutMesh({
+              start: [bx, localTopBaseY + maxCrown * 0.78, -zLimit],
+              end: [bx, localTopBaseY + maxCrown * 0.78, zLimit],
+              widthMeters: 0.012,
+              isRound: lod === 0,
+              lod: 2,
+              style,
+            }),
+          );
+        }
+      }
+      for (let r = 1; r < gridRows; r += 1) {
+        const bz = -halfD + (r / gridRows) * totalD;
+        const xLimit = isRound ? Math.sqrt(Math.max(0, halfD * halfD - bz * bz)) * 0.78 : halfW - 0.04;
+        if (xLimit > 0.06) {
+          meshes.push(
+            buildStrutMesh({
+              start: [-xLimit, localTopBaseY + maxCrown * 0.78, bz],
+              end: [xLimit, localTopBaseY + maxCrown * 0.78, bz],
+              widthMeters: 0.012,
+              isRound: lod === 0,
+              lod: 2,
+              style,
+            }),
+          );
+        }
+      }
+    }
+    return meshes;
+  };
 
   const buildTuftingButtons = (): readonly MeshData[] => {
     if (!params.hasTufting || lod === 2) {
       return [];
     }
     const button = buildRevolutionSurfaceMesh({
-      profile: [
-        { y: 0, radius: 0.011 },
-        { y: 0.006, radius: 0.012 },
-        { y: 0.011, radius: 0.005 },
-      ],
-      radialSegments: 8,
-      capBottom: true,
+      profile:
+        lod === 0
+          ? [
+              { y: 0, radius: 0.011 },
+              { y: 0.006, radius: 0.012 },
+              { y: 0.011, radius: 0.005 },
+            ]
+          : [
+              { y: 0, radius: 0.011 },
+              { y: 0.009, radius: 0.009 },
+            ],
+      radialSegments: lod === 0 ? 8 : 5,
+      capBottom: lod === 0,
       capTop: true,
     });
-    const cols = Math.max(2, Math.round(totalW / 0.22));
-    const rows = Math.max(2, Math.round(totalD / 0.22));
+    const rawCols = Math.max(2, Math.round(totalW / 0.22));
+    const rawRows = Math.max(2, Math.round(totalD / 0.22));
+    const cols = lod === 0 ? rawCols : Math.min(3, rawCols);
+    const rows = lod === 0 ? rawRows : Math.min(2, rawRows);
     const meshes: MeshData[] = [];
     for (let r = 0; r < rows; r += 1) {
       const bz = rows === 1 ? 0 : -halfD * 0.55 + (r / (rows - 1)) * halfD * 1.1;
@@ -433,15 +600,36 @@ export function generateOttomanAsset(
     if (!params.hasPiping || lod === 2) {
       return null;
     }
+    if (isRound) {
+      const innerR = Math.max(0.04, halfW - 0.008);
+      const outerR = halfW + 0.005;
+      return translateMesh(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -0.006, radius: innerR },
+            { y: -0.006, radius: outerR },
+            { y: 0, radius: outerR + 0.003 },
+            { y: 0.006, radius: outerR },
+            { y: 0.006, radius: innerR },
+          ],
+          radialSegments: lod === 0 ? 24 : 16,
+          capBottom: false,
+          capTop: false,
+        }),
+        0,
+        yLocal,
+        0,
+      );
+    }
     return translateMesh(
       buildPerimeterTrimComponent({
         widthMeters: totalW + 0.006,
         spanMeters: totalD + 0.006,
         trimThicknessMeters: 0.012,
         trimDepthMeters: 0.012,
-        cornerRadiusMeters: isRound ? halfW : 0.05,
+        cornerRadiusMeters: 0.05,
         orientation: 'xz',
-        lod: 1,
+        lod: lod === 0 ? 1 : 2,
         style,
       }),
       0,
@@ -482,7 +670,11 @@ export function generateOttomanAsset(
       halfD,
     );
     const lidFrame: MeshData[] = [lidBoard];
-    const lidUpholstery: MeshData[] = [lidCushion, ...buildTuftingButtons()];
+    const lidUpholstery: MeshData[] = [
+      lidCushion,
+      ...buildCushionTailoring().map((mesh) => translateMesh(mesh, 0, 0, halfD)),
+      ...buildTuftingButtons(),
+    ];
     const piping = buildPiping(0);
     if (piping) {
       lidUpholstery.push(translateMesh(piping, 0, 0, halfD));
@@ -515,11 +707,110 @@ export function generateOttomanAsset(
         lod,
         style,
       }),
+      ...buildCushionTailoring().map((mesh) => translateMesh(mesh, 0, baseTopY, 0)),
       ...buildTuftingButtons().map((mesh) => translateMesh(mesh, 0, baseTopY, 0)),
     );
     const piping = buildPiping(baseTopY - 0.004);
     if (piping) {
       upholsteryParts.push(piping);
+    }
+  }
+
+  // Optional hardwood cocktail serving tray with metal side handles on top of closed cushion
+  const showTray = params.hasServingTray && !(isChest && params.lidOpenDegrees > 0);
+  let trayTopY: number | undefined;
+  let trayHalfW = 0;
+  let trayHalfD = 0;
+  if (showTray) {
+    const trayW = Math.min(0.48, Math.max(0.28, totalW * 0.56));
+    const trayD = Math.min(0.36, Math.max(0.22, totalD * 0.56));
+    const trayBaseT = 0.012;
+    const trayRimH = 0.026;
+    const trayRimT = 0.014;
+    const trayBotY = totalH + maxCrown * 0.65 - 0.004;
+    trayTopY = trayBotY + trayBaseT;
+    trayHalfW = trayW * 0.44;
+    trayHalfD = trayD * 0.44;
+
+    frameParts.push(
+      buildExtrudedPanelMesh({
+        widthMeters: trayW,
+        depthMeters: trayD,
+        thicknessMeters: trayBaseT,
+        shape: 'rectangle',
+        bevelMeters: lod === 2 ? 0 : 0.002,
+        lod: lod === 2 ? 2 : 1,
+        style,
+        yBottomMeters: trayBotY,
+      }),
+    );
+    for (const sz of [-1, 1] as const) {
+      frameParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: trayW,
+            depthMeters: trayRimT,
+            thicknessMeters: trayRimH,
+            shape: 'rectangle',
+            bevelMeters: 0.001,
+            lod: 2,
+            style,
+            yBottomMeters: trayBotY + trayBaseT,
+          }),
+          0,
+          0,
+          sz * (trayD * 0.5 - trayRimT * 0.5),
+        ),
+      );
+    }
+    for (const sx of [-1, 1] as const) {
+      frameParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: trayRimT,
+            depthMeters: Math.max(0.08, trayD - trayRimT * 2),
+            thicknessMeters: trayRimH,
+            shape: 'rectangle',
+            bevelMeters: 0.001,
+            lod: 2,
+            style,
+            yBottomMeters: trayBotY + trayBaseT,
+          }),
+          sx * (trayW * 0.5 - trayRimT * 0.5),
+          0,
+          0,
+        ),
+      );
+      if (lod < 2) {
+        const handleX = sx * (trayW * 0.5 + 0.014);
+        const handleY = trayBotY + trayBaseT + trayRimH * 0.62;
+        accentParts.push(
+          buildStrutMesh({
+            start: [handleX, handleY, -0.055],
+            end: [handleX, handleY, 0.055],
+            widthMeters: 0.007,
+            isRound: lod === 0,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [sx * (trayW * 0.5 - 0.002), handleY, -0.048],
+            end: [handleX, handleY, -0.048],
+            widthMeters: 0.006,
+            isRound: lod === 0,
+            lod: 2,
+            style,
+          }),
+          buildStrutMesh({
+            start: [sx * (trayW * 0.5 - 0.002), handleY, 0.048],
+            end: [handleX, handleY, 0.048],
+            widthMeters: 0.006,
+            isRound: lod === 0,
+            lod: 2,
+            style,
+          }),
+        );
+      }
     }
   }
 
@@ -708,6 +999,20 @@ export function generateOttomanAsset(
     normal: [0, 1, 0],
     elevationMeters: topY,
   });
+
+  if (trayTopY !== undefined) {
+    builder.addSupportSurface({
+      id: 'tray-top',
+      polygon: [
+        [-trayHalfW, trayTopY, -trayHalfD],
+        [trayHalfW, trayTopY, -trayHalfD],
+        [trayHalfW, trayTopY, trayHalfD],
+        [-trayHalfW, trayTopY, trayHalfD],
+      ],
+      normal: [0, 1, 0],
+      elevationMeters: trayTopY,
+    });
+  }
 
   builder.addConnector({
     id: 'floor-mount',

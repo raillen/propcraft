@@ -15,8 +15,14 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const STOOL_GENERATOR_ID = 'furniture.stool';
 export const STOOL_GENERATOR_VERSION = 1;
 
-export type StoolStyle = 'four-legs' | 'three-legs' | 'pedestal-swivel' | 'drafting-screw';
-export type StoolSeatShape = 'round' | 'square' | 'saddle' | 'cushioned-drum';
+export type StoolStyle =
+  | 'four-legs'
+  | 'three-legs'
+  | 'pedestal-swivel'
+  | 'drafting-screw'
+  | 'cantilever-sled';
+export type StoolSeatShape = 'round' | 'square' | 'saddle' | 'cushioned-drum' | 'tractor';
+export type StoolFootrestStyle = 'ring' | 'double-ring' | 'stretchers';
 
 export interface StoolParameters extends ParameterRecord {
   readonly stoolStyle: StoolStyle;
@@ -26,6 +32,7 @@ export interface StoolParameters extends ParameterRecord {
   readonly seatThicknessMeters: number;
   readonly legSplayDegrees: number;
   readonly hasFootrest: boolean;
+  readonly footrestStyle: StoolFootrestStyle;
   readonly footrestHeightRatio: number;
   readonly hasLowBack: boolean;
   readonly seatMaterial: MaterialPresetId;
@@ -79,13 +86,14 @@ export const STOOL_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'stoolStyle',
     type: 'enum',
     label: 'Stool Architecture',
-    description: 'Support structure: four-leg, sculptural three-leg, swivel pedestal, or adjustable workshop screw.',
+    description: 'Support structure: four-leg, sculptural three-leg, swivel pedestal, adjustable workshop screw, or cantilever sled.',
     defaultValue: 'four-legs',
     choices: [
-      { value: 'four-legs', label: 'Four-Leg Frame', weight: 3.0 },
-      { value: 'three-legs', label: 'Three-Leg Tripod', weight: 2.2 },
-      { value: 'pedestal-swivel', label: 'Swivel Pedestal', weight: 2.4 },
-      { value: 'drafting-screw', label: 'Drafting Screw Spindle', weight: 2.0 },
+      { value: 'four-legs', label: 'Four-Leg Frame', weight: 2.8 },
+      { value: 'three-legs', label: 'Three-Leg Tripod', weight: 2.0 },
+      { value: 'pedestal-swivel', label: 'Swivel Pedestal', weight: 2.2 },
+      { value: 'drafting-screw', label: 'Drafting Screw Spindle', weight: 1.8 },
+      { value: 'cantilever-sled', label: 'Cantilever Tubular Sled', weight: 1.6 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -96,13 +104,14 @@ export const STOOL_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'seatShape',
     type: 'enum',
     label: 'Seat Profile',
-    description: 'Seat silhouette: circular wood/metal top, rounded square, contoured saddle, or cushioned diner drum.',
+    description: 'Seat silhouette: circular top, rounded square, contoured saddle, cushioned diner drum, or sculpted tractor bucket.',
     defaultValue: 'round',
     choices: [
-      { value: 'round', label: 'Round Turned Seat', weight: 3.2 },
-      { value: 'square', label: 'Rounded Square', weight: 2.0 },
-      { value: 'saddle', label: 'Contoured Saddle', weight: 2.0 },
-      { value: 'cushioned-drum', label: 'Cushioned Diner Drum', weight: 2.4 },
+      { value: 'round', label: 'Round Turned Seat', weight: 3.0 },
+      { value: 'square', label: 'Rounded Square', weight: 1.8 },
+      { value: 'saddle', label: 'Contoured Saddle', weight: 1.8 },
+      { value: 'cushioned-drum', label: 'Cushioned Diner Drum', weight: 2.2 },
+      { value: 'tractor', label: 'Sculpted Tractor Bucket', weight: 1.5 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -184,6 +193,24 @@ export const STOOL_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    subSeedComponent: 'structure',
+  },
+  {
+    key: 'footrestStyle',
+    type: 'enum',
+    label: 'Footrest Profile',
+    description: 'Footrest profile: continuous ring, twin double-ring diner rail, or perimeter stretchers.',
+    defaultValue: 'ring',
+    choices: [
+      { value: 'ring', label: 'Single Footrest Ring', weight: 3.0 },
+      { value: 'double-ring', label: 'Double-Ring Pub Rail', weight: 1.8 },
+      { value: 'stretchers', label: 'Perimeter Stretchers', weight: 2.0 },
+    ],
+    group: 'structure',
+    visibleWhen: (p) => p['hasFootrest'] === true,
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['hasFootrest', 'stoolStyle'],
     subSeedComponent: 'structure',
   },
   {
@@ -365,6 +392,7 @@ export const STOOL_DEFAULT_PARAMETERS: StoolParameters = {
   seatThicknessMeters: 0.04,
   legSplayDegrees: 6,
   hasFootrest: true,
+  footrestStyle: 'ring',
   footrestHeightRatio: 0.32,
   hasLowBack: false,
   seatMaterial: 'wood-light',
@@ -446,6 +474,17 @@ export function validateStoolSemantics(parameters: ParameterRecord): readonly Di
       relatedPaths: ['parameters.seatDiameterMeters'],
       message: `Assentos com diâmetro inferior a 0.30 m (${seatD.toFixed(2)} m) não comportam encosto lombar com segurança estrutural.`,
       hint: 'Aumente a largura/diâmetro do assento para pelo menos 0.32 m ou desative o encosto lombar.',
+    });
+  }
+
+  if (shape === 'tractor' && seatD < 0.34) {
+    diagnostics.push({
+      code: 'STOOL_TRACTOR_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.seatDiameterMeters',
+      relatedPaths: ['parameters.seatShape'],
+      message: `Assentos tipo trator (${seatD.toFixed(2)} m) exigem largura mínima de 0,34 m para esculpir as cavidades ergonômicas.`,
+      hint: 'Aumente o Diâmetro / Largura do Assento para pelo menos 0,34 m ou escolha o assento redondo.',
     });
   }
 
@@ -679,6 +718,63 @@ export const STOOL_PRESETS: readonly StoolPresetDefinition[] = [
       hardwareColor: '#c39748',
       roughness: 0.44,
       wearRatio: 0.24,
+    },
+  },
+  {
+    id: 'tractor-industrial-cast-iron',
+    name: 'Banqueta Trator Ferro Fundido',
+    description: 'Banqueta industrial com assento trator anatômico estampado, fuso giratório em ferro fundido, aro metálico e apoio lombar.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'stool-tractor-cast-iron-09',
+    parameters: {
+      stoolStyle: 'drafting-screw',
+      seatShape: 'tractor',
+      seatHeightMeters: 0.7,
+      seatDiameterMeters: 0.42,
+      seatThicknessMeters: 0.05,
+      legSplayDegrees: 9,
+      hasFootrest: true,
+      footrestStyle: 'ring',
+      footrestHeightRatio: 0.32,
+      hasLowBack: true,
+      seatMaterial: 'metal-painted',
+      seatColor: '#4a3c31',
+      frameMaterial: 'metal-iron',
+      frameColor: '#2c3036',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#8d969e',
+      roughness: 0.46,
+      finish: 'satin',
+      wearRatio: 0.16,
+    },
+  },
+  {
+    id: 'modern-cantilever-bar',
+    name: 'Banqueta Cantilever Couro & Aço',
+    description: 'Banqueta contemporânea de estrutura trenó cantilever em aço preto fosco, assento estofado em couro conhaque e apoio de pés integrado.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'stool-cantilever-bar-10',
+    parameters: {
+      stoolStyle: 'cantilever-sled',
+      seatShape: 'cushioned-drum',
+      seatHeightMeters: 0.74,
+      seatDiameterMeters: 0.38,
+      seatThicknessMeters: 0.085,
+      hasFootrest: true,
+      footrestStyle: 'ring',
+      footrestHeightRatio: 0.34,
+      hasLowBack: true,
+      seatMaterial: 'leather-grain',
+      seatColor: '#6c4932',
+      frameMaterial: 'metal-iron',
+      frameColor: '#24282f',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#98a1ac',
+      roughness: 0.44,
+      finish: 'satin',
+      wearRatio: 0.06,
     },
   },
 ] as const;

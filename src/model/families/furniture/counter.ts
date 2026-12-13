@@ -15,13 +15,14 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const COUNTER_GENERATOR_ID = 'furniture.counter';
 export const COUNTER_GENERATOR_VERSION = 1;
 
-export type CounterStyle = 'kitchen' | 'bar' | 'reception' | 'l-corner';
+export type CounterStyle = 'kitchen' | 'bar' | 'reception' | 'l-corner' | 'waterfall-island';
 export type CounterFrontStyle = 'paneled' | 'slatted' | 'fluted' | 'smooth';
 
 export const COUNTER_MIN_SHELF_GAP_METERS = 0.16;
 export const COUNTER_MIN_RECEPTION_HEIGHT_METERS = 0.94;
 export const COUNTER_RECEPTION_DESK_HEIGHT_METERS = 0.74;
 export const COUNTER_WALL_THICKNESS_METERS = 0.024;
+export const COUNTER_DRAWER_BANK_HEIGHT_METERS = 0.14;
 
 export interface CounterParameters extends ParameterRecord {
   readonly counterStyle: CounterStyle;
@@ -35,6 +36,8 @@ export interface CounterParameters extends ParameterRecord {
   readonly toeKickHeightMeters: number;
   readonly shelfCount: number;
   readonly hasFootRail: boolean;
+  readonly hasDrawerBank: boolean;
+  readonly hasSneezeGuard: boolean;
   readonly topMaterial: MaterialPresetId;
   readonly topColor: string;
   readonly bodyMaterial: MaterialPresetId;
@@ -54,14 +57,17 @@ export function computeCounterShelfGapMeters(
   toeKickHeightMeters: number,
   topThicknessMeters: number,
   shelfCount: number,
+  hasDrawerBank: boolean = false,
 ): number {
   const workTopY =
     counterStyle === 'reception' ? COUNTER_RECEPTION_DESK_HEIGHT_METERS : heightMeters;
+  const drawerReserve = hasDrawerBank ? COUNTER_DRAWER_BANK_HEIGHT_METERS : 0;
   const cavityH =
     workTopY -
     toeKickHeightMeters -
     topThicknessMeters -
-    COUNTER_WALL_THICKNESS_METERS;
+    COUNTER_WALL_THICKNESS_METERS -
+    drawerReserve;
   const bays = Math.max(1, shelfCount + 1);
   return (cavityH - shelfCount * 0.02) / bays;
 }
@@ -101,13 +107,14 @@ export const COUNTER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'counterStyle',
     type: 'enum',
     label: 'Counter Architecture',
-    description: 'Structural role: kitchen island, bar counter, reception desk, or L-corner.',
+    description: 'Structural role: kitchen island, waterfall stone island, bar counter, reception desk, or L-corner.',
     defaultValue: 'kitchen',
     choices: [
       { value: 'kitchen', label: 'Kitchen Island', weight: 3.0 },
       { value: 'bar', label: 'Bar / Café Counter', weight: 2.6 },
       { value: 'reception', label: 'Reception Desk', weight: 2.0 },
       { value: 'l-corner', label: 'L-Corner Counter', weight: 1.8 },
+      { value: 'waterfall-island', label: 'Waterfall Island', weight: 2.0 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -271,6 +278,33 @@ export const COUNTER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasDrawerBank',
+    type: 'bool',
+    label: 'Rear Utility Drawer Bank',
+    description: 'Adds an upper row of operator-side utensil and cash drawers above the rear storage shelves.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['counterStyle', 'shelfCount', 'heightMeters'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasSneezeGuard',
+    type: 'bool',
+    label: 'Tempered Glass Sneeze Guard',
+    description: 'Adds metal posts and an angled glass display shield with pass-through shelf along the bar edge.',
+    defaultValue: false,
+    trueWeight: 0.25,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['counterStyle'] !== 'reception',
+    dependencies: ['counterStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'topMaterial',
     type: 'material',
     label: 'Countertop Material',
@@ -424,6 +458,8 @@ export const COUNTER_DEFAULT_PARAMETERS: CounterParameters = {
   toeKickHeightMeters: 0.1,
   shelfCount: 2,
   hasFootRail: false,
+  hasDrawerBank: false,
+  hasSneezeGuard: false,
   topMaterial: 'stone-marble',
   topColor: '#e4dfd7',
   bodyMaterial: 'wood-light',
@@ -452,6 +488,7 @@ export function validateCounterSemantics(parameters: ParameterRecord): readonly 
   const overhang = readNumber(p.topOverhangMeters, COUNTER_DEFAULT_PARAMETERS.topOverhangMeters);
   const toeKickH = readNumber(p.toeKickHeightMeters, COUNTER_DEFAULT_PARAMETERS.toeKickHeightMeters);
   const shelfCount = readNumber(p.shelfCount, COUNTER_DEFAULT_PARAMETERS.shelfCount);
+  const hasDrawerBank = p.hasDrawerBank === true;
 
   if (overhang > depth * 0.45) {
     diagnostics.push({
@@ -475,6 +512,17 @@ export function validateCounterSemantics(parameters: ParameterRecord): readonly 
     });
   }
 
+  if (p.hasSneezeGuard === true && style === 'reception') {
+    diagnostics.push({
+      code: 'COUNTER_SNEEZE_GUARD_RECEPTION_CONFLICT',
+      severity: 'error',
+      path: 'parameters.hasSneezeGuard',
+      relatedPaths: ['parameters.counterStyle'],
+      message: 'A vitrine protetora de vidro (Sneeze Guard) não combina com o balcão de recepção que já possui aba elevada frontal.',
+      hint: 'Desative o Sneeze Guard ou escolha "Bar / Café Counter" ou "Kitchen Island".',
+    });
+  }
+
   if (style === 'l-corner' && returnLen < depth + 0.3) {
     diagnostics.push({
       code: 'COUNTER_L_CORNER_RETURN_TOO_SHORT',
@@ -486,15 +534,22 @@ export function validateCounterSemantics(parameters: ParameterRecord): readonly 
     });
   }
 
-  const shelfGap = computeCounterShelfGapMeters(style, height, toeKickH, topT, shelfCount);
+  const shelfGap = computeCounterShelfGapMeters(
+    style,
+    height,
+    toeKickH,
+    topT,
+    shelfCount,
+    hasDrawerBank,
+  );
   if (shelfGap < COUNTER_MIN_SHELF_GAP_METERS) {
     diagnostics.push({
       code: 'COUNTER_SHELVES_TOO_CRAMPED',
       severity: 'error',
       path: 'parameters.shelfCount',
-      relatedPaths: ['parameters.heightMeters', 'parameters.toeKickHeightMeters', 'parameters.topThicknessMeters'],
+      relatedPaths: ['parameters.heightMeters', 'parameters.toeKickHeightMeters', 'parameters.topThicknessMeters', 'parameters.hasDrawerBank'],
       message: `O vão livre entre as prateleiras traseiras ficou em ${shelfGap.toFixed(2)} m (mínimo ${COUNTER_MIN_SHELF_GAP_METERS.toFixed(2)} m).`,
-      hint: 'Reduza a quantidade de prateleiras ou aumente a altura útil do balcão.',
+      hint: 'Reduza a quantidade de prateleiras, desative o gaveteiro superior ou aumente a altura útil do balcão.',
     });
   }
 
@@ -743,6 +798,68 @@ export const COUNTER_PRESETS: readonly CounterPresetDefinition[] = [
       roughness: 0.44,
       finish: 'satin',
       wearRatio: 0.2,
+    },
+  },
+  {
+    id: 'waterfall-calacatta-island',
+    name: 'Waterfall Calacatta Marble Island',
+    description: 'Architectural waterfall marble kitchen island cascading seamlessly down both flanks over fluted light oak cabinetry with rear drawers.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'counter-waterfall-island-09',
+    parameters: {
+      counterStyle: 'waterfall-island',
+      frontStyle: 'fluted',
+      widthMeters: 2.1,
+      depthMeters: 0.85,
+      heightMeters: 0.92,
+      topThicknessMeters: 0.05,
+      topOverhangMeters: 0.18,
+      toeKickHeightMeters: 0.1,
+      shelfCount: 1,
+      hasFootRail: false,
+      hasDrawerBank: true,
+      hasSneezeGuard: false,
+      topMaterial: 'stone-marble',
+      topColor: '#f0ece3',
+      bodyMaterial: 'wood-light',
+      bodyColor: '#cfa676',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c59d4a',
+      roughness: 0.34,
+      finish: 'satin',
+      wearRatio: 0.03,
+    },
+  },
+  {
+    id: 'espresso-bar-sneeze-guard',
+    name: 'Espresso Bar with Glass Sneeze Guard',
+    description: 'Artisanal café espresso counter with slatted walnut fascia, brass foot rail, rear utensil drawers, and tempered glass pastry shield.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'counter-espresso-sneeze-10',
+    parameters: {
+      counterStyle: 'bar',
+      frontStyle: 'slatted',
+      widthMeters: 1.9,
+      depthMeters: 0.65,
+      heightMeters: 1.02,
+      topThicknessMeters: 0.04,
+      topOverhangMeters: 0.12,
+      toeKickHeightMeters: 0.1,
+      shelfCount: 2,
+      hasFootRail: true,
+      hasDrawerBank: true,
+      hasSneezeGuard: true,
+      topMaterial: 'stone-marble',
+      topColor: '#e4dfd7',
+      bodyMaterial: 'wood-dark',
+      bodyColor: '#573a27',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c79f4c',
+      roughness: 0.38,
+      finish: 'satin',
+      wearRatio: 0.05,
     },
   },
 ] as const;

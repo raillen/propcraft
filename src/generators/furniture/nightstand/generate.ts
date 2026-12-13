@@ -169,13 +169,17 @@ export function generateNightstandAsset(
   const isFloating = params.nightstandStyle === 'wall-floating';
   const isPlinth = params.nightstandStyle === 'plinth-modern';
   const isCubby = params.nightstandStyle === 'cubby-drawer';
+  const isMetalFrame = params.nightstandStyle === 'metal-frame';
   const baseH = isFloating ? 0 : params.legHeightMeters;
 
-  const topOverhang = isPlinth || isFloating ? 0.004 : 0.012;
+  const postS = 0.022;
+  const topOverhang = isPlinth || isFloating ? 0.004 : isMetalFrame ? 0.008 : 0.012;
   const topT = 0.024;
   const panelT = 0.02;
-  const carcassW = totalW - topOverhang * 2;
-  const carcassD = totalD - topOverhang * 2;
+  const frameOuterW = totalW - topOverhang * 2;
+  const frameOuterD = totalD - topOverhang * 2;
+  const carcassW = isMetalFrame ? Math.max(0.24, frameOuterW - postS * 2) : frameOuterW;
+  const carcassD = isMetalFrame ? Math.max(0.22, frameOuterD - postS * 0.4) : frameOuterD;
   const carcassBotY = baseH;
   const carcassTopY = totalH - topT;
   const carcassH = Math.max(0.14, carcassTopY - carcassBotY);
@@ -188,9 +192,11 @@ export function generateNightstandAsset(
   const innerW = carcassW - panelT * 2;
   const innerD = carcassD - panelT;
 
-  // 1. Base / Legs / Recessed Plinth / Rear Wall Cleat (strictly grounded at Y = 0)
+  // 1. Base / Legs / Recessed Plinth / Open Metal Frame / Rear Wall Cleat (strictly grounded at Y = 0)
   let footExtentX = carcassW * 0.45;
   let footExtentZ = carcassD * 0.45;
+  let legInsetX = carcassW * 0.5 - 0.042;
+  let legInsetZ = carcassD * 0.5 - 0.042;
 
   if (isFloating) {
     // Wall-mounted nightstand rests cleanly at Y = 0 in local space + heavy rear French-cleat steel rail!
@@ -229,6 +235,98 @@ export function generateNightstandAsset(
         yBottomMeters: 0,
       }),
     );
+  } else if (isMetalFrame) {
+    const postHalfX = frameOuterW * 0.5 - postS * 0.5;
+    const postHalfZ = frameOuterD * 0.5 - postS * 0.5;
+    footExtentX = postHalfX + postS * 0.5;
+    footExtentZ = postHalfZ + postS * 0.5;
+    legInsetX = postHalfX;
+    legInsetZ = postHalfZ;
+
+    // 4 full-height square tubular corner steel posts (0..carcassTopY)
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        hardwareParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: postS,
+              depthMeters: postS,
+              thicknessMeters: carcassTopY,
+              shape: 'rectangle',
+              bevelMeters: lod === 0 ? 0.0015 : 0,
+              lod: 2,
+              style,
+              yBottomMeters: 0,
+            }),
+            sx * postHalfX,
+            0,
+            sz * postHalfZ,
+          ),
+        );
+      }
+      // Left & right side depth ladder rails at top, under-carcass, and near floor
+      const railHeights = lod === 2 ? [0.025, carcassTopY - postS] : [0.025, carcassBotY - postS, carcassTopY - postS];
+      for (const ry of railHeights) {
+        hardwareParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: postS * 0.86,
+              depthMeters: Math.max(0.08, postHalfZ * 2 - postS),
+              thicknessMeters: postS * 0.86,
+              shape: 'rectangle',
+              bevelMeters: 0,
+              lod: 2,
+              style,
+              yBottomMeters: ry,
+            }),
+            sx * postHalfX,
+            0,
+            0,
+          ),
+        );
+      }
+    }
+
+    // Rear lower stabilizer bar + front/rear under-carcass steel cradle rails
+    const spanW = Math.max(0.12, postHalfX * 2 - postS);
+    hardwareParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: spanW,
+          depthMeters: postS * 0.86,
+          thicknessMeters: postS * 0.86,
+          shape: 'rectangle',
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: 0.025,
+        }),
+        0,
+        0,
+        -postHalfZ,
+      ),
+    );
+    if (lod < 2) {
+      for (const sz of [-1, 1] as const) {
+        hardwareParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: spanW,
+              depthMeters: postS * 0.82,
+              thicknessMeters: postS * 0.82,
+              shape: 'rectangle',
+              bevelMeters: 0,
+              lod: 2,
+              style,
+              yBottomMeters: carcassBotY - postS * 0.82,
+            }),
+            0,
+            0,
+            sz * (carcassD * 0.5 - postS * 0.5),
+          ),
+        );
+      }
+    }
   } else {
     // 4 tapered legs with subtle splay anchored into an under-carcass apron rail
     const insetX = carcassW * 0.5 - 0.042;
@@ -236,6 +334,8 @@ export function generateNightstandAsset(
     const splay = isCubby ? 0.022 : 0.01;
     footExtentX = insetX + splay;
     footExtentZ = insetZ + splay;
+    legInsetX = insetX;
+    legInsetZ = insetZ;
 
     // Under-carcass mounting stretcher frame
     if (lod < 2) {
@@ -297,8 +397,80 @@ export function generateNightstandAsset(
     }
   }
 
+  // Optional lower open book shelf spanning between legs or metal frame
+  let lowerShelfTopY: number | undefined;
+  let lowerShelfHalfW = 0;
+  let lowerShelfHalfD = 0;
+  if (params.hasLowerShelf && !isFloating && !isPlinth) {
+    const shelfT = 0.018;
+    const shelfBotY = Math.min(carcassBotY - 0.048, Math.max(0.055, baseH * 0.44));
+    const shelfW = isMetalFrame ? carcassW : Math.max(0.18, legInsetX * 2 + 0.016);
+    const shelfD = isMetalFrame ? Math.max(0.18, frameOuterD - postS * 2) : Math.max(0.18, legInsetZ * 2 + 0.016);
+    lowerShelfTopY = shelfBotY + shelfT;
+    lowerShelfHalfW = shelfW * 0.46;
+    lowerShelfHalfD = shelfD * 0.46;
+
+    if (lod === 2) {
+      bodyParts.push(
+        buildExtrudedPanelMesh({
+          widthMeters: shelfW,
+          depthMeters: shelfD,
+          thicknessMeters: shelfT,
+          shape: 'rectangle',
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: shelfBotY,
+        }),
+      );
+    } else {
+      // Side cleats + spaced timber slats for authentic open bedside shelf carpentry
+      for (const sx of [-1, 1] as const) {
+        bodyParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: 0.02,
+              depthMeters: shelfD,
+              thicknessMeters: shelfT * 0.8,
+              shape: 'rectangle',
+              bevelMeters: 0,
+              lod: 2,
+              style,
+              yBottomMeters: shelfBotY - 0.006,
+            }),
+            sx * (shelfW * 0.5 - 0.01),
+            0,
+            0,
+          ),
+        );
+      }
+      const slatCount = lod === 0 ? 5 : 3;
+      const slatDepth = (shelfD / slatCount) * 0.72;
+      for (let s = 0; s < slatCount; s += 1) {
+        const sz = -shelfD * 0.5 + (s + 0.5) * (shelfD / slatCount);
+        bodyParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: shelfW,
+              depthMeters: slatDepth,
+              thicknessMeters: shelfT,
+              shape: 'rectangle',
+              bevelMeters: lod === 0 ? 0.0015 : 0,
+              lod: 2,
+              style,
+              yBottomMeters: shelfBotY,
+            }),
+            0,
+            0,
+            sz,
+          ),
+        );
+      }
+    }
+  }
+
   // 2. Hollow Carcass (bottom deck, left/right side panels, rear back panel)
-  const panelBevel = lod === 2 ? 0 : 0.002;
+  const panelBevel = lod === 0 ? 0.002 : 0;
   // Bottom panel
   bodyParts.push(
     buildExtrudedPanelMesh({
@@ -307,7 +479,7 @@ export function generateNightstandAsset(
       thicknessMeters: panelT,
       shape: 'rectangle',
       bevelMeters: panelBevel,
-      lod: lod === 2 ? 2 : 1,
+      lod: lod === 0 ? 1 : 2,
       style,
       yBottomMeters: carcassBotY,
     }),
@@ -322,7 +494,7 @@ export function generateNightstandAsset(
           thicknessMeters: carcassH - panelT,
           shape: 'rectangle',
           bevelMeters: panelBevel,
-          lod: lod === 2 ? 2 : 1,
+          lod: lod === 0 ? 1 : 2,
           style,
           yBottomMeters: carcassBotY + panelT,
         }),
@@ -351,7 +523,7 @@ export function generateNightstandAsset(
     ),
   );
 
-  // 3. Tabletop Slab & Optional Rear Backsplash Gallery Lip
+  // 3. Tabletop Slab & Optional Rear Backsplash Gallery Lip & Bedside Charging Grommet
   topParts.push(
     buildExtrudedPanelMesh({
       widthMeters: totalW,
@@ -384,6 +556,62 @@ export function generateNightstandAsset(
         -totalD * 0.5 + 0.012,
       ),
     );
+  }
+  if (params.hasPowerHub && lod < 2) {
+    const hubX = totalW * 0.5 - Math.min(0.085, totalW * 0.18);
+    const hubZ = -totalD * 0.5 + (params.hasBacksplashLip ? 0.068 : 0.052);
+    hardwareParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: 0.078,
+          depthMeters: 0.04,
+          thicknessMeters: 0.003,
+          shape: lod === 0 ? 'rounded-rectangle' : 'rectangle',
+          cornerRadiusMeters: 0.006,
+          bevelMeters: lod === 0 ? 0.001 : 0,
+          lod: 2,
+          style,
+          yBottomMeters: totalH - 0.001,
+        }),
+        hubX,
+        0,
+        hubZ,
+      ),
+    );
+    if (lod === 0) {
+      hardwareParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.02,
+            depthMeters: 0.018,
+            thicknessMeters: 0.003,
+            shape: 'rectangle',
+            bevelMeters: 0,
+            lod: 2,
+            style,
+            yBottomMeters: totalH + 0.001,
+          }),
+          hubX - 0.016,
+          0,
+          hubZ,
+        ),
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.012,
+            depthMeters: 0.006,
+            thicknessMeters: 0.003,
+            shape: 'rectangle',
+            bevelMeters: 0,
+            lod: 2,
+            style,
+            yBottomMeters: totalH + 0.001,
+          }),
+          hubX + 0.016,
+          0,
+          hubZ,
+        ),
+      );
+    }
   }
 
   // 4. Open Cubby Divider (for cubby-drawer) + Sliding Drawers (with articulated top drawer!)
@@ -429,6 +657,7 @@ export function generateNightstandAsset(
     const faceBotY = interiorBotY + gap + i * (singleFaceH + gap);
     const faceCenterY = faceBotY + singleFaceH * 0.5;
     const frontFaceZ = carcassD * 0.5 - faceT * 0.5 + slideZ;
+    const faceOuterZ = frontFaceZ + faceT * 0.5;
 
     // Front drawer panel
     drawerParts.push(
@@ -448,6 +677,82 @@ export function generateNightstandAsset(
         frontFaceZ,
       ),
     );
+
+    // Optional Shaker framing or fluted vertical reeds on drawer face
+    if (lod < 2 && params.frontStyle === 'shaker-framed' && singleFaceH > 0.075) {
+      const trimW = Math.min(0.022, singleFaceH * 0.22);
+      const trimD = 0.006;
+      const trimZ = faceOuterZ + trimD * 0.5;
+      drawerParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: faceW,
+            depthMeters: trimD,
+            thicknessMeters: trimW,
+            shape: 'rectangle',
+            bevelMeters: 0.001,
+            lod: 2,
+            style,
+            yBottomMeters: faceBotY,
+          }),
+          0,
+          0,
+          trimZ,
+        ),
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: faceW,
+            depthMeters: trimD,
+            thicknessMeters: trimW,
+            shape: 'rectangle',
+            bevelMeters: 0.001,
+            lod: 2,
+            style,
+            yBottomMeters: faceBotY + singleFaceH - trimW,
+          }),
+          0,
+          0,
+          trimZ,
+        ),
+      );
+      for (const sx of [-1, 1] as const) {
+        drawerParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: trimW,
+              depthMeters: trimD,
+              thicknessMeters: Math.max(0.02, singleFaceH - trimW * 2),
+              shape: 'rectangle',
+              bevelMeters: 0.001,
+              lod: 2,
+              style,
+              yBottomMeters: faceBotY + trimW,
+            }),
+            sx * (faceW * 0.5 - trimW * 0.5),
+            0,
+            trimZ,
+          ),
+        );
+      }
+    } else if (lod < 2 && params.frontStyle === 'fluted' && singleFaceH > 0.06) {
+      const reedCount = lod === 0 ? Math.min(10, Math.max(5, Math.floor(faceW / 0.04))) : 4;
+      const usableW = Math.max(0.1, faceW - 0.024);
+      const pitch = usableW / reedCount;
+      const reedDiam = Math.min(0.024, pitch * 0.68);
+      for (let r = 0; r < reedCount; r += 1) {
+        const rx = -usableW * 0.5 + (r + 0.5) * pitch;
+        drawerParts.push(
+          buildStrutMesh({
+            start: [rx, faceBotY + 0.008, faceOuterZ + 0.002],
+            end: [rx, faceBotY + singleFaceH - 0.008, faceOuterZ + 0.002],
+            widthMeters: reedDiam,
+            isRound: lod === 0,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+    }
 
     // Real hollow inner drawer box when drawer is open (or at LOD0 for realistic detail)
     if ((slideZ > 0.005 && lod < 2) || lod === 0) {
@@ -517,7 +822,13 @@ export function generateNightstandAsset(
 
     // Drawer pull hardware (skip fine hardware at LOD2 to stay strictly <= 500 tris!)
     if (lod < 2) {
-      const pullZ = frontFaceZ + faceT * 0.5;
+      const surfaceOffsetZ =
+        params.frontStyle === 'fluted'
+          ? 0.009
+          : params.frontStyle === 'shaker-framed' && params.handleStyle === 'recessed'
+            ? 0.006
+            : 0;
+      const pullZ = faceOuterZ + surfaceOffsetZ;
       if (params.handleStyle === 'knob') {
         const knob = rotateMeshEulerXYZ(
           buildRevolutionSurfaceMesh({
@@ -565,6 +876,46 @@ export function generateNightstandAsset(
             style,
           }),
         );
+      } else if (params.handleStyle === 'cup-pull') {
+        const cupW = Math.min(0.072, faceW * 0.24);
+        hardwareParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: cupW,
+              depthMeters: 0.016,
+              thicknessMeters: 0.02,
+              shape: lod === 0 ? 'rounded-rectangle' : 'rectangle',
+              cornerRadiusMeters: 0.007,
+              bevelMeters: lod === 0 ? 0.002 : 0,
+              lod: 2,
+              style,
+              yBottomMeters: faceCenterY - 0.006,
+            }),
+            0,
+            0,
+            pullZ + 0.007,
+          ),
+        );
+        if (lod === 0) {
+          hardwareParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: cupW + 0.008,
+                depthMeters: 0.004,
+                thicknessMeters: 0.028,
+                shape: 'rounded-rectangle',
+                cornerRadiusMeters: 0.009,
+                bevelMeters: 0.001,
+                lod: 2,
+                style,
+                yBottomMeters: faceCenterY - 0.01,
+              }),
+              0,
+              0,
+              pullZ + 0.001,
+            ),
+          );
+        }
       } else {
         // Minimalist recessed top-edge finger pull bar
         const pullW = Math.min(0.12, faceW * 0.32);
@@ -812,6 +1163,20 @@ export function generateNightstandAsset(
       ],
       normal: [0, 1, 0],
       elevationMeters: cubbyY,
+    });
+  }
+
+  if (lowerShelfTopY !== undefined) {
+    builder.addSupportSurface({
+      id: 'lower-shelf',
+      polygon: [
+        [-lowerShelfHalfW, lowerShelfTopY, -lowerShelfHalfD],
+        [lowerShelfHalfW, lowerShelfTopY, -lowerShelfHalfD],
+        [lowerShelfHalfW, lowerShelfTopY, lowerShelfHalfD],
+        [-lowerShelfHalfW, lowerShelfTopY, lowerShelfHalfD],
+      ],
+      normal: [0, 1, 0],
+      elevationMeters: lowerShelfTopY,
     });
   }
 

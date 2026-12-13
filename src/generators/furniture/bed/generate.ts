@@ -425,6 +425,7 @@ export function generateBedAsset(
 
   const isPlatform = params.bedLayout === 'platform';
   const isBunk = params.bedLayout === 'bunk';
+  const isCanopy = params.bedLayout === 'canopy';
   const totalW = params.widthMeters;
   const totalL = params.lengthMeters;
   const halfW = totalW * 0.5;
@@ -435,10 +436,11 @@ export function generateBedAsset(
   const headboardH = params.headboardHeightMeters;
   const hasHeadboard = params.headboardStyle !== 'none';
   const hasFootboard = params.hasFootboard && !isPlatform;
+  const hasStorageDrawers = params.hasStorageDrawers && !isPlatform && !isBunk;
 
-  const postW = isBunk ? 0.068 : 0.056;
+  const postW = isBunk ? 0.068 : isCanopy ? 0.062 : 0.056;
   const headThick = hasHeadboard
-    ? params.headboardStyle === 'upholstered'
+    ? params.headboardStyle === 'upholstered' || params.headboardStyle === 'winged-upholstered'
       ? 0.095
       : 0.052
     : 0.04;
@@ -457,14 +459,18 @@ export function generateBedAsset(
     : 0;
   const footTopY = isBunk
     ? bunkTopPostY
-    : hasFootboard
-      ? Math.min(headboardH * 0.72, deckY + mattressT + 0.14)
-      : railTopY;
+    : isCanopy
+      ? params.canopyHeightMeters
+      : hasFootboard
+        ? Math.min(headboardH * 0.72, deckY + mattressT + 0.14)
+        : railTopY;
   const headTopY = isBunk
     ? bunkTopPostY
-    : hasHeadboard
-      ? headboardH
-      : railTopY;
+    : isCanopy
+      ? params.canopyHeightMeters
+      : hasHeadboard
+        ? headboardH
+        : railTopY;
 
   // 1. Structural Base & Legs / Platform (strictly grounded at Y = 0)
   if (isPlatform) {
@@ -591,8 +597,8 @@ export function generateBedAsset(
             c.z,
           ),
         );
-      } else if (isBunk && lod < 2) {
-        // Stepped beveled timber post cap on all 4 bunk corner posts
+      } else if ((isBunk || isCanopy) && lod < 2) {
+        // Stepped beveled timber post cap on all 4 bunk or canopy corner posts
         frameParts.push(
           translateMesh(
             buildExtrudedPanelMesh({
@@ -679,6 +685,133 @@ export function generateBedAsset(
           sz * (halfL - postW * 0.5),
         ),
       );
+    }
+
+    // Overhead Four-Poster Canopy Perimeter Cornice Rails & Hardware Brackets
+    if (isCanopy) {
+      const canopyBeamH = 0.042;
+      const canopyBeamT = 0.038;
+      const canopyBeamY = params.canopyHeightMeters - canopyBeamH - 0.01;
+      for (const sx of [-1, 1] as const) {
+        frameParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: canopyBeamT,
+              depthMeters: sideRailLen,
+              thicknessMeters: canopyBeamH,
+              shape: 'rectangle',
+              bevelMeters: 0.003,
+              lod: lod === 2 ? 2 : 1,
+              style,
+              yBottomMeters: canopyBeamY,
+            }),
+            sx * (halfW - postW * 0.5),
+            0,
+            0,
+          ),
+        );
+      }
+      for (const sz of [-1, 1] as const) {
+        frameParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: crossLen,
+              depthMeters: canopyBeamT,
+              thicknessMeters: canopyBeamH,
+              shape: 'rectangle',
+              bevelMeters: 0.003,
+              lod: lod === 2 ? 2 : 1,
+              style,
+              yBottomMeters: canopyBeamY,
+            }),
+            0,
+            0,
+            sz * (halfL - postW * 0.5),
+          ),
+        );
+      }
+      if (lod < 2) {
+        for (const sx of [-1, 1] as const) {
+          for (const sz of [-1, 1] as const) {
+            hardwareParts.push(
+              translateMesh(
+                buildExtrudedPanelMesh({
+                  widthMeters: postW + 0.008,
+                  depthMeters: postW + 0.008,
+                  thicknessMeters: 0.026,
+                  shape: 'rectangle',
+                  bevelMeters: 0.002,
+                  lod: 2,
+                  style,
+                  yBottomMeters: canopyBeamY + 0.008,
+                }),
+                sx * (halfW - postW * 0.5),
+                0,
+                sz * (halfL - postW * 0.5),
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    // Built-In Under-Bed Storage Drawers (2 sliding drawers per exterior side)
+    if (hasStorageDrawers) {
+      const drawerClearH = Math.max(0.14, railH - 0.044);
+      const drawerLen = Math.max(0.45, sideRailLen * 0.44);
+      const drawerBaseY = railBottomY + 0.022;
+      const drawerZOffsets = [-sideRailLen * 0.24, sideRailLen * 0.24] as const;
+
+      for (const sx of [-1, 1] as const) {
+        const frontX = sx * (halfW + 0.004);
+        const handleX = sx * (halfW + 0.026);
+        for (const dz of drawerZOffsets) {
+          frameParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: 0.018,
+                depthMeters: drawerLen,
+                thicknessMeters: drawerClearH,
+                shape: 'rounded-rectangle',
+                cornerRadiusMeters: 0.005,
+                bevelMeters: 0.003,
+                lod: lod === 2 ? 2 : 1,
+                style,
+                yBottomMeters: drawerBaseY,
+              }),
+              frontX,
+              0,
+              dz,
+            ),
+          );
+          if (lod < 2) {
+            const handleSpan = Math.min(0.18, drawerLen * 0.34);
+            const handleY = drawerBaseY + drawerClearH * 0.58;
+            hardwareParts.push(
+              buildStrutMesh({
+                start: [handleX, handleY, dz - handleSpan * 0.5],
+                end: [handleX, handleY, dz + handleSpan * 0.5],
+                widthMeters: 0.011,
+                isRound: true,
+                lod: 2,
+                style,
+              }),
+            );
+            for (const hz of [dz - handleSpan * 0.42, dz + handleSpan * 0.42] as const) {
+              hardwareParts.push(
+                buildStrutMesh({
+                  start: [frontX + sx * 0.008, handleY, hz],
+                  end: [handleX, handleY, hz],
+                  widthMeters: 0.008,
+                  isRound: true,
+                  lod: 2,
+                  style,
+                }),
+              );
+            }
+          }
+        }
+      }
     }
 
     // Slatted Support Deck beneath mattress
@@ -795,7 +928,8 @@ export function generateBedAsset(
           ),
         );
       }
-    } else if (params.headboardStyle === 'upholstered') {
+    } else if (params.headboardStyle === 'upholstered' || params.headboardStyle === 'winged-upholstered') {
+      const isWinged = params.headboardStyle === 'winged-upholstered';
       // Structural wood backing + plush lofted upholstered headboard panel in front
       frameParts.push(
         translateMesh(
@@ -834,6 +968,52 @@ export function generateBedAsset(
           headZ + 0.012,
         ),
       );
+      // Forward-wrapping upholstered side wings outside pillow zone (-Z corners)
+      if (isWinged) {
+        const wingReachZ = 0.22;
+        const wingCenterX = halfW - 0.014;
+        const wingCenterZ = headZ + wingReachZ * 0.5 - 0.01;
+        for (const sx of [-1, 1] as const) {
+          headboardUpholsteryParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: 0.064,
+                depthMeters: wingReachZ,
+                thicknessMeters: headSpanH,
+                shape: 'rounded-rectangle',
+                cornerRadiusMeters: 0.018,
+                bevelMeters: 0.008,
+                lod: lod === 2 ? 2 : 1,
+                style,
+                yBottomMeters: headBottomY,
+              }),
+              sx * wingCenterX,
+              0,
+              wingCenterZ,
+            ),
+          );
+          if (lod < 2) {
+            frameParts.push(
+              translateMesh(
+                buildExtrudedPanelMesh({
+                  widthMeters: 0.018,
+                  depthMeters: wingReachZ - 0.02,
+                  thicknessMeters: headSpanH - 0.02,
+                  shape: 'rounded-rectangle',
+                  cornerRadiusMeters: 0.01,
+                  bevelMeters: 0.003,
+                  lod: 2,
+                  style,
+                  yBottomMeters: headBottomY + 0.01,
+                }),
+                sx * (wingCenterX + 0.036),
+                0,
+                wingCenterZ,
+              ),
+            );
+          }
+        }
+      }
       // Tufting buttons on upholstered headboard in LOD0/1
       if (lod < 2) {
         const cols = Math.max(3, Math.round(innerHeadW / 0.34));

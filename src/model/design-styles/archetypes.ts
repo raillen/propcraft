@@ -530,6 +530,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Estrutura vertical dupla com grades de proteção superiores e escada lateral.',
       parameterSync: { bedLayout: 'bunk' },
     },
+    {
+      id: 'canopy',
+      familyId: 'furniture.bed',
+      label: 'Dossel quatro colunas',
+      description: 'Cama de quatro colunas elevadas integradas a cornija superior perimetral.',
+      parameterSync: { bedLayout: 'canopy' },
+    },
   ],
   'furniture.desk': [
     {
@@ -574,6 +581,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Bancada de canto com ala lateral estendida para múltiplos equipamentos.',
       parameterSync: { deskStyle: 'l-shaped' },
     },
+    {
+      id: 'standing-sit-stand',
+      familyId: 'furniture.desk',
+      label: 'Elevatória motorizada',
+      description: 'Mesa sit-stand ergonômica com colunas telescópicas em T e painel digital.',
+      parameterSync: { deskStyle: 'standing-sit-stand' },
+    },
   ],
   'lighting-decor.floor-lamp': [
     {
@@ -603,6 +617,20 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       label: 'Torchiere uplight',
       description: 'Coluna alta com taça invertida direcionando luz difusa para o teto.',
       parameterSync: { lampStyle: 'torchiere', shadeShape: 'uplight-bowl' },
+    },
+    {
+      id: 'pharmacy',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Farmácia articulada',
+      description: 'Luminária de leitura com coluna telescópica, pescoço articulado e refletor inclinado.',
+      parameterSync: { lampStyle: 'pharmacy', shadeShape: 'cone' },
+    },
+    {
+      id: 'tree-multi',
+      familyId: 'lighting-decor.floor-lamp',
+      label: 'Árvore 3 focos',
+      description: 'Haste central com três braços radiais em arco e cúpulas orientáveis.',
+      parameterSync: { lampStyle: 'tree-multi', shadeShape: 'dome' },
     },
   ],
   'furniture.stool': [
@@ -634,6 +662,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Base industrial de quatro pernas convergindo em cubo com fuso roscado central.',
       parameterSync: { stoolStyle: 'drafting-screw' },
     },
+    {
+      id: 'cantilever-sled',
+      familyId: 'furniture.stool',
+      label: 'Cantilever tubular',
+      description: 'Estrutura contínua em tubo de aço curvado em C apoiada em patins inferiores.',
+      parameterSync: { stoolStyle: 'cantilever-sled' },
+    },
   ],
   'furniture.armchair': [
     {
@@ -663,6 +698,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       label: 'Poltrona Tub curva',
       description: 'Parede semicircular contínua unindo encosto e braços em uma só curva.',
       parameterSync: { armchairStyle: 'modern-tub' },
+    },
+    {
+      id: 'egg-pod',
+      familyId: 'furniture.armchair',
+      label: 'Concha Egg envolvente',
+      description: 'Casulo orgânico alto com abas acústicas e base giratória quatro pontas.',
+      parameterSync: { armchairStyle: 'egg-pod' },
     },
   ],
   'furniture.nightstand': [
@@ -694,6 +736,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Console compacto com régua traseira de fixação em parede.',
       parameterSync: { nightstandStyle: 'wall-floating' },
     },
+    {
+      id: 'metal-frame',
+      familyId: 'furniture.nightstand',
+      label: 'Armação metálica aberta',
+      description: 'Caixa suspensa dentro de gaiola tubular metálica com vão inferior aberto.',
+      parameterSync: { nightstandStyle: 'metal-frame' },
+    },
   ],
   'furniture.dresser': [
     {
@@ -717,6 +766,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Gavetas inteiras abaixo de uma fileira superior dividida em duas gavetas menores.',
       parameterSync: { dresserStyle: 'split-top' },
     },
+    {
+      id: 'triple-column',
+      familyId: 'furniture.dresser',
+      label: 'Credenza coluna tripla',
+      description: 'Cômoda larga de três colunas simétricas ideal para quartos amplos.',
+      parameterSync: { dresserStyle: 'triple-column' },
+    },
   ],
   'furniture.ottoman': [
     {
@@ -739,6 +795,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       label: 'Baú com tampa articulada',
       description: 'Baú oco com tampa estofada articulada na dobradiça traseira.',
       parameterSync: { ottomanStyle: 'storage-chest' },
+    },
+    {
+      id: 'bench-long',
+      familyId: 'furniture.ottoman',
+      label: 'Banco estofado alongado',
+      description: 'Banco de pé de cama ou hall alongado com travessa inferior e pés reforçados.',
+      parameterSync: { ottomanStyle: 'bench-long' },
     },
   ],
   'furniture.counter': [
@@ -770,6 +833,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Balcão angular com ala lateral estendida para atendimento em canto.',
       parameterSync: { counterStyle: 'l-corner' },
     },
+    {
+      id: 'waterfall-island',
+      familyId: 'furniture.counter',
+      label: 'Ilha cascata em pedra',
+      description: 'Ilha gourmet com tampo contínuo em meia-esquadria descendo até o piso dos dois lados.',
+      parameterSync: { counterStyle: 'waterfall-island' },
+    },
   ],
   'furniture.wardrobe-rack': [
     {
@@ -799,6 +869,13 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       label: 'Arco contínuo',
       description: 'Estrutura tubular contínua em U invertido com cantos arredondados.',
       parameterSync: { rackStyle: 'boutique-arch' },
+    },
+    {
+      id: 'side-ladder-shelf',
+      familyId: 'furniture.wardrobe-rack',
+      label: 'Arara + torre lateral',
+      description: 'Cabideiro aberto combinado com torre lateral de 3 prateleiras.',
+      parameterSync: { rackStyle: 'side-ladder-shelf' },
     },
   ],
   'electronics.television': [

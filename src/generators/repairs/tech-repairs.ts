@@ -559,7 +559,9 @@ export function repairFloorLampCandidate(
   const lampStyle =
     candidate['lampStyle'] === 'column' ||
     candidate['lampStyle'] === 'tripod' ||
-    candidate['lampStyle'] === 'torchiere'
+    candidate['lampStyle'] === 'torchiere' ||
+    candidate['lampStyle'] === 'pharmacy' ||
+    candidate['lampStyle'] === 'tree-multi'
       ? candidate['lampStyle']
       : 'arc';
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 1.78;
@@ -592,8 +594,13 @@ export function repairFloorLampCandidate(
     }
   }
 
-  if (lampStyle === 'arc') {
-    if (arcReach > height * 0.65) {
+  if (lampStyle === 'tree-multi' && shadeR > 0.22 && !lockedSet.has('shadeRadiusMeters')) {
+    shadeR = 0.16;
+    candidate['shadeRadiusMeters'] = shadeR;
+  }
+
+  if (lampStyle === 'arc' || lampStyle === 'pharmacy') {
+    if (lampStyle === 'arc' && arcReach > height * 0.65) {
       if (!lockedSet.has('arcReachMeters')) {
         arcReach = Math.max(0.25, Math.floor(height * 0.62 * 50) / 50);
         candidate['arcReachMeters'] = arcReach;
@@ -601,6 +608,10 @@ export function repairFloorLampCandidate(
         height = Math.min(2.25, Math.ceil((arcReach / 0.63) * 50) / 50);
         candidate['heightMeters'] = height;
       }
+    }
+    if (lampStyle === 'pharmacy' && arcReach > 0.62 && !lockedSet.has('arcReachMeters')) {
+      arcReach = 0.56;
+      candidate['arcReachMeters'] = arcReach;
     }
     if (baseR < arcReach * 0.24) {
       if (!lockedSet.has('baseRadiusMeters')) {

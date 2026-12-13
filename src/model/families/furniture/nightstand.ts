@@ -15,11 +15,18 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const NIGHTSTAND_GENERATOR_ID = 'furniture.nightstand';
 export const NIGHTSTAND_GENERATOR_VERSION = 1;
 
-export type NightstandStyle = 'drawers-legs' | 'cubby-drawer' | 'plinth-modern' | 'wall-floating';
-export type NightstandHandleStyle = 'bar' | 'knob' | 'recessed';
+export type NightstandStyle =
+  | 'drawers-legs'
+  | 'cubby-drawer'
+  | 'plinth-modern'
+  | 'wall-floating'
+  | 'metal-frame';
+export type NightstandHandleStyle = 'bar' | 'knob' | 'recessed' | 'cup-pull';
+export type NightstandFrontStyle = 'smooth' | 'shaker-framed' | 'fluted';
 
 export interface NightstandParameters extends ParameterRecord {
   readonly nightstandStyle: NightstandStyle;
+  readonly frontStyle: NightstandFrontStyle;
   readonly widthMeters: number;
   readonly depthMeters: number;
   readonly heightMeters: number;
@@ -28,6 +35,8 @@ export interface NightstandParameters extends ParameterRecord {
   readonly drawerOpenRatio: number;
   readonly handleStyle: NightstandHandleStyle;
   readonly hasBacksplashLip: boolean;
+  readonly hasLowerShelf: boolean;
+  readonly hasPowerHub: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
   readonly topMaterial: MaterialPresetId;
@@ -77,18 +86,35 @@ export const NIGHTSTAND_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'nightstandStyle',
     type: 'enum',
     label: 'Nightstand Architecture',
-    description: 'Structure: drawers on tapered legs, open cubby + drawer, modern recessed plinth, or wall-mounted floating cabinet.',
+    description: 'Structure: drawers on tapered legs, open cubby + drawer, modern recessed plinth, wall-mounted floating cabinet, or open industrial metal frame.',
     defaultValue: 'cubby-drawer',
     choices: [
       { value: 'cubby-drawer', label: 'Open Cubby + Drawer', weight: 3.0 },
       { value: 'drawers-legs', label: 'Full Drawers on Legs', weight: 2.8 },
       { value: 'plinth-modern', label: 'Modern Plinth Block', weight: 2.2 },
       { value: 'wall-floating', label: 'Floating Wall Nightstand', weight: 1.8 },
+      { value: 'metal-frame', label: 'Open Metal Frame', weight: 2.2 },
     ],
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'topology',
+  },
+  {
+    key: 'frontStyle',
+    type: 'enum',
+    label: 'Drawer Front Style',
+    description: 'Front surface treatment of drawer faces: clean flat slab, mitered Shaker frame, or vertical fluted reeds.',
+    defaultValue: 'smooth',
+    choices: [
+      { value: 'smooth', label: 'Smooth Slab', weight: 3.0 },
+      { value: 'shaker-framed', label: 'Shaker Framed', weight: 2.2 },
+      { value: 'fluted', label: 'Fluted Vertical Reeds', weight: 2.0 },
+    ],
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
   },
   {
     key: 'widthMeters',
@@ -152,7 +178,8 @@ export const NIGHTSTAND_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     visibleWhen: (p) =>
       p['nightstandStyle'] === 'drawers-legs' ||
       p['nightstandStyle'] === 'cubby-drawer' ||
-      p['nightstandStyle'] === 'plinth-modern',
+      p['nightstandStyle'] === 'plinth-modern' ||
+      p['nightstandStyle'] === 'metal-frame',
     dependencies: ['nightstandStyle', 'heightMeters'],
     subSeedComponent: 'structure',
   },
@@ -195,6 +222,7 @@ export const NIGHTSTAND_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
       { value: 'knob', label: 'Turned Round Knob', weight: 2.8 },
       { value: 'bar', label: 'Linear Bar Pull', weight: 2.6 },
       { value: 'recessed', label: 'Minimalist Recessed Finger Pull', weight: 2.0 },
+      { value: 'cup-pull', label: 'Half-Moon Cup Pull', weight: 1.8 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -209,6 +237,35 @@ export const NIGHTSTAND_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     defaultValue: false,
     trueWeight: 0.35,
     group: 'structure',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasLowerShelf',
+    type: 'bool',
+    label: 'Lower Open Shelf',
+    description: 'Adds a lower open book and slipper shelf spanning between the legs or metal frame.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['nightstandStyle'] === 'drawers-legs' ||
+      p['nightstandStyle'] === 'cubby-drawer' ||
+      p['nightstandStyle'] === 'metal-frame',
+    dependencies: ['nightstandStyle', 'legHeightMeters'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasPowerHub',
+    type: 'bool',
+    label: 'Bedside Charging Grommet',
+    description: 'Adds a recessed metal USB/AC charging dock inset along the rear tabletop corner.',
+    defaultValue: false,
+    trueWeight: 0.3,
+    group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'details',
@@ -357,6 +414,7 @@ export const NIGHTSTAND_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
 
 export const NIGHTSTAND_DEFAULT_PARAMETERS: NightstandParameters = {
   nightstandStyle: 'cubby-drawer',
+  frontStyle: 'smooth',
   widthMeters: 0.5,
   depthMeters: 0.42,
   heightMeters: 0.56,
@@ -365,6 +423,8 @@ export const NIGHTSTAND_DEFAULT_PARAMETERS: NightstandParameters = {
   drawerOpenRatio: 0,
   handleStyle: 'knob',
   hasBacksplashLip: false,
+  hasLowerShelf: false,
+  hasPowerHub: false,
   bodyMaterial: 'wood-light',
   bodyColor: '#c89f6e',
   topMaterial: 'wood-light',
@@ -385,6 +445,7 @@ export function validateNightstandSemantics(parameters: ParameterRecord): readon
   const height = typeof p.heightMeters === 'number' ? p.heightMeters : 0.56;
   const legH = style === 'wall-floating' ? 0 : typeof p.legHeightMeters === 'number' ? p.legHeightMeters : 0.16;
   const drawers = typeof p.drawerCount === 'number' ? Math.round(p.drawerCount) : 1;
+  const hasLowerShelf = p.hasLowerShelf === true;
 
   if (style === 'wall-floating' && height > 0.42) {
     diagnostics.push({
@@ -416,6 +477,37 @@ export function validateNightstandSemantics(parameters: ParameterRecord): readon
       relatedPaths: ['parameters.nightstandStyle'],
       message: `O rodapé recuado (plinth) deve ter no máximo 0.12 m de altura (atual ${legH.toFixed(2)} m).`,
       hint: 'Reduza a altura da base para 0.05–0.10 m ou selecione o modelo com pernas.',
+    });
+  }
+
+  if (style === 'metal-frame' && drawers > 2) {
+    diagnostics.push({
+      code: 'NIGHTSTAND_METAL_FRAME_TOO_MANY_DRAWERS',
+      severity: 'error',
+      path: 'parameters.drawerCount',
+      relatedPaths: ['parameters.nightstandStyle'],
+      message: `A estrutura aberta metálica (Open Metal Frame) suspende no máximo 2 gavetas acima do vão aberto (atual ${drawers}).`,
+      hint: 'Reduza para 1 ou 2 gavetas, ou mude para "Full Drawers on Legs".',
+    });
+  }
+
+  if ((style === 'wall-floating' || style === 'plinth-modern') && hasLowerShelf) {
+    diagnostics.push({
+      code: 'NIGHTSTAND_LOWER_SHELF_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasLowerShelf',
+      relatedPaths: ['parameters.nightstandStyle'],
+      message: 'A prateleira inferior aberta exige pés ou estrutura metálica elevada e não é compatível com o modelo suspenso ou rodapé contínuo.',
+      hint: 'Desative a prateleira inferior ou selecione uma arquitetura com pernas/estrutura metálica.',
+    });
+  } else if (hasLowerShelf && legH < 0.12) {
+    diagnostics.push({
+      code: 'NIGHTSTAND_LOWER_SHELF_TOO_LOW',
+      severity: 'error',
+      path: 'parameters.legHeightMeters',
+      relatedPaths: ['parameters.hasLowerShelf'],
+      message: `A prateleira inferior entre os pés exige pelo menos 0.12 m de altura livre sob a caixa (atual ${legH.toFixed(2)} m).`,
+      hint: 'Aumente a altura das pernas para 0.14–0.24 m ou desative a prateleira inferior.',
     });
   }
 
@@ -670,6 +762,68 @@ export const NIGHTSTAND_PRESETS: readonly NightstandPresetDefinition[] = [
       roughness: 0.46,
       finish: 'satin',
       wearRatio: 0.24,
+    },
+  },
+  {
+    id: 'industrial-metal-frame-oak',
+    name: 'Industrial Metal-Frame Bedside',
+    description: 'Tubular blackened steel side ladder frame suspending a rustic oak drawer box over an open magazine shelf with charging grommet.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'nightstand-metal-frame-09',
+    parameters: {
+      nightstandStyle: 'metal-frame',
+      frontStyle: 'smooth',
+      widthMeters: 0.52,
+      depthMeters: 0.42,
+      heightMeters: 0.58,
+      legHeightMeters: 0.24,
+      drawerCount: 1,
+      drawerOpenRatio: 0.15,
+      handleStyle: 'cup-pull',
+      hasBacksplashLip: false,
+      hasLowerShelf: true,
+      hasPowerHub: true,
+      bodyMaterial: 'wood-rustic',
+      bodyColor: '#8d6542',
+      topMaterial: 'wood-rustic',
+      topColor: '#986d48',
+      hardwareMaterial: 'metal-iron',
+      hardwareColor: '#262b32',
+      roughness: 0.5,
+      finish: 'matte',
+      wearRatio: 0.12,
+    },
+  },
+  {
+    id: 'fluted-walnut-brass-bedside',
+    name: 'Fluted Walnut & Marble Nightstand',
+    description: 'Mid-century dark walnut nightstand with vertically fluted drawer fronts, lower book shelf, marble top, and bedside charging hub.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'nightstand-fluted-walnut-10',
+    parameters: {
+      nightstandStyle: 'drawers-legs',
+      frontStyle: 'fluted',
+      widthMeters: 0.56,
+      depthMeters: 0.44,
+      heightMeters: 0.6,
+      legHeightMeters: 0.18,
+      drawerCount: 2,
+      drawerOpenRatio: 0,
+      handleStyle: 'knob',
+      hasBacksplashLip: false,
+      hasLowerShelf: true,
+      hasPowerHub: true,
+      bodyMaterial: 'wood-dark',
+      bodyColor: '#563724',
+      topMaterial: 'stone-marble',
+      topColor: '#efede7',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#caa353',
+      roughness: 0.36,
+      finish: 'satin',
+      wearRatio: 0.04,
     },
   },
 ] as const;

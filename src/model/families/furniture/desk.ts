@@ -21,7 +21,8 @@ export type DeskStyle =
   | 'pedestal-left'
   | 'double-pedestal'
   | 'trestle'
-  | 'l-shaped';
+  | 'l-shaped'
+  | 'standing-sit-stand';
 
 export interface DeskParameters extends ParameterRecord {
   readonly deskStyle: DeskStyle;
@@ -37,6 +38,8 @@ export interface DeskParameters extends ParameterRecord {
   readonly hasModestyPanel: boolean;
   readonly hasCableGrommet: boolean;
   readonly hasMonitorRiser: boolean;
+  readonly hasHutch: boolean;
+  readonly hasCableTray: boolean;
   readonly topMaterial: MaterialPresetId;
   readonly topColor: string;
   readonly frameMaterial: MaterialPresetId;
@@ -108,15 +111,16 @@ export const DESK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'deskStyle',
     type: 'enum',
     label: 'Desk Architecture',
-    description: 'Support structure: open four-leg, single/double drawer pedestal, architect trestle, or L-shaped corner desk.',
+    description: 'Support structure: open four-leg, single/double drawer pedestal, architect trestle, L-shaped corner desk, or motorized sit-stand.',
     defaultValue: 'pedestal-right',
     choices: [
-      { value: 'pedestal-right', label: 'Right Drawer Pedestal', weight: 3.0 },
-      { value: 'standard', label: 'Open Four-Leg', weight: 2.6 },
-      { value: 'pedestal-left', label: 'Left Drawer Pedestal', weight: 1.8 },
-      { value: 'double-pedestal', label: 'Executive Double Pedestal', weight: 2.2 },
-      { value: 'trestle', label: 'Architect Trestle', weight: 1.8 },
-      { value: 'l-shaped', label: 'L-Shaped Corner Workstation', weight: 2.0 },
+      { value: 'pedestal-right', label: 'Right Drawer Pedestal', weight: 2.8 },
+      { value: 'standard', label: 'Open Four-Leg', weight: 2.4 },
+      { value: 'pedestal-left', label: 'Left Drawer Pedestal', weight: 1.7 },
+      { value: 'double-pedestal', label: 'Executive Double Pedestal', weight: 2.0 },
+      { value: 'trestle', label: 'Architect Trestle', weight: 1.7 },
+      { value: 'l-shaped', label: 'L-Shaped Corner Workstation', weight: 1.8 },
+      { value: 'standing-sit-stand', label: 'Motorized Standing Desk', weight: 1.6 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -173,16 +177,16 @@ export const DESK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'heightMeters',
     type: 'float',
     label: 'Desk Height',
-    description: 'Work surface top elevation from the floor (Y=0).',
+    description: 'Work surface top elevation from the floor (0.72–0.76 m seated; up to 1.18 m sit-stand).',
     unit: 'm',
     min: 0.66,
-    max: 0.85,
+    max: 1.18,
     step: 0.01,
     defaultValue: 0.75,
     group: 'dimensions',
     affects: 'geometry',
     randomPolicy: 'triangular',
-    dependencies: ['topThicknessMeters'],
+    dependencies: ['deskStyle', 'topThicknessMeters'],
     subSeedComponent: 'dimensions',
   },
   {
@@ -296,6 +300,32 @@ export const DESK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Adds an elevated desktop organizer shelf along the rear edge for monitors.',
     defaultValue: false,
     trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasHutch',
+    type: 'bool',
+    label: 'Overhead Bookcase Hutch',
+    description: 'Adds a modular rear overhead bookshelf bridge with 3 upper cubby bays and clear monitor alcove.',
+    defaultValue: false,
+    trueWeight: 0.25,
+    group: 'details',
+    visibleWhen: (p) => p['deskStyle'] !== 'l-shaped' && p['deskStyle'] !== 'standing-sit-stand',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['deskStyle', 'widthMeters'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasCableTray',
+    type: 'bool',
+    label: 'Under-Desk Cable Tray',
+    description: 'Adds a rear under-desk steel cable management trough anchored below the desktop.',
+    defaultValue: false,
+    trueWeight: 0.4,
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
@@ -457,6 +487,8 @@ export const DESK_DEFAULT_PARAMETERS: DeskParameters = {
   hasModestyPanel: true,
   hasCableGrommet: true,
   hasMonitorRiser: false,
+  hasHutch: false,
+  hasCableTray: false,
   topMaterial: 'wood-light',
   topColor: '#c69d6d',
   frameMaterial: 'metal-iron',
@@ -737,6 +769,73 @@ export const DESK_PRESETS: readonly DeskPresetDefinition[] = [
       colorVariation: 0.06,
     },
   },
+  {
+    id: 'standing-motorized-oak',
+    name: 'Standing Desk Motorizada Carvalho',
+    description: 'Estação elevatória com colunas telescópicas em T de aço preto, painel digital frontal, calha de cabos e tampo em carvalho.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'desk-standing-motorized-oak',
+    parameters: {
+      deskStyle: 'standing-sit-stand',
+      widthMeters: 1.5,
+      depthMeters: 0.72,
+      heightMeters: 1.06,
+      topThicknessMeters: 0.032,
+      bevelMeters: 0.004,
+      hasModestyPanel: false,
+      hasCableGrommet: true,
+      hasMonitorRiser: true,
+      hasHutch: false,
+      hasCableTray: true,
+      topMaterial: 'wood-light',
+      topColor: '#c69d6d',
+      frameMaterial: 'metal-iron',
+      frameColor: '#1f2329',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#9aa3ad',
+      roughness: 0.44,
+      textureScale: 1.2,
+      finish: 'satin',
+      wearRatio: 0.04,
+      colorVariation: 0.04,
+    },
+  },
+  {
+    id: 'credenza-hutch-library',
+    name: 'Escrivaninha Biblioteca com Estante Superior',
+    description: 'Mesa dupla em nogueira com estante superior de três nichos, gaveteiros simétricos, calha oculta de cabos e ferragens em latão.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'desk-credenza-hutch-library',
+    parameters: {
+      deskStyle: 'double-pedestal',
+      widthMeters: 1.65,
+      depthMeters: 0.72,
+      heightMeters: 0.76,
+      topThicknessMeters: 0.036,
+      bevelMeters: 0.004,
+      pedestalWidthMeters: 0.38,
+      drawerCount: 3,
+      drawerOpenRatio: 0.0,
+      hasModestyPanel: true,
+      hasCableGrommet: true,
+      hasMonitorRiser: false,
+      hasHutch: true,
+      hasCableTray: true,
+      topMaterial: 'wood-dark',
+      topColor: '#5c3c27',
+      frameMaterial: 'wood-dark',
+      frameColor: '#4e3220',
+      hardwareMaterial: 'fantasy-ornate',
+      hardwareColor: '#c49844',
+      roughness: 0.44,
+      textureScale: 1.3,
+      finish: 'satin',
+      wearRatio: 0.06,
+      colorVariation: 0.05,
+    },
+  },
 ] as const;
 
 export function createDefaultDeskRecipe(
@@ -766,6 +865,7 @@ export function validateDeskSemantics(parameters: ParameterRecord): readonly Dia
   const bevel = Number(parameters['bevelMeters']);
   const pedW = Number(parameters['pedestalWidthMeters']);
   const returnLen = Number(parameters['returnLengthMeters']);
+  const hasHutch = parameters['hasHutch'] === true;
 
   if (bevel > topT * 0.42) {
     diagnostics.push({
@@ -787,6 +887,17 @@ export function validateDeskSemantics(parameters: ParameterRecord): readonly Dia
       relatedPaths: ['parameters.topThicknessMeters'],
       message: `A altura livre sob o tampo (${kneeHeight.toFixed(2)} m) ficou abaixo do mínimo ergonômico de 0,58 m para as pernas.`,
       hint: `Aumente a Altura da Escrivaninha para pelo menos ${(topT + 0.58).toFixed(2)} m ou reduza a Espessura do Tampo.`,
+    });
+  }
+
+  if (deskStyle !== 'standing-sit-stand' && height > 0.86) {
+    diagnostics.push({
+      code: 'DESK_NON_STANDING_TOO_TALL',
+      severity: 'error',
+      path: 'parameters.heightMeters',
+      relatedPaths: ['parameters.deskStyle'],
+      message: `Mesas fixas com altura de ${height.toFixed(2)} m ultrapassam o limite ergonômico sentado (0,86 m).`,
+      hint: 'Mude a Arquitetura da Escrivaninha para "Motorized Standing Desk" ou reduza a Altura para no máximo 0,85 m.',
     });
   }
 
@@ -816,6 +927,28 @@ export function validateDeskSemantics(parameters: ParameterRecord): readonly Dia
       relatedPaths: ['parameters.depthMeters'],
       message: `A ala lateral em L (${returnLen.toFixed(2)} m) precisa exceder a profundidade principal (${depth.toFixed(2)} m) em pelo menos 25 cm.`,
       hint: `Aumente o Comprimento da Ala em L para pelo menos ${(depth + 0.25).toFixed(2)} m ou reduza a Profundidade.`,
+    });
+  }
+
+  if (hasHutch && (deskStyle === 'l-shaped' || deskStyle === 'standing-sit-stand')) {
+    diagnostics.push({
+      code: 'DESK_HUTCH_UNSUPPORTED_STYLE',
+      severity: 'error',
+      path: 'parameters.hasHutch',
+      relatedPaths: ['parameters.deskStyle'],
+      message: `A estante superior não é compatível com mesas ${deskStyle === 'l-shaped' ? 'em L' : 'elevatórias motorizadas'}.`,
+      hint: 'Desative a Estante Superior ou selecione uma arquitetura fixa reta.',
+    });
+  }
+
+  if (hasHutch && width < 1.0) {
+    diagnostics.push({
+      code: 'DESK_HUTCH_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.hasHutch',
+      relatedPaths: ['parameters.widthMeters'],
+      message: `Uma escrivaninha de ${width.toFixed(2)} m é estreita demais para comportar a estante superior com nichos (mínimo 1,00 m).`,
+      hint: 'Aumente a Largura da Escrivaninha para pelo menos 1,00 m ou desative a Estante Superior.',
     });
   }
 

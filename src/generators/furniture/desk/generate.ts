@@ -780,6 +780,163 @@ export function generateDeskAsset(
       ),
     );
     kneeMaxX = halfW - wingW - 0.02;
+  } else if (params.deskStyle === 'standing-sit-stand') {
+    // Motorized T-Leg Telescoping Standing Frame with ski feet, leveling glides & digital keypad
+    const colX = halfW - Math.min(0.16, totalW * 0.12);
+    const footDepth = totalD * 0.88;
+    const glideZOffsets = [-footDepth * 0.42, footDepth * 0.42] as const;
+    const outerColH = Math.max(0.28, topBottomY * 0.54);
+    const innerColStartY = Math.max(0.22, topBottomY * 0.46);
+    const innerColH = Math.max(0.2, topBottomY - innerColStartY);
+
+    for (const sx of [-1, 1] as const) {
+      const cx = sx * colX;
+      // Floor leveling glide pads grounded strictly at Y = 0
+      for (const gz of glideZOffsets) {
+        hardwareParts.push(
+          translateMesh(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: 0.022 },
+                { y: 0.01, radius: 0.018 },
+              ],
+              radialSegments: lod === 2 ? 6 : 10,
+              capBottom: true,
+              capTop: true,
+            }),
+            cx,
+            0,
+            gz,
+          ),
+        );
+      }
+      // Horizontal steel T-foot ski
+      frameParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.068,
+            depthMeters: footDepth,
+            thicknessMeters: 0.026,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.014,
+            bevelMeters: 0.004,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: 0.008,
+          }),
+          cx,
+          0,
+          0,
+        ),
+        // Outer telescoping column sleeve
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.068,
+            depthMeters: 0.068,
+            thicknessMeters: outerColH,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.008,
+            bevelMeters: 0.003,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: 0.032,
+          }),
+          cx,
+          0,
+          0,
+        ),
+        // Upper inner telescoping column stage
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.052,
+            depthMeters: 0.052,
+            thicknessMeters: innerColH,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.006,
+            bevelMeters: 0.002,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: innerColStartY,
+          }),
+          cx,
+          0,
+          0,
+        ),
+        // Top desktop support wing bracket
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.064,
+            depthMeters: totalD * 0.78,
+            thicknessMeters: 0.024,
+            shape: 'rectangle',
+            bevelMeters: 0.003,
+            lod: 2,
+            style,
+            yBottomMeters: topBottomY - 0.024,
+          }),
+          cx,
+          0,
+          0,
+        ),
+      );
+    }
+    // Dual under-top telescoping steel frame crossbars uniting left & right columns
+    for (const bz of [-totalD * 0.14, totalD * 0.14] as const) {
+      frameParts.push(
+        buildStrutMesh({
+          start: [-colX, topBottomY - 0.03, bz],
+          end: [colX, topBottomY - 0.03, bz],
+          widthMeters: 0.036,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
+    }
+    // Front-right digital height controller keypad under desktop front lip
+    const keypadX = halfW - 0.22;
+    const keypadZ = halfD - 0.014;
+    frameParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: 0.11,
+          depthMeters: 0.044,
+          thicknessMeters: 0.024,
+          shape: 'rounded-rectangle',
+          cornerRadiusMeters: 0.006,
+          bevelMeters: 0.003,
+          lod: 2,
+          style,
+          yBottomMeters: topBottomY - 0.024,
+        }),
+        keypadX,
+        0,
+        keypadZ,
+      ),
+    );
+    if (lod < 2) {
+      for (const bx of [-0.028, 0.028] as const) {
+        hardwareParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: 0.016,
+              depthMeters: 0.008,
+              thicknessMeters: 0.01,
+              shape: 'rectangle',
+              bevelMeters: 0.001,
+              lod: 2,
+              style,
+              yBottomMeters: topBottomY - 0.018,
+            }),
+            keypadX + bx,
+            0,
+            keypadZ + 0.022,
+          ),
+        );
+      }
+    }
+    kneeMinX = -colX + 0.06;
+    kneeMaxX = colX - 0.06;
   } else {
     // Standard open 4-leg desk with rear crossbar
     addSideLegPair(-halfW + legInsetX);
@@ -843,13 +1000,196 @@ export function generateDeskAsset(
     }
   }
 
-  // 5. Optional Elevated Monitor Riser Shelf
-  const riserW = Math.min(totalW * 0.58, 0.86);
-  const riserD = Math.min(0.23, totalD * 0.34);
+  // 4b. Optional Under-Desk Rear Steel Cable Management Tray
+  if (params.hasCableTray) {
+    const trayW = Math.max(0.36, Math.min(totalW * 0.56, kneeMaxX - kneeMinX - 0.06));
+    const trayCenterX = (kneeMinX + kneeMaxX) * 0.5;
+    const trayZ = -halfD + 0.125;
+    const trayBottomY = topBottomY - 0.11;
+    // Tray bottom shelf
+    frameParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: trayW,
+          depthMeters: 0.095,
+          thicknessMeters: 0.012,
+          shape: 'rectangle',
+          bevelMeters: 0.002,
+          lod: 2,
+          style,
+          yBottomMeters: trayBottomY,
+        }),
+        trayCenterX,
+        0,
+        trayZ,
+      ),
+      // Rear vertical lip retaining cords
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: trayW,
+          depthMeters: 0.012,
+          thicknessMeters: 0.056,
+          shape: 'rectangle',
+          bevelMeters: 0.001,
+          lod: 2,
+          style,
+          yBottomMeters: trayBottomY + 0.01,
+        }),
+        trayCenterX,
+        0,
+        trayZ - 0.042,
+      ),
+    );
+    for (const sx of [-1, 1] as const) {
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [trayCenterX + sx * (trayW * 0.36), trayBottomY + 0.012, trayZ],
+          end: [trayCenterX + sx * (trayW * 0.36), topBottomY + 0.004, trayZ],
+          widthMeters: 0.018,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
+    }
+  }
+
+  // 5. Optional Elevated Monitor Riser Shelf & Overhead Bookcase Hutch
+  const hasHutch =
+    params.hasHutch && !isLShaped && params.deskStyle !== 'standing-sit-stand';
+  const hutchW = totalW * 0.96;
+  const hutchD = Math.min(0.24, totalD * 0.34);
+  const hutchH = 0.62;
+  const hutchCenterZ = -halfD + hutchD * 0.5 + 0.01;
+  const hutchWallT = 0.022;
+  const hutchTopY = totalH + hutchH;
+
+  if (hasHutch) {
+    const innerHutchW = Math.max(0.5, hutchW - hutchWallT * 2);
+    const bridgeShelfY = totalH + 0.44;
+    const capBottomY = hutchTopY - hutchWallT;
+    // Left & right side uprights grounded cleanly on desktop Y = totalH
+    for (const sx of [-1, 1] as const) {
+      frameParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: hutchWallT,
+            depthMeters: hutchD,
+            thicknessMeters: hutchH,
+            shape: 'rectangle',
+            bevelMeters: 0.003,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: totalH - 0.002,
+          }),
+          sx * (hutchW * 0.5 - hutchWallT * 0.5),
+          0,
+          hutchCenterZ,
+        ),
+      );
+    }
+    // Rear backing board
+    frameParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: innerHutchW,
+          depthMeters: 0.016,
+          thicknessMeters: hutchH - 0.006,
+          shape: 'rectangle',
+          bevelMeters: 0.001,
+          lod: 2,
+          style,
+          yBottomMeters: totalH,
+        }),
+        0,
+        0,
+        hutchCenterZ - hutchD * 0.5 + 0.008,
+      ),
+      // Bridge shelf above clear monitor alcove
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: innerHutchW,
+          depthMeters: hutchD - 0.018,
+          thicknessMeters: 0.02,
+          shape: 'rectangle',
+          bevelMeters: 0.002,
+          lod: 2,
+          style,
+          yBottomMeters: bridgeShelfY,
+        }),
+        0,
+        0,
+        hutchCenterZ + 0.008,
+      ),
+      // Top cornice cap plank
+      lod < 2
+        ? translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: hutchW + 0.012,
+              depthMeters: hutchD + 0.01,
+              thicknessMeters: hutchWallT,
+              shape: 'rounded-rectangle',
+              cornerRadiusMeters: 0.006,
+              bevelMeters: 0.003,
+              lod: 1,
+              style,
+              yBottomMeters: capBottomY,
+            }),
+            0,
+            0,
+            hutchCenterZ,
+          )
+        : translateMesh(
+            buildExtrudedPanelMesh({
+              widthMeters: hutchW,
+              depthMeters: hutchD,
+              thicknessMeters: hutchWallT,
+              shape: 'rectangle',
+              bevelMeters: 0.002,
+              lod: 2,
+              style,
+              yBottomMeters: capBottomY,
+            }),
+            0,
+            0,
+            hutchCenterZ,
+          ),
+    );
+    // Two interior vertical cubby dividers forming 3 upper compartments
+    const dividerH = Math.max(0.08, capBottomY - (bridgeShelfY + 0.02) + 0.004);
+    for (const dx of [-innerHutchW / 6, innerHutchW / 6] as const) {
+      frameParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.018,
+            depthMeters: hutchD - 0.02,
+            thicknessMeters: dividerH,
+            shape: 'rectangle',
+            bevelMeters: 0.001,
+            lod: 2,
+            style,
+            yBottomMeters: bridgeShelfY + 0.018,
+          }),
+          dx,
+          0,
+          hutchCenterZ + 0.006,
+        ),
+      );
+    }
+  }
+
+  const riserW = hasHutch
+    ? Math.min(totalW * 0.5, hutchW - 0.12)
+    : Math.min(totalW * 0.58, 0.86);
+  const riserD = hasHutch
+    ? Math.min(0.2, totalD * 0.28)
+    : Math.min(0.23, totalD * 0.34);
   const riserLegH = 0.092;
   const riserThick = 0.02;
   const riserTopY = totalH + riserLegH + riserThick;
-  const riserCenterZ = -halfD + riserD * 0.5 + 0.03;
+  const riserCenterZ = hasHutch
+    ? -halfD + hutchD + riserD * 0.5 + 0.02
+    : -halfD + riserD * 0.5 + 0.03;
 
   if (params.hasMonitorRiser) {
     topParts.push(
@@ -1111,6 +1451,20 @@ export function generateDeskAsset(
     normal: [0, 1, 0],
     elevationMeters: totalH,
   });
+
+  if (hasHutch) {
+    builder.addSupportSurface({
+      id: 'hutch-top',
+      polygon: [
+        [-hutchW * 0.48, hutchTopY, hutchCenterZ - hutchD * 0.46],
+        [hutchW * 0.48, hutchTopY, hutchCenterZ - hutchD * 0.46],
+        [hutchW * 0.48, hutchTopY, hutchCenterZ + hutchD * 0.46],
+        [-hutchW * 0.48, hutchTopY, hutchCenterZ + hutchD * 0.46],
+      ],
+      normal: [0, 1, 0],
+      elevationMeters: hutchTopY,
+    });
+  }
 
   if (params.hasMonitorRiser) {
     builder.addSupportSurface({

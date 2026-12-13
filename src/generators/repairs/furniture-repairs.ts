@@ -15,13 +15,17 @@ import {
 } from '../../model/families/furniture/desk';
 import {
   DRESSER_DRAWER_GAP_METERS,
+  DRESSER_MIN_DRAWER_FACE_WIDTH_METERS,
   DRESSER_PANEL_THICKNESS_METERS,
+  DRESSER_TOP_OVERHANG_METERS,
   DRESSER_TOP_THICKNESS_METERS,
   computeDresserDrawerFaceHeightMeters,
+  computeDresserDrawerFaceWidthMeters,
   resolveDresserRowCount,
   type DresserStyle,
 } from '../../model/families/furniture/dresser';
 import {
+  OTTOMAN_MIN_BENCH_WIDTH_METERS,
   OTTOMAN_MIN_BODY_HEIGHT_METERS,
   OTTOMAN_MIN_CHEST_DEPTH_METERS,
   OTTOMAN_MIN_CHEST_WIDTH_METERS,
@@ -37,6 +41,7 @@ import {
   WARDROBE_RACK_MIN_DOUBLE_RAIL_DEPTH_METERS,
   WARDROBE_RACK_MIN_DOUBLE_RAIL_HEIGHT_METERS,
   WARDROBE_RACK_MIN_HANGER_PITCH_METERS,
+  WARDROBE_RACK_MIN_LADDER_WIDTH_METERS,
   type WardrobeRackStyle,
 } from '../../model/families/furniture/wardrobe-rack';
 
@@ -577,10 +582,11 @@ export function repairBedCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const layout =
+  let layout =
     candidate['bedLayout'] === 'single' ||
     candidate['bedLayout'] === 'bunk' ||
-    candidate['bedLayout'] === 'platform'
+    candidate['bedLayout'] === 'platform' ||
+    candidate['bedLayout'] === 'canopy'
       ? candidate['bedLayout']
       : 'double';
   const headboardStyle =
@@ -597,6 +603,9 @@ export function repairBedCandidate(
       ? candidate['headboardHeightMeters']
       : 1.08;
   let bunkH = typeof candidate['bunkHeightMeters'] === 'number' ? candidate['bunkHeightMeters'] : 1.38;
+  let canopyH =
+    typeof candidate['canopyHeightMeters'] === 'number' ? candidate['canopyHeightMeters'] : 2.08;
+  let hasStorageDrawers = candidate['hasStorageDrawers'] === true;
   let pillowCount =
     typeof candidate['pillowCount'] === 'number' ? Math.round(candidate['pillowCount']) : 2;
 
@@ -606,7 +615,7 @@ export function repairBedCandidate(
   } else if (layout === 'bunk' && !lockedSet.has('widthMeters') && width > 1.35) {
     width = 1.0;
     candidate['widthMeters'] = width;
-  } else if (layout === 'double' && !lockedSet.has('widthMeters') && width < 1.35) {
+  } else if ((layout === 'double' || layout === 'canopy') && !lockedSet.has('widthMeters') && width < 1.35) {
     width = 1.55;
     candidate['widthMeters'] = width;
   }
@@ -614,6 +623,36 @@ export function repairBedCandidate(
   if (layout === 'platform' && !lockedSet.has('bedHeightMeters') && bedH > 0.34) {
     bedH = 0.24;
     candidate['bedHeightMeters'] = bedH;
+  }
+
+  if (hasStorageDrawers && (layout === 'platform' || layout === 'bunk')) {
+    if (!lockedSet.has('hasStorageDrawers')) {
+      hasStorageDrawers = false;
+      candidate['hasStorageDrawers'] = false;
+    } else if (!lockedSet.has('bedLayout')) {
+      layout = 'double';
+      candidate['bedLayout'] = 'double';
+    }
+  }
+
+  if (hasStorageDrawers && layout !== 'platform' && layout !== 'bunk') {
+    if (!lockedSet.has('legHeightMeters') && legH > 0.12) {
+      legH = 0.1;
+      candidate['legHeightMeters'] = legH;
+    }
+    const minDrawerBedH = Math.max(0.36, legH + 0.22);
+    if (bedH < minDrawerBedH) {
+      if (!lockedSet.has('bedHeightMeters')) {
+        bedH = Math.min(0.56, Math.ceil(minDrawerBedH * 50) / 50);
+        candidate['bedHeightMeters'] = bedH;
+      } else if (!lockedSet.has('legHeightMeters') && bedH >= 0.36) {
+        legH = Math.max(0.04, Math.floor((bedH - 0.22) * 50) / 50);
+        candidate['legHeightMeters'] = legH;
+      } else if (!lockedSet.has('hasStorageDrawers')) {
+        hasStorageDrawers = false;
+        candidate['hasStorageDrawers'] = false;
+      }
+    }
   }
 
   if (layout !== 'platform' && bedH < legH + 0.08) {
@@ -648,6 +687,16 @@ export function repairBedCandidate(
     }
   }
 
+  if (layout === 'canopy' && canopyH < updatedTopY + 1.25) {
+    if (!lockedSet.has('canopyHeightMeters')) {
+      canopyH = Math.min(2.28, Math.ceil((updatedTopY + 1.26) * 50) / 50);
+      candidate['canopyHeightMeters'] = canopyH;
+    } else if (!lockedSet.has('bedHeightMeters')) {
+      bedH = Math.max(0.18, Math.floor((canopyH - mattressT - 1.26) * 50) / 50);
+      candidate['bedHeightMeters'] = bedH;
+    }
+  }
+
   while (pillowCount > 1 && !lockedSet.has('pillowCount') && width / pillowCount < 0.36) {
     pillowCount -= 1;
     candidate['pillowCount'] = pillowCount;
@@ -662,7 +711,7 @@ export function repairDeskCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const deskStyle = typeof candidate['deskStyle'] === 'string' ? candidate['deskStyle'] : 'pedestal-right';
+  let deskStyle = typeof candidate['deskStyle'] === 'string' ? candidate['deskStyle'] : 'pedestal-right';
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.4;
   let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.68;
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.75;
@@ -674,9 +723,20 @@ export function repairDeskCandidate(
   let returnLen =
     typeof candidate['returnLengthMeters'] === 'number' ? candidate['returnLengthMeters'] : 1.25;
 
+  if (deskStyle !== 'standing-sit-stand' && height > 0.86) {
+    if (!lockedSet.has('heightMeters')) {
+      height = 0.76;
+      candidate['heightMeters'] = height;
+    } else if (!lockedSet.has('deskStyle')) {
+      deskStyle = 'standing-sit-stand';
+      candidate['deskStyle'] = deskStyle;
+    }
+  }
+
   if (height - topT < 0.58) {
     if (!lockedSet.has('heightMeters')) {
-      height = Math.min(0.85, Math.ceil((topT + 0.6) * 100) / 100);
+      const maxH = deskStyle === 'standing-sit-stand' ? 1.18 : 0.85;
+      height = Math.min(maxH, Math.ceil((topT + 0.6) * 100) / 100);
       candidate['heightMeters'] = height;
     } else if (!lockedSet.has('topThicknessMeters')) {
       topT = Math.max(0.02, Math.floor((height - 0.59) * 250) / 250);
@@ -721,6 +781,24 @@ export function repairDeskCandidate(
       candidate['depthMeters'] = depth;
     }
   }
+
+  if (candidate['hasHutch'] === true && (deskStyle === 'l-shaped' || deskStyle === 'standing-sit-stand')) {
+    if (!lockedSet.has('hasHutch')) {
+      candidate['hasHutch'] = false;
+    } else if (!lockedSet.has('deskStyle')) {
+      deskStyle = 'pedestal-right';
+      candidate['deskStyle'] = deskStyle;
+    }
+  }
+
+  if (candidate['hasHutch'] === true && width < 1.0) {
+    if (!lockedSet.has('widthMeters')) {
+      width = 1.2;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('hasHutch')) {
+      candidate['hasHutch'] = false;
+    }
+  }
 }
 
 export function repairStoolCandidate(
@@ -736,6 +814,15 @@ export function repairStoolCandidate(
 
   if (style === 'drafting-screw' && candidate['seatShape'] === 'saddle' && !lockedSet.has('seatShape')) {
     candidate['seatShape'] = 'round';
+  }
+
+  if (candidate['seatShape'] === 'tractor' && seatD < 0.34) {
+    if (!lockedSet.has('seatDiameterMeters')) {
+      seatD = 0.38;
+      candidate['seatDiameterMeters'] = seatD;
+    } else if (!lockedSet.has('seatShape')) {
+      candidate['seatShape'] = 'round';
+    }
   }
 
   if (seatT > seatH * 0.25) {
@@ -797,7 +884,10 @@ export function repairArmchairCandidate(
     }
   }
 
-  const minBackH = Math.max(seatH + 0.3, style === 'wingback' ? 0.96 : 0.74);
+  const minBackH = Math.max(
+    seatH + 0.3,
+    style === 'wingback' ? 0.96 : style === 'egg-pod' ? 0.98 : 0.74,
+  );
   if (backH < minBackH) {
     if (!lockedSet.has('backHeightMeters')) {
       backH = Math.min(1.14, Math.ceil(minBackH * 50) / 50);
@@ -813,7 +903,7 @@ export function repairNightstandCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const style = typeof candidate['nightstandStyle'] === 'string' ? candidate['nightstandStyle'] : 'cubby-drawer';
+  let style = typeof candidate['nightstandStyle'] === 'string' ? candidate['nightstandStyle'] : 'cubby-drawer';
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.56;
   let legH =
     style === 'wall-floating'
@@ -822,6 +912,7 @@ export function repairNightstandCandidate(
         ? candidate['legHeightMeters']
         : 0.16;
   let drawers = typeof candidate['drawerCount'] === 'number' ? Math.round(candidate['drawerCount']) : 1;
+  let hasLowerShelf = candidate['hasLowerShelf'] === true;
 
   if (style === 'wall-floating') {
     if (height > 0.4 && !lockedSet.has('heightMeters')) {
@@ -838,6 +929,37 @@ export function repairNightstandCandidate(
     candidate['legHeightMeters'] = legH;
   }
 
+  if (style === 'metal-frame' && drawers > 2) {
+    if (!lockedSet.has('drawerCount')) {
+      drawers = 2;
+      candidate['drawerCount'] = drawers;
+    } else if (!lockedSet.has('nightstandStyle')) {
+      style = 'drawers-legs';
+      candidate['nightstandStyle'] = style;
+    }
+  }
+
+  if ((style === 'wall-floating' || style === 'plinth-modern') && hasLowerShelf) {
+    if (!lockedSet.has('hasLowerShelf')) {
+      hasLowerShelf = false;
+      candidate['hasLowerShelf'] = false;
+    } else if (!lockedSet.has('nightstandStyle')) {
+      style = 'drawers-legs';
+      candidate['nightstandStyle'] = style;
+      legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.16;
+    }
+  }
+
+  if (hasLowerShelf && legH < 0.12) {
+    if (!lockedSet.has('legHeightMeters') && style !== 'plinth-modern' && style !== 'wall-floating') {
+      legH = 0.15;
+      candidate['legHeightMeters'] = legH;
+    } else if (!lockedSet.has('hasLowerShelf')) {
+      hasLowerShelf = false;
+      candidate['hasLowerShelf'] = false;
+    }
+  }
+
   const cubbyReserve = style === 'cubby-drawer' ? 0.14 : 0;
   const computePerDrawer = (): number => (height - legH - 0.04 - cubbyReserve) / Math.max(1, drawers);
 
@@ -847,7 +969,8 @@ export function repairNightstandCandidate(
   }
 
   if (computePerDrawer() < 0.1 && style !== 'wall-floating' && !lockedSet.has('legHeightMeters')) {
-    legH = Math.max(0.05, Math.min(legH, 0.1));
+    const minLeg = hasLowerShelf ? 0.12 : 0.05;
+    legH = Math.max(minLeg, Math.min(legH, 0.12));
     candidate['legHeightMeters'] = legH;
   }
 
@@ -864,20 +987,44 @@ export function repairDresserCandidate(
   lockedSet: ReadonlySet<string>,
 ): void {
   const rawStyle = candidate['dresserStyle'];
-  const style: DresserStyle =
-    rawStyle === 'double-column' || rawStyle === 'split-top' ? rawStyle : 'single-column';
+  let style: DresserStyle =
+    rawStyle === 'double-column' || rawStyle === 'split-top' || rawStyle === 'triple-column'
+      ? rawStyle
+      : 'single-column';
   const baseStyle =
     typeof candidate['baseStyle'] === 'string' ? candidate['baseStyle'] : 'tapered-legs';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.1;
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.86;
   let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.12;
   let drawers = typeof candidate['drawerCount'] === 'number' ? Math.round(candidate['drawerCount']) : 4;
+  const hasMirror = candidate['hasMirror'] === true;
+
+  if (computeDresserDrawerFaceWidthMeters(width, style) < DRESSER_MIN_DRAWER_FACE_WIDTH_METERS) {
+    if (!lockedSet.has('widthMeters')) {
+      const cols = style === 'triple-column' ? 3 : 2;
+      const minW =
+        DRESSER_MIN_DRAWER_FACE_WIDTH_METERS * cols +
+        DRESSER_TOP_OVERHANG_METERS * 2 +
+        DRESSER_PANEL_THICKNESS_METERS * (cols + 1) +
+        DRESSER_DRAWER_GAP_METERS * 2 * cols +
+        0.02;
+      width = Math.min(2.0, Math.ceil(minW * 50) / 50);
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('dresserStyle')) {
+      style = 'single-column';
+      candidate['dresserStyle'] = style;
+    }
+  }
 
   const minFaceH = 0.12;
   const faceHeight = (): number =>
     computeDresserDrawerFaceHeightMeters(height, legH, resolveDresserRowCount(style, drawers));
 
   if (!lockedSet.has('drawerCount')) {
-    if (style === 'double-column' && drawers % 2 !== 0) {
+    if (style === 'triple-column' && drawers % 3 !== 0) {
+      drawers = drawers <= 4 ? 3 : drawers <= 7 ? 6 : 9;
+      candidate['drawerCount'] = drawers;
+    } else if (style === 'double-column' && drawers % 2 !== 0) {
       drawers = drawers >= 5 ? drawers - 1 : drawers + 1;
       candidate['drawerCount'] = drawers;
     }
@@ -886,8 +1033,10 @@ export function repairDresserCandidate(
       candidate['drawerCount'] = drawers;
     }
 
-    while (drawers > 3 && faceHeight() < minFaceH) {
-      drawers -= style === 'double-column' ? 2 : 1;
+    const minDrawers = style === 'triple-column' ? 3 : style === 'double-column' ? 4 : 3;
+    const stepDrawers = style === 'triple-column' ? 3 : style === 'double-column' ? 2 : 1;
+    while (drawers - stepDrawers >= minDrawers && faceHeight() < minFaceH) {
+      drawers -= stepDrawers;
       candidate['drawerCount'] = drawers;
     }
   }
@@ -895,6 +1044,21 @@ export function repairDresserCandidate(
   if (baseStyle === 'recessed-plinth' && legH > 0.11 && !lockedSet.has('legHeightMeters')) {
     legH = 0.08;
     candidate['legHeightMeters'] = legH;
+  }
+
+  if (hasMirror && height > 1.08) {
+    if (!lockedSet.has('heightMeters')) {
+      const targetH = 1.04;
+      const rows = resolveDresserRowCount(style, drawers);
+      if (computeDresserDrawerFaceHeightMeters(targetH, legH, rows) >= minFaceH) {
+        height = targetH;
+        candidate['heightMeters'] = height;
+      } else if (!lockedSet.has('hasMirror')) {
+        candidate['hasMirror'] = false;
+      }
+    } else if (!lockedSet.has('hasMirror')) {
+      candidate['hasMirror'] = false;
+    }
   }
 
   if (faceHeight() < minFaceH && !lockedSet.has('legHeightMeters')) {
@@ -910,7 +1074,8 @@ export function repairDresserCandidate(
       DRESSER_PANEL_THICKNESS_METERS +
       rows * minFaceH +
       DRESSER_DRAWER_GAP_METERS * (rows + 1);
-    height = Math.min(1.4, Math.ceil(needed * 50) / 50);
+    const maxH = candidate['hasMirror'] === true ? 1.08 : 1.4;
+    height = Math.min(maxH, Math.ceil(needed * 50) / 50);
     candidate['heightMeters'] = height;
   }
 }
@@ -921,11 +1086,14 @@ export function repairOttomanCandidate(
 ): void {
   const rawStyle = candidate['ottomanStyle'];
   const style: OttomanStyle =
-    rawStyle === 'round' || rawStyle === 'storage-chest' ? rawStyle : 'cube';
+    rawStyle === 'round' || rawStyle === 'storage-chest' || rawStyle === 'bench-long'
+      ? rawStyle
+      : 'cube';
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.6;
   let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.6;
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.42;
   let legH = typeof candidate['legHeightMeters'] === 'number' ? candidate['legHeightMeters'] : 0.1;
+  const lidOpen = typeof candidate['lidOpenDegrees'] === 'number' ? candidate['lidOpenDegrees'] : 0;
 
   if (style === 'round' && !lockedSet.has('depthMeters') && Math.abs(width - depth) > 0.005) {
     depth = width;
@@ -940,6 +1108,26 @@ export function repairOttomanCandidate(
     if (depth < OTTOMAN_MIN_CHEST_DEPTH_METERS && !lockedSet.has('depthMeters')) {
       depth = OTTOMAN_MIN_CHEST_DEPTH_METERS;
       candidate['depthMeters'] = depth;
+    }
+  }
+
+  if (style === 'bench-long') {
+    const requiredW = Math.max(OTTOMAN_MIN_BENCH_WIDTH_METERS, depth + 0.26);
+    if (width < requiredW && !lockedSet.has('widthMeters')) {
+      width = Math.min(1.45, Math.ceil(requiredW * 50) / 50);
+      candidate['widthMeters'] = width;
+    }
+    if (width < depth + 0.25 && !lockedSet.has('depthMeters')) {
+      depth = Math.max(0.4, Math.floor((width - 0.26) * 50) / 50);
+      candidate['depthMeters'] = depth;
+    }
+  }
+
+  if (candidate['hasServingTray'] === true && style === 'storage-chest' && lidOpen > 1) {
+    if (!lockedSet.has('hasServingTray')) {
+      candidate['hasServingTray'] = false;
+    } else if (!lockedSet.has('lidOpenDegrees')) {
+      candidate['lidOpenDegrees'] = 0;
     }
   }
 
@@ -961,7 +1149,12 @@ export function repairCounterCandidate(
 ): void {
   const rawStyle = candidate['counterStyle'];
   let style: CounterStyle =
-    rawStyle === 'bar' || rawStyle === 'reception' || rawStyle === 'l-corner' ? rawStyle : 'kitchen';
+    rawStyle === 'bar' ||
+    rawStyle === 'reception' ||
+    rawStyle === 'l-corner' ||
+    rawStyle === 'waterfall-island'
+      ? rawStyle
+      : 'kitchen';
   let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.6;
   let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.92;
   let returnLen =
@@ -974,6 +1167,7 @@ export function repairCounterCandidate(
     typeof candidate['toeKickHeightMeters'] === 'number' ? candidate['toeKickHeightMeters'] : 0.1;
   let shelfCount =
     typeof candidate['shelfCount'] === 'number' ? Math.round(candidate['shelfCount']) : 2;
+  let hasDrawerBank = candidate['hasDrawerBank'] === true;
 
   if (overhang > depth * 0.45) {
     if (!lockedSet.has('topOverhangMeters')) {
@@ -999,6 +1193,15 @@ export function repairCounterCandidate(
     candidate['hasFootRail'] = false;
   }
 
+  if (style === 'reception' && candidate['hasSneezeGuard'] === true) {
+    if (!lockedSet.has('hasSneezeGuard')) {
+      candidate['hasSneezeGuard'] = false;
+    } else if (!lockedSet.has('counterStyle')) {
+      style = 'bar';
+      candidate['counterStyle'] = style;
+    }
+  }
+
   if (style === 'l-corner' && returnLen < depth + 0.3) {
     if (!lockedSet.has('returnLengthMeters')) {
       returnLen = Math.min(1.8, Math.ceil((depth + 0.32) * 20) / 20);
@@ -1010,11 +1213,16 @@ export function repairCounterCandidate(
   }
 
   const gap = (): number =>
-    computeCounterShelfGapMeters(style, height, toeKickH, topT, shelfCount);
+    computeCounterShelfGapMeters(style, height, toeKickH, topT, shelfCount, hasDrawerBank);
 
   while (shelfCount > 1 && !lockedSet.has('shelfCount') && gap() < COUNTER_MIN_SHELF_GAP_METERS) {
     shelfCount -= 1;
     candidate['shelfCount'] = shelfCount;
+  }
+
+  if (gap() < COUNTER_MIN_SHELF_GAP_METERS && hasDrawerBank && !lockedSet.has('hasDrawerBank')) {
+    hasDrawerBank = false;
+    candidate['hasDrawerBank'] = false;
   }
 
   if (gap() < COUNTER_MIN_SHELF_GAP_METERS && !lockedSet.has('toeKickHeightMeters')) {
@@ -1028,7 +1236,7 @@ export function repairCounterCandidate(
   }
 
   if (gap() < COUNTER_MIN_SHELF_GAP_METERS && !lockedSet.has('heightMeters') && style !== 'reception') {
-    height = Math.min(1.2, Math.max(height, 1.0));
+    height = Math.min(1.2, Math.max(height, 1.04));
     candidate['heightMeters'] = height;
   }
 }
@@ -1039,7 +1247,10 @@ export function repairWardrobeRackCandidate(
 ): void {
   const rawStyle = candidate['rackStyle'];
   let style: WardrobeRackStyle =
-    rawStyle === 'double-rail' || rawStyle === 'a-frame' || rawStyle === 'boutique-arch'
+    rawStyle === 'double-rail' ||
+    rawStyle === 'a-frame' ||
+    rawStyle === 'boutique-arch' ||
+    rawStyle === 'side-ladder-shelf'
       ? rawStyle
       : 'single-rail';
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 1.1;
@@ -1048,6 +1259,25 @@ export function repairWardrobeRackCandidate(
   let hangers =
     typeof candidate['hangerCount'] === 'number' ? Math.round(candidate['hangerCount']) : 3;
   const hasShelf = candidate['hasBottomShelf'] !== false;
+
+  if (style === 'side-ladder-shelf' && width < WARDROBE_RACK_MIN_LADDER_WIDTH_METERS) {
+    if (!lockedSet.has('widthMeters')) {
+      width = WARDROBE_RACK_MIN_LADDER_WIDTH_METERS;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('rackStyle')) {
+      style = 'single-rail';
+      candidate['rackStyle'] = style;
+    }
+  }
+
+  if (candidate['hasTopShelf'] === true && (style === 'a-frame' || style === 'boutique-arch')) {
+    if (!lockedSet.has('hasTopShelf')) {
+      candidate['hasTopShelf'] = false;
+    } else if (!lockedSet.has('rackStyle')) {
+      style = 'single-rail';
+      candidate['rackStyle'] = style;
+    }
+  }
 
   if (style === 'double-rail' && depth < WARDROBE_RACK_MIN_DOUBLE_RAIL_DEPTH_METERS) {
     if (!lockedSet.has('depthMeters')) {
@@ -1072,7 +1302,13 @@ export function repairWardrobeRackCandidate(
     }
   }
 
-  const hangerPitch = (): number => Math.max(0.2, width - 0.14) / Math.max(1, hangers);
+  const hangerPitch = (): number => {
+    const railSpanW =
+      style === 'side-ladder-shelf'
+        ? Math.max(0.24, width * 0.62 - 0.1)
+        : Math.max(0.2, width - 0.14);
+    return railSpanW / Math.max(1, hangers);
+  };
   while (
     hangers > 0 &&
     !lockedSet.has('hangerCount') &&
@@ -1087,10 +1323,12 @@ export function repairWardrobeRackCandidate(
     hangerPitch() < WARDROBE_RACK_MIN_HANGER_PITCH_METERS &&
     !lockedSet.has('widthMeters')
   ) {
-    width = Math.min(
-      1.8,
-      Math.ceil((hangers * (WARDROBE_RACK_MIN_HANGER_PITCH_METERS + 0.005) + 0.14) * 20) / 20,
-    );
+    const requiredSpan = hangers * (WARDROBE_RACK_MIN_HANGER_PITCH_METERS + 0.005);
+    const neededW =
+      style === 'side-ladder-shelf'
+        ? (requiredSpan + 0.1) / 0.62
+        : requiredSpan + 0.14;
+    width = Math.min(1.8, Math.ceil(neededW * 20) / 20);
     candidate['widthMeters'] = width;
   }
 }

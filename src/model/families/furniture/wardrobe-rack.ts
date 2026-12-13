@@ -15,12 +15,18 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const WARDROBE_RACK_GENERATOR_ID = 'furniture.wardrobe-rack';
 export const WARDROBE_RACK_GENERATOR_VERSION = 1;
 
-export type WardrobeRackStyle = 'single-rail' | 'double-rail' | 'a-frame' | 'boutique-arch';
+export type WardrobeRackStyle =
+  | 'single-rail'
+  | 'double-rail'
+  | 'a-frame'
+  | 'boutique-arch'
+  | 'side-ladder-shelf';
 export type WardrobeRackBaseStyle = 'casters' | 'glides' | 'shelf-plinth';
 
 export const WARDROBE_RACK_MIN_HANGER_PITCH_METERS = 0.09;
 export const WARDROBE_RACK_MIN_DOUBLE_RAIL_DEPTH_METERS = 0.44;
 export const WARDROBE_RACK_MIN_DOUBLE_RAIL_HEIGHT_METERS = 1.4;
+export const WARDROBE_RACK_MIN_LADDER_WIDTH_METERS = 0.95;
 
 export interface WardrobeRackParameters extends ParameterRecord {
   readonly rackStyle: WardrobeRackStyle;
@@ -30,6 +36,8 @@ export interface WardrobeRackParameters extends ParameterRecord {
   readonly heightMeters: number;
   readonly tubeRadiusMeters: number;
   readonly hasBottomShelf: boolean;
+  readonly hasTopShelf: boolean;
+  readonly hasSideHooks: boolean;
   readonly hangerCount: number;
   readonly frameMaterial: MaterialPresetId;
   readonly frameColor: string;
@@ -80,13 +88,14 @@ export const WARDROBE_RACK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'rackStyle',
     type: 'enum',
     label: 'Rack Architecture',
-    description: 'Structural frame: single vertical rail, staggered double rail, A-frame trestle, or curved arch.',
+    description: 'Structural frame: single rail, double rail, A-frame trestle, curved arch, or garment rail with side 3-tier ladder shelf tower.',
     defaultValue: 'single-rail',
     choices: [
       { value: 'single-rail', label: 'Single Rail', weight: 3.0 },
       { value: 'double-rail', label: 'Double Staggered Rail', weight: 2.4 },
       { value: 'a-frame', label: 'A-Frame Trestle', weight: 2.4 },
       { value: 'boutique-arch', label: 'Boutique Curved Arch', weight: 2.2 },
+      { value: 'side-ladder-shelf', label: 'Rail + Side Ladder Shelf', weight: 2.2 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -183,6 +192,32 @@ export const WARDROBE_RACK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasTopShelf',
+    type: 'bool',
+    label: 'Upper Hat & Luggage Shelf',
+    description: 'Mounts an overhead shelf tray above the garment rail for hats, folded knitwear, and bags.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['rackStyle'] !== 'a-frame' && p['rackStyle'] !== 'boutique-arch',
+    dependencies: ['rackStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasSideHooks',
+    type: 'bool',
+    label: 'Side Bag & Hat Pegs',
+    description: 'Adds turned peg hooks protruding from the outer upright columns for totes, scarves, and hats.',
+    defaultValue: false,
+    trueWeight: 0.4,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
     key: 'hangerCount',
     type: 'int',
     label: 'Coat Hangers',
@@ -194,7 +229,7 @@ export const WARDROBE_RACK_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
-    dependencies: ['widthMeters'],
+    dependencies: ['widthMeters', 'rackStyle'],
     subSeedComponent: 'details',
   },
   {
@@ -347,6 +382,8 @@ export const WARDROBE_RACK_DEFAULT_PARAMETERS: WardrobeRackParameters = {
   heightMeters: 1.58,
   tubeRadiusMeters: 0.015,
   hasBottomShelf: true,
+  hasTopShelf: false,
+  hasSideHooks: false,
   hangerCount: 3,
   frameMaterial: 'metal-iron',
   frameColor: '#2d323a',
@@ -375,16 +412,38 @@ export function validateWardrobeRackSemantics(parameters: ParameterRecord): read
   const hangers = Math.round(readNumber(p.hangerCount, WARDROBE_RACK_DEFAULT_PARAMETERS.hangerCount));
   const hasShelf = p.hasBottomShelf ?? WARDROBE_RACK_DEFAULT_PARAMETERS.hasBottomShelf;
 
+  if (style === 'side-ladder-shelf' && width < WARDROBE_RACK_MIN_LADDER_WIDTH_METERS) {
+    diagnostics.push({
+      code: 'WARDROBE_RACK_LADDER_TOO_NARROW',
+      severity: 'error',
+      path: 'parameters.widthMeters',
+      relatedPaths: ['parameters.rackStyle'],
+      message: `A arara com torre lateral de prateleiras precisa de largura mínima de ${WARDROBE_RACK_MIN_LADDER_WIDTH_METERS.toFixed(2)} m para acomodar cabides e prateleiras (atual ${width.toFixed(2)} m).`,
+      hint: 'Aumente a largura para pelo menos 0,95 m ou troque para "Single Rail".',
+    });
+  }
+
+  if (p.hasTopShelf === true && (style === 'a-frame' || style === 'boutique-arch')) {
+    diagnostics.push({
+      code: 'WARDROBE_RACK_TOP_SHELF_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasTopShelf',
+      relatedPaths: ['parameters.rackStyle'],
+      message: 'A prateleira superior horizontal exige montantes verticais retos e não pode ser montada no arco contínuo ou cavalete em A.',
+      hint: 'Desative a prateleira superior ou escolha "Single Rail", "Double Staggered Rail" ou "Rail + Side Ladder Shelf".',
+    });
+  }
+
   if (hangers > 0) {
-    const usableW = Math.max(0.2, width - 0.14);
-    const pitch = usableW / hangers;
+    const railSpanW = style === 'side-ladder-shelf' ? Math.max(0.24, width * 0.62 - 0.1) : Math.max(0.2, width - 0.14);
+    const pitch = railSpanW / hangers;
     if (pitch < WARDROBE_RACK_MIN_HANGER_PITCH_METERS) {
       diagnostics.push({
         code: 'WARDROBE_RACK_TOO_NARROW_FOR_HANGERS',
         severity: 'error',
         path: 'parameters.hangerCount',
-        relatedPaths: ['parameters.widthMeters'],
-        message: `Com ${hangers} cabides em ${width.toFixed(2)} m de largura, sobram apenas ${pitch.toFixed(2)} m por cabide (mínimo ${WARDROBE_RACK_MIN_HANGER_PITCH_METERS.toFixed(2)} m).`,
+        relatedPaths: ['parameters.widthMeters', 'parameters.rackStyle'],
+        message: `Com ${hangers} cabides na haste útil (${railSpanW.toFixed(2)} m), sobram apenas ${pitch.toFixed(2)} m por cabide (mínimo ${WARDROBE_RACK_MIN_HANGER_PITCH_METERS.toFixed(2)} m).`,
         hint: 'Reduza a quantidade de cabides ou aumente a largura da arara.',
       });
     }
@@ -640,6 +699,64 @@ export const WARDROBE_RACK_PRESETS: readonly WardrobeRackPresetDefinition[] = [
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.2,
+    },
+  },
+  {
+    id: 'boutique-ladder-oak-shelf',
+    name: 'Boutique Ladder-Shelf Garment Rack',
+    description: 'Asymmetric garment rack pairing a hanging rail and matte-black steel uprights with a 3-tier lateral oak shelf tower and side bag pegs.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'wardrobe-rack-ladder-09',
+    parameters: {
+      rackStyle: 'side-ladder-shelf',
+      baseStyle: 'glides',
+      widthMeters: 1.4,
+      depthMeters: 0.46,
+      heightMeters: 1.66,
+      tubeRadiusMeters: 0.015,
+      hasBottomShelf: true,
+      hasTopShelf: false,
+      hasSideHooks: true,
+      hangerCount: 4,
+      frameMaterial: 'metal-iron',
+      frameColor: '#252930',
+      shelfMaterial: 'wood-light',
+      shelfColor: '#cba273',
+      accentMaterial: 'metal-steel',
+      accentColor: '#a2aab2',
+      roughness: 0.42,
+      finish: 'matte',
+      wearRatio: 0.04,
+    },
+  },
+  {
+    id: 'atelier-top-shelf-brass',
+    name: 'Atelier Brass Rack with Overhead Shelf',
+    description: 'Brushed brass boutique rack over a dark walnut plinth with an upper hat shelf, turned side pegs, and wooden hangers.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'wardrobe-rack-atelier-10',
+    parameters: {
+      rackStyle: 'single-rail',
+      baseStyle: 'shelf-plinth',
+      widthMeters: 1.25,
+      depthMeters: 0.48,
+      heightMeters: 1.72,
+      tubeRadiusMeters: 0.015,
+      hasBottomShelf: true,
+      hasTopShelf: true,
+      hasSideHooks: true,
+      hangerCount: 5,
+      frameMaterial: 'fantasy-ornate',
+      frameColor: '#c49b4a',
+      shelfMaterial: 'wood-dark',
+      shelfColor: '#543624',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#d0aa5a',
+      roughness: 0.34,
+      finish: 'satin',
+      wearRatio: 0.05,
     },
   },
 ] as const;

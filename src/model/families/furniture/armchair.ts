@@ -15,8 +15,13 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const ARMCHAIR_GENERATOR_ID = 'furniture.armchair';
 export const ARMCHAIR_GENERATOR_VERSION = 1;
 
-export type ArmchairStyle = 'club' | 'wingback' | 'midcentury-shell' | 'modern-tub';
-export type ArmchairBaseStyle = 'tapered-wood' | 'metal-sled' | 'swivel-pedestal' | 'bun-feet';
+export type ArmchairStyle = 'club' | 'wingback' | 'midcentury-shell' | 'modern-tub' | 'egg-pod';
+export type ArmchairBaseStyle =
+  | 'tapered-wood'
+  | 'metal-sled'
+  | 'swivel-pedestal'
+  | 'four-star-swivel'
+  | 'bun-feet';
 export type ArmchairArmStyle = 'rolled' | 'track' | 'sloped' | 'wood-frame';
 
 export interface ArmchairParameters extends ParameterRecord {
@@ -30,6 +35,9 @@ export interface ArmchairParameters extends ParameterRecord {
   readonly legHeightMeters: number;
   readonly backReclineDegrees: number;
   readonly hasLumbarPillow: boolean;
+  readonly hasOttoman: boolean;
+  readonly hasTufting: boolean;
+  readonly hasPiping: boolean;
   readonly upholsteryMaterial: MaterialPresetId;
   readonly upholsteryColor: string;
   readonly frameMaterial: MaterialPresetId;
@@ -78,13 +86,14 @@ export const ARMCHAIR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'armchairStyle',
     type: 'enum',
     label: 'Armchair Silhouette',
-    description: 'Structural architecture: deep club, reading wingback, molded mid-century shell, or curved barrel tub.',
+    description: 'Structural architecture: deep club, reading wingback, molded mid-century shell, curved barrel tub, or enveloping egg pod.',
     defaultValue: 'club',
     choices: [
-      { value: 'club', label: 'Classic Club Armchair', weight: 3.0 },
-      { value: 'wingback', label: 'Reading Wingback', weight: 2.4 },
-      { value: 'midcentury-shell', label: 'Mid-Century Lounge Shell', weight: 2.4 },
-      { value: 'modern-tub', label: 'Modern Curved Tub', weight: 2.2 },
+      { value: 'club', label: 'Classic Club Armchair', weight: 2.8 },
+      { value: 'wingback', label: 'Reading Wingback', weight: 2.2 },
+      { value: 'midcentury-shell', label: 'Mid-Century Lounge Shell', weight: 2.2 },
+      { value: 'modern-tub', label: 'Modern Curved Tub', weight: 2.0 },
+      { value: 'egg-pod', label: 'Sculptural Egg Pod', weight: 1.5 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -98,10 +107,11 @@ export const ARMCHAIR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Lower support architecture grounded on the floor.',
     defaultValue: 'tapered-wood',
     choices: [
-      { value: 'tapered-wood', label: 'Splayed Tapered Legs', weight: 3.0 },
-      { value: 'metal-sled', label: 'Tubular Metal Sled', weight: 2.2 },
-      { value: 'swivel-pedestal', label: 'Swivel Pedestal Base', weight: 2.0 },
-      { value: 'bun-feet', label: 'Turned Bun Feet', weight: 1.8 },
+      { value: 'tapered-wood', label: 'Splayed Tapered Legs', weight: 2.8 },
+      { value: 'metal-sled', label: 'Tubular Metal Sled', weight: 2.0 },
+      { value: 'swivel-pedestal', label: 'Swivel Pedestal Base', weight: 1.8 },
+      { value: 'four-star-swivel', label: '4-Star Cast Swivel Base', weight: 1.8 },
+      { value: 'bun-feet', label: 'Turned Bun Feet', weight: 1.6 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -229,6 +239,47 @@ export const ARMCHAIR_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     defaultValue: true,
     trueWeight: 0.6,
     group: 'structure',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasOttoman',
+    type: 'bool',
+    label: 'Matching Lounge Ottoman',
+    description: 'Pairs the armchair with a matching coordinated footrest ottoman grounded in front of the seat.',
+    defaultValue: false,
+    trueWeight: 0.25,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasTufting',
+    type: 'bool',
+    label: 'Button Tufting',
+    description: 'Adds tailored recessed button tufts across the inner backrest cushion.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    visibleWhen: (p) =>
+      p['armchairStyle'] === 'club' ||
+      p['armchairStyle'] === 'wingback' ||
+      p['armchairStyle'] === 'midcentury-shell',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['armchairStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasPiping',
+    type: 'bool',
+    label: 'Tailored Cushion Piping',
+    description: 'Adds contrasted stitched welt cord edging around the seat cushion perimeter.',
+    defaultValue: false,
+    trueWeight: 0.4,
+    group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'details',
@@ -386,6 +437,9 @@ export const ARMCHAIR_DEFAULT_PARAMETERS: ArmchairParameters = {
   legHeightMeters: 0.16,
   backReclineDegrees: 13,
   hasLumbarPillow: true,
+  hasOttoman: false,
+  hasTufting: false,
+  hasPiping: false,
   upholsteryMaterial: 'fabric-woven',
   upholsteryColor: '#395c50',
   frameMaterial: 'wood-dark',
@@ -438,6 +492,17 @@ export function validateArmchairSemantics(parameters: ParameterRecord): readonly
       relatedPaths: ['parameters.armchairStyle'],
       message: `Poltronas Wingback exigem encosto alto (mínimo 0.92 m; atual ${backH.toFixed(2)} m) para acomodar as abas laterais.`,
       hint: 'Aumente a altura total do encosto para pelo menos 0.96 m ou troque o estilo para Club ou Tub.',
+    });
+  }
+
+  if (style === 'egg-pod' && backH < 0.94) {
+    diagnostics.push({
+      code: 'ARMCHAIR_EGG_POD_NEEDS_TALL_BACK',
+      severity: 'error',
+      path: 'parameters.backHeightMeters',
+      relatedPaths: ['parameters.armchairStyle'],
+      message: `Poltronas Egg Pod exigem concha envolvente alta (mínimo 0.94 m; atual ${backH.toFixed(2)} m) acima da cabeça.`,
+      hint: 'Aumente a altura total do encosto para pelo menos 0.98 m ou selecione outro estilo de poltrona.',
     });
   }
 
@@ -693,6 +758,70 @@ export const ARMCHAIR_PRESETS: readonly ArmchairPresetDefinition[] = [
       roughness: 0.48,
       finish: 'satin',
       wearRatio: 0.26,
+    },
+  },
+  {
+    id: 'eames-lounge-ottoman',
+    name: 'Poltrona Lounge & Puff Executivo',
+    description: 'Clássico lounge com concha em nogueira moldada, almofadas capitonê em couro preto, base giratória 4 pontas e puff apoia-pés.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'armchair-eames-lounge-09',
+    parameters: {
+      armchairStyle: 'midcentury-shell',
+      baseStyle: 'four-star-swivel',
+      armStyle: 'sloped',
+      widthMeters: 0.86,
+      depthMeters: 0.88,
+      seatHeightMeters: 0.42,
+      backHeightMeters: 0.86,
+      legHeightMeters: 0.18,
+      backReclineDegrees: 18,
+      hasLumbarPillow: false,
+      hasOttoman: true,
+      hasTufting: true,
+      hasPiping: false,
+      upholsteryMaterial: 'leather-grain',
+      upholsteryColor: '#232020',
+      frameMaterial: 'wood-dark',
+      frameColor: '#6b4228',
+      accentMaterial: 'metal-chrome',
+      accentColor: '#d9dfe6',
+      roughness: 0.4,
+      finish: 'satin',
+      wearRatio: 0.08,
+    },
+  },
+  {
+    id: 'midcentury-egg-cocoon',
+    name: 'Poltrona Ovo Escultural Giratória',
+    description: 'Poltrona Egg envolvente em lã terracota com abas superiores curvas, vivo de acabamento contrastante e base giratória em alumínio.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'armchair-egg-cocoon-10',
+    parameters: {
+      armchairStyle: 'egg-pod',
+      baseStyle: 'four-star-swivel',
+      armStyle: 'sloped',
+      widthMeters: 0.86,
+      depthMeters: 0.84,
+      seatHeightMeters: 0.43,
+      backHeightMeters: 1.08,
+      legHeightMeters: 0.18,
+      backReclineDegrees: 15,
+      hasLumbarPillow: true,
+      hasOttoman: false,
+      hasTufting: false,
+      hasPiping: true,
+      upholsteryMaterial: 'fabric-woven',
+      upholsteryColor: '#b55638',
+      frameMaterial: 'metal-chrome',
+      frameColor: '#d2d8df',
+      accentMaterial: 'fabric-woven',
+      accentColor: '#d8b67b',
+      roughness: 0.78,
+      finish: 'matte',
+      wearRatio: 0.04,
     },
   },
 ] as const;

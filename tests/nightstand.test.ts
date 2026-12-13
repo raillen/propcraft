@@ -8,6 +8,7 @@ import {
   createDefaultNightstandRecipe,
   NIGHTSTAND_DEFAULT_PARAMETERS,
   NIGHTSTAND_PRESETS,
+  type NightstandFrontStyle,
   type NightstandHandleStyle,
   type NightstandParameters,
   type NightstandStyle,
@@ -69,22 +70,31 @@ function assertHealthyNightstand(
 }
 
 describe('Prop Family: furniture.nightstand', () => {
-  it('supports all 4 architectures, 3 handle styles, cubby shelf, articulated top drawer, and rear gallery lip', () => {
-    const styles: readonly NightstandStyle[] = ['drawers-legs', 'cubby-drawer', 'plinth-modern', 'wall-floating'];
-    const handles: readonly NightstandHandleStyle[] = ['knob', 'bar', 'recessed'];
+  it('supports all 5 architectures, 3 front styles, 4 handle styles, lower shelf, power hub, cubby shelf, articulated top drawer, and rear gallery lip', () => {
+    const styles: readonly NightstandStyle[] = ['drawers-legs', 'cubby-drawer', 'plinth-modern', 'wall-floating', 'metal-frame'];
+    const fronts: readonly NightstandFrontStyle[] = ['smooth', 'shaker-framed', 'fluted'];
+    const handles: readonly NightstandHandleStyle[] = ['knob', 'bar', 'recessed', 'cup-pull'];
 
     for (const nightstandStyle of styles) {
       const asset = assertHealthyNightstand({
         nightstandStyle,
         heightMeters: nightstandStyle === 'wall-floating' ? 0.26 : 0.56,
-        legHeightMeters: nightstandStyle === 'plinth-modern' ? 0.07 : 0.16,
-        drawerCount: nightstandStyle === 'cubby-drawer' || nightstandStyle === 'wall-floating' ? 1 : 2,
+        legHeightMeters: nightstandStyle === 'plinth-modern' ? 0.07 : nightstandStyle === 'metal-frame' ? 0.22 : 0.16,
+        drawerCount: nightstandStyle === 'cubby-drawer' || nightstandStyle === 'wall-floating' || nightstandStyle === 'metal-frame' ? 1 : 2,
+        hasLowerShelf: nightstandStyle === 'drawers-legs' || nightstandStyle === 'metal-frame',
+        hasPowerHub: nightstandStyle === 'metal-frame',
       });
 
       if (nightstandStyle === 'cubby-drawer') {
         assert.ok(
           asset.metadata.supportSurfaces.some((s) => s.id === 'cubby-shelf'),
           'Cubby nightstand must publish cubby-shelf support surface',
+        );
+      }
+      if (nightstandStyle === 'metal-frame') {
+        assert.ok(
+          asset.metadata.supportSurfaces.some((s) => s.id === 'lower-shelf'),
+          'Metal-frame nightstand with hasLowerShelf must publish lower-shelf support surface',
         );
       }
       if (nightstandStyle === 'wall-floating') {
@@ -95,6 +105,10 @@ describe('Prop Family: furniture.nightstand', () => {
       } else {
         assert.ok(asset.metadata.connectors.some((c) => c.id === 'floor-mount'));
       }
+    }
+
+    for (const frontStyle of fronts) {
+      assertHealthyNightstand({ nightstandStyle: 'drawers-legs', drawerCount: 2, frontStyle });
     }
 
     for (const handleStyle of handles) {
@@ -116,8 +130,8 @@ describe('Prop Family: furniture.nightstand', () => {
     );
   });
 
-  it('validates and generates all 8 official nightstand presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(NIGHTSTAND_PRESETS.length, 8);
+  it('validates and generates all 10 official nightstand presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(NIGHTSTAND_PRESETS.length, 10);
     assert.equal(NIGHTSTAND_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of NIGHTSTAND_PRESETS) {
@@ -173,21 +187,71 @@ describe('Prop Family: furniture.nightstand', () => {
       drawerCount: 3,
     });
     assert.ok(crampedDrawers.some((d) => d.code === 'NIGHTSTAND_DRAWERS_TOO_CRAMPED'));
+
+    const metalTooManyDrawers = validateNightstandSemantics({
+      ...NIGHTSTAND_DEFAULT_PARAMETERS,
+      nightstandStyle: 'metal-frame',
+      drawerCount: 3,
+    });
+    assert.ok(metalTooManyDrawers.some((d) => d.code === 'NIGHTSTAND_METAL_FRAME_TOO_MANY_DRAWERS'));
+
+    const shelfOnPlinth = validateNightstandSemantics({
+      ...NIGHTSTAND_DEFAULT_PARAMETERS,
+      nightstandStyle: 'plinth-modern',
+      legHeightMeters: 0.08,
+      hasLowerShelf: true,
+    });
+    assert.ok(shelfOnPlinth.some((d) => d.code === 'NIGHTSTAND_LOWER_SHELF_INCOMPATIBLE'));
+
+    const shelfTooLow = validateNightstandSemantics({
+      ...NIGHTSTAND_DEFAULT_PARAMETERS,
+      nightstandStyle: 'drawers-legs',
+      legHeightMeters: 0.08,
+      hasLowerShelf: true,
+    });
+    assert.ok(shelfTooLow.some((d) => d.code === 'NIGHTSTAND_LOWER_SHELF_TOO_LOW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {
     const styles: readonly ArtisticStyleId[] = ['realistic-pbr', 'stylized-hq', 'cartoon-cozy', 'retro-ps1'];
     for (const style of styles) {
       const lod0 = assertHealthyNightstand(
-        { nightstandStyle: 'drawers-legs', drawerCount: 2, handleStyle: 'bar', drawerOpenRatio: 0.3 },
+        {
+          nightstandStyle: 'metal-frame',
+          frontStyle: 'fluted',
+          drawerCount: 2,
+          handleStyle: 'cup-pull',
+          hasLowerShelf: true,
+          hasPowerHub: true,
+          legHeightMeters: 0.18,
+          drawerOpenRatio: 0.3,
+        },
         { style, lod: 0 },
       );
       const lod1 = assertHealthyNightstand(
-        { nightstandStyle: 'drawers-legs', drawerCount: 2, handleStyle: 'bar', drawerOpenRatio: 0.3 },
+        {
+          nightstandStyle: 'metal-frame',
+          frontStyle: 'fluted',
+          drawerCount: 2,
+          handleStyle: 'cup-pull',
+          hasLowerShelf: true,
+          hasPowerHub: true,
+          legHeightMeters: 0.18,
+          drawerOpenRatio: 0.3,
+        },
         { style, lod: 1 },
       );
       const lod2 = assertHealthyNightstand(
-        { nightstandStyle: 'drawers-legs', drawerCount: 2, handleStyle: 'bar', drawerOpenRatio: 0.3 },
+        {
+          nightstandStyle: 'metal-frame',
+          frontStyle: 'fluted',
+          drawerCount: 2,
+          handleStyle: 'cup-pull',
+          hasLowerShelf: true,
+          hasPowerHub: true,
+          legHeightMeters: 0.18,
+          drawerOpenRatio: 0.3,
+        },
         { style, lod: 2 },
       );
 

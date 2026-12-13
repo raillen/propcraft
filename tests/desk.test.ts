@@ -69,7 +69,7 @@ function assertHealthyDesk(
 }
 
 describe('Prop Family: furniture.desk', () => {
-  it('supports all 6 desk styles, articulated drawer opening, monitor riser, modesty panel, and cable grommets', () => {
+  it('supports all 7 desk styles, articulated drawer opening, overhead hutch, cable tray, monitor riser, and cable grommets', () => {
     const deskStyles: readonly DeskStyle[] = [
       'standard',
       'pedestal-right',
@@ -77,15 +77,28 @@ describe('Prop Family: furniture.desk', () => {
       'double-pedestal',
       'trestle',
       'l-shaped',
+      'standing-sit-stand',
     ];
 
     for (const deskStyle of deskStyles) {
       const widthMeters = deskStyle === 'double-pedestal' ? 1.75 : 1.45;
-      const asset = assertHealthyDesk({ deskStyle, widthMeters });
+      const heightMeters = deskStyle === 'standing-sit-stand' ? 1.06 : 0.75;
+      const asset = assertHealthyDesk({
+        deskStyle,
+        widthMeters,
+        heightMeters,
+        hasCableTray: deskStyle === 'standing-sit-stand',
+      });
       if (deskStyle === 'l-shaped') {
         assert.ok(
           asset.metadata.bounds.max[2] - asset.metadata.bounds.min[2] >= 1.15,
           'L-shaped desk must extend forward along +Z with its return wing',
+        );
+      }
+      if (deskStyle === 'standing-sit-stand') {
+        assert.ok(
+          asset.metadata.bounds.max[1] >= 1.04,
+          `Standing desk should reach >= 1.04 m, got ${asset.metadata.bounds.max[1]}`,
         );
       }
     }
@@ -113,10 +126,22 @@ describe('Prop Family: furniture.desk', () => {
       withRiser.metadata.supportSurfaces.some((s) => s.id === 'riser-top'),
       'Monitor riser must publish riser-top support surface',
     );
+
+    const withHutch = assertHealthyDesk({
+      deskStyle: 'double-pedestal',
+      widthMeters: 1.65,
+      hasHutch: true,
+      hasCableTray: true,
+    });
+    assert.ok(
+      withHutch.metadata.supportSurfaces.some((s) => s.id === 'hutch-top'),
+      'Overhead bookcase hutch must publish hutch-top support surface',
+    );
+    assert.ok(withHutch.metadata.bounds.max[1] > 1.25);
   });
 
-  it('validates and generates all 8 official desk presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(DESK_PRESETS.length, 8);
+  it('validates and generates all 10 official desk presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(DESK_PRESETS.length, 10);
     assert.equal(DESK_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of DESK_PRESETS) {
@@ -172,6 +197,29 @@ describe('Prop Family: furniture.desk', () => {
       returnLengthMeters: 0.98,
     });
     assert.ok(shortReturn.some((d) => d.code === 'DESK_RETURN_TOO_SHORT'));
+
+    const tallFixedDesk = validateDeskSemantics({
+      ...DESK_DEFAULT_PARAMETERS,
+      deskStyle: 'standard',
+      heightMeters: 1.05,
+    });
+    assert.ok(tallFixedDesk.some((d) => d.code === 'DESK_NON_STANDING_TOO_TALL'));
+
+    const unsupportedHutch = validateDeskSemantics({
+      ...DESK_DEFAULT_PARAMETERS,
+      deskStyle: 'standing-sit-stand',
+      heightMeters: 1.04,
+      hasHutch: true,
+    });
+    assert.ok(unsupportedHutch.some((d) => d.code === 'DESK_HUTCH_UNSUPPORTED_STYLE'));
+
+    const narrowHutch = validateDeskSemantics({
+      ...DESK_DEFAULT_PARAMETERS,
+      deskStyle: 'standard',
+      widthMeters: 0.9,
+      hasHutch: true,
+    });
+    assert.ok(narrowHutch.some((d) => d.code === 'DESK_HUTCH_TOO_NARROW'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

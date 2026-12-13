@@ -9,6 +9,7 @@ import {
   createDefaultFloorLampRecipe,
   FLOOR_LAMP_DEFAULT_PARAMETERS,
   FLOOR_LAMP_PRESETS,
+  type FloorLampBaseShape,
   type FloorLampParameters,
   type FloorLampShadeShape,
   type FloorLampStyle,
@@ -71,12 +72,28 @@ function assertHealthyFloorLamp(
 }
 
 describe('Prop Family: lighting-decor.floor-lamp', () => {
-  it('supports all 4 lamp styles, 4 shade shapes, and emissive on/off lighting with OBJ/MTL Ke export', () => {
-    const lampStyles: readonly FloorLampStyle[] = ['column', 'arc', 'tripod', 'torchiere'];
+  it('supports all 6 lamp styles, 3 base shapes, 4 shade shapes, and emissive on/off lighting with OBJ/MTL Ke export', () => {
+    const lampStyles: readonly FloorLampStyle[] = [
+      'column',
+      'arc',
+      'tripod',
+      'torchiere',
+      'pharmacy',
+      'tree-multi',
+    ];
+    const baseShapes: readonly FloorLampBaseShape[] = ['round', 'square-plinth', 'four-star'];
     const shadeShapes: readonly FloorLampShadeShape[] = ['drum', 'cone', 'dome', 'uplight-bowl'];
 
     for (const lampStyle of lampStyles) {
-      assertHealthyFloorLamp({ lampStyle });
+      assertHealthyFloorLamp({
+        lampStyle,
+        arcReachMeters: lampStyle === 'pharmacy' ? 0.42 : 0.62,
+        shadeRadiusMeters: lampStyle === 'tree-multi' ? 0.13 : 0.18,
+      });
+    }
+
+    for (const baseShape of baseShapes) {
+      assertHealthyFloorLamp({ lampStyle: 'column', baseShape });
     }
 
     for (const shadeShape of shadeShapes) {
@@ -110,8 +127,8 @@ describe('Prop Family: lighting-decor.floor-lamp', () => {
     assert.ok(objBundle.mtl.includes('Ke '), 'MTL export must preserve Ke emissive term when lamp is lit');
   });
 
-  it('validates and generates all 8 official floor-lamp presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(FLOOR_LAMP_PRESETS.length, 8);
+  it('validates and generates all 10 official floor-lamp presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(FLOOR_LAMP_PRESETS.length, 10);
     assert.equal(FLOOR_LAMP_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of FLOOR_LAMP_PRESETS) {
@@ -168,6 +185,20 @@ describe('Prop Family: lighting-decor.floor-lamp', () => {
       baseRadiusMeters: 0.14,
     });
     assert.ok(baseUnstable.some((d) => d.code === 'FLOOR_LAMP_BASE_UNSTABLE'));
+
+    const pharmacyTooLong = validateFloorLampSemantics({
+      ...FLOOR_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'pharmacy',
+      arcReachMeters: 0.85,
+    });
+    assert.ok(pharmacyTooLong.some((d) => d.code === 'FLOOR_LAMP_PHARMACY_ARM_TOO_LONG'));
+
+    const treeShadeWide = validateFloorLampSemantics({
+      ...FLOOR_LAMP_DEFAULT_PARAMETERS,
+      lampStyle: 'tree-multi',
+      shadeRadiusMeters: 0.26,
+    });
+    assert.ok(treeShadeWide.some((d) => d.code === 'FLOOR_LAMP_TREE_SHADE_TOO_WIDE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2', () => {

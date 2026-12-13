@@ -15,18 +15,21 @@ import type { DesignStyleId } from '../../design-styles/contract';
 export const OTTOMAN_GENERATOR_ID = 'furniture.ottoman';
 export const OTTOMAN_GENERATOR_VERSION = 1;
 
-export type OttomanStyle = 'round' | 'cube' | 'storage-chest';
-export type OttomanFootStyle = 'tapered-wood' | 'bun-feet' | 'metal-sled' | 'plinth';
+export type OttomanStyle = 'round' | 'cube' | 'storage-chest' | 'bench-long';
+export type OttomanFootStyle = 'tapered-wood' | 'bun-feet' | 'metal-sled' | 'plinth' | 'cross-base';
+export type OttomanCushionStyle = 'smooth' | 'channel-pleated' | 'biscuit-tufted';
 
 // Shared with the generator so validation, repair and geometry never drift apart.
 export const OTTOMAN_MIN_BODY_HEIGHT_METERS = 0.22;
 export const OTTOMAN_MIN_CHEST_WIDTH_METERS = 0.5;
 export const OTTOMAN_MIN_CHEST_DEPTH_METERS = 0.4;
+export const OTTOMAN_MIN_BENCH_WIDTH_METERS = 0.85;
 export const OTTOMAN_ROUND_DEPTH_TOLERANCE_METERS = 0.01;
 
 export interface OttomanParameters extends ParameterRecord {
   readonly ottomanStyle: OttomanStyle;
   readonly footStyle: OttomanFootStyle;
+  readonly cushionStyle: OttomanCushionStyle;
   readonly widthMeters: number;
   readonly depthMeters: number;
   readonly heightMeters: number;
@@ -34,6 +37,7 @@ export interface OttomanParameters extends ParameterRecord {
   readonly lidOpenDegrees: number;
   readonly hasTufting: boolean;
   readonly hasPiping: boolean;
+  readonly hasServingTray: boolean;
   readonly upholsteryMaterial: MaterialPresetId;
   readonly upholsteryColor: string;
   readonly frameMaterial: MaterialPresetId;
@@ -88,12 +92,13 @@ export const OTTOMAN_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'ottomanStyle',
     type: 'enum',
     label: 'Ottoman Architecture',
-    description: 'Structure: round pouf, square ottoman, or hinged storage chest with a hollow interior.',
+    description: 'Structure: round pouf, square ottoman, hinged storage chest, or elongated entryway bench.',
     defaultValue: 'cube',
     choices: [
       { value: 'cube', label: 'Square Ottoman', weight: 3.0 },
       { value: 'round', label: 'Round Pouf', weight: 2.8 },
       { value: 'storage-chest', label: 'Hinged Storage Chest', weight: 2.2 },
+      { value: 'bench-long', label: 'Upholstered Long Bench', weight: 2.0 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -111,11 +116,28 @@ export const OTTOMAN_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
       { value: 'bun-feet', label: 'Turned Bun Feet', weight: 2.4 },
       { value: 'metal-sled', label: 'Metal Sled Runners', weight: 2.0 },
       { value: 'plinth', label: 'Recessed Plinth', weight: 2.0 },
+      { value: 'cross-base', label: 'Architectural X-Pedestal', weight: 1.8 },
     ],
     group: 'structure',
     affects: 'geometry',
     randomPolicy: 'weighted',
     subSeedComponent: 'topology',
+  },
+  {
+    key: 'cushionStyle',
+    type: 'enum',
+    label: 'Cushion Profile',
+    description: 'Upholstery tailoring: smooth loft, stitched channel-pleated ribs, or quilted biscuit grid.',
+    defaultValue: 'smooth',
+    choices: [
+      { value: 'smooth', label: 'Smooth Crown', weight: 3.0 },
+      { value: 'channel-pleated', label: 'Channel-Pleated Ribs', weight: 2.2 },
+      { value: 'biscuit-tufted', label: 'Biscuit Seam Grid', weight: 1.8 },
+    ],
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
   },
   {
     key: 'widthMeters',
@@ -124,7 +146,7 @@ export const OTTOMAN_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Left-to-right width along X; also the diameter for the round pouf.',
     unit: 'm',
     min: 0.4,
-    max: 1.2,
+    max: 1.45,
     step: 0.02,
     defaultValue: 0.6,
     group: 'dimensions',
@@ -219,6 +241,20 @@ export const OTTOMAN_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasServingTray',
+    type: 'bool',
+    label: 'Wood Cocktail Serving Tray',
+    description: 'Places a framed hardwood serving tray with metal side handles centered on top of the cushion.',
+    defaultValue: false,
+    trueWeight: 0.28,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => !(p['ottomanStyle'] === 'storage-chest' && Number(p['lidOpenDegrees'] ?? 0) > 0),
+    dependencies: ['ottomanStyle', 'lidOpenDegrees'],
     subSeedComponent: 'details',
   },
   {
@@ -366,6 +402,7 @@ export const OTTOMAN_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
 export const OTTOMAN_DEFAULT_PARAMETERS: OttomanParameters = {
   ottomanStyle: 'cube',
   footStyle: 'tapered-wood',
+  cushionStyle: 'smooth',
   widthMeters: 0.6,
   depthMeters: 0.6,
   heightMeters: 0.42,
@@ -373,6 +410,7 @@ export const OTTOMAN_DEFAULT_PARAMETERS: OttomanParameters = {
   lidOpenDegrees: 0,
   hasTufting: false,
   hasPiping: true,
+  hasServingTray: false,
   upholsteryMaterial: 'fabric-woven',
   upholsteryColor: '#5c6f7e',
   frameMaterial: 'wood-light',
@@ -398,6 +436,7 @@ export function validateOttomanSemantics(parameters: ParameterRecord): readonly 
   const depth = readNumber(p.depthMeters, OTTOMAN_DEFAULT_PARAMETERS.depthMeters);
   const height = readNumber(p.heightMeters, OTTOMAN_DEFAULT_PARAMETERS.heightMeters);
   const legH = readNumber(p.legHeightMeters, OTTOMAN_DEFAULT_PARAMETERS.legHeightMeters);
+  const lidOpen = readNumber(p.lidOpenDegrees, 0);
 
   if (style === 'round' && Math.abs(width - depth) > OTTOMAN_ROUND_DEPTH_TOLERANCE_METERS) {
     diagnostics.push({
@@ -418,6 +457,28 @@ export function validateOttomanSemantics(parameters: ParameterRecord): readonly 
       relatedPaths: ['parameters.depthMeters', 'parameters.ottomanStyle'],
       message: `O baú precisa de espaço interno utilizável: mínimo ${OTTOMAN_MIN_CHEST_WIDTH_METERS.toFixed(2)} m de largura e ${OTTOMAN_MIN_CHEST_DEPTH_METERS.toFixed(2)} m de profundidade (atual ${width.toFixed(2)} × ${depth.toFixed(2)} m).`,
       hint: 'Aumente a largura e a profundidade, ou escolha "Square Ottoman" ou "Round Pouf".',
+    });
+  }
+
+  if (style === 'bench-long' && (width < OTTOMAN_MIN_BENCH_WIDTH_METERS || width < depth + 0.25)) {
+    diagnostics.push({
+      code: 'OTTOMAN_BENCH_TOO_SHORT',
+      severity: 'error',
+      path: 'parameters.widthMeters',
+      relatedPaths: ['parameters.depthMeters', 'parameters.ottomanStyle'],
+      message: `O banco alongado precisa de proporção horizontal clara (largura mínima ${OTTOMAN_MIN_BENCH_WIDTH_METERS.toFixed(2)} m e ao menos 0.25 m maior que a profundidade; atual ${width.toFixed(2)} × ${depth.toFixed(2)} m).`,
+      hint: 'Aumente a largura para 0.90–1.40 m ou reduza a profundidade para 0.42–0.52 m.',
+    });
+  }
+
+  if (p.hasServingTray === true && style === 'storage-chest' && lidOpen > 1) {
+    diagnostics.push({
+      code: 'OTTOMAN_TRAY_OPEN_LID_CONFLICT',
+      severity: 'error',
+      path: 'parameters.hasServingTray',
+      relatedPaths: ['parameters.lidOpenDegrees', 'parameters.ottomanStyle'],
+      message: 'A bandeja removível de apoio não pode ficar apoiada sobre a tampa enquanto o baú estiver aberto.',
+      hint: 'Feche a tampa do baú (0°) ou desative a bandeja de servir.',
     });
   }
 
@@ -661,6 +722,66 @@ export const OTTOMAN_PRESETS: readonly OttomanPresetDefinition[] = [
       roughness: 0.46,
       finish: 'satin',
       wearRatio: 0.22,
+    },
+  },
+  {
+    id: 'cocktail-tray-velvet-ottoman',
+    name: 'Cocktail Tray Velvet Ottoman',
+    description: 'Deep forest-green piped velvet square ottoman over an architectural brass X-pedestal with a walnut cocktail serving tray.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'ottoman-cocktail-tray-09',
+    parameters: {
+      ottomanStyle: 'cube',
+      footStyle: 'cross-base',
+      cushionStyle: 'smooth',
+      widthMeters: 0.78,
+      depthMeters: 0.78,
+      heightMeters: 0.44,
+      legHeightMeters: 0.14,
+      lidOpenDegrees: 0,
+      hasTufting: false,
+      hasPiping: true,
+      hasServingTray: true,
+      upholsteryMaterial: 'fabric-woven',
+      upholsteryColor: '#294c40',
+      frameMaterial: 'wood-dark',
+      frameColor: '#563724',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c9a252',
+      roughness: 0.5,
+      finish: 'satin',
+      wearRatio: 0.04,
+    },
+  },
+  {
+    id: 'channel-pleated-boucle-bench',
+    name: 'Channel-Pleated Bouclé Bench',
+    description: 'Elongated bedroom-end bench in warm cream bouclé with sculpted channel-pleated upholstery and splayed walnut tapered legs.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'ottoman-channel-bench-10',
+    parameters: {
+      ottomanStyle: 'bench-long',
+      footStyle: 'tapered-wood',
+      cushionStyle: 'channel-pleated',
+      widthMeters: 1.24,
+      depthMeters: 0.46,
+      heightMeters: 0.46,
+      legHeightMeters: 0.16,
+      lidOpenDegrees: 0,
+      hasTufting: false,
+      hasPiping: true,
+      hasServingTray: false,
+      upholsteryMaterial: 'fabric-woven',
+      upholsteryColor: '#e2dac9',
+      frameMaterial: 'wood-dark',
+      frameColor: '#5c3c27',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c6a056',
+      roughness: 0.62,
+      finish: 'matte',
+      wearRatio: 0.03,
     },
   },
 ] as const;
