@@ -115,6 +115,67 @@ describe('Prop Family: electronics.radio', () => {
       withAnt.metadata.bounds.max[1] > noAnt.metadata.bounds.max[1] + 0.2,
       'Extended whip antenna must raise upper Y bound cleanly above enclosure top',
     );
+
+    const boomboxNoEq = assertHealthyRadio({
+      radioStyle: 'boombox',
+      speakerCount: 2,
+      widthMeters: 0.54,
+      heightMeters: 0.3,
+      depthMeters: 0.16,
+      hasHandle: true,
+      hasEqualizer: false,
+    });
+    assert.ok(
+      boomboxNoEq.parts.some((p) => p.partId === 'radio-cassette-glass'),
+      'Boombox must emit smoked cassette door glass part radio-cassette-glass',
+    );
+    const boomboxEq = assertHealthyRadio({
+      radioStyle: 'boombox',
+      speakerCount: 2,
+      widthMeters: 0.54,
+      heightMeters: 0.3,
+      depthMeters: 0.16,
+      hasHandle: true,
+      hasEqualizer: true,
+    });
+    assert.ok(
+      boomboxEq.metrics.triangleCount > boomboxNoEq.metrics.triangleCount,
+      'Enabling hasEqualizer on boombox must add 5-band slider bank triangles',
+    );
+
+    const shortwaveNoEq = assertHealthyRadio({
+      radioStyle: 'shortwave-receiver',
+      speakerCount: 1,
+      widthMeters: 0.38,
+      heightMeters: 0.24,
+      depthMeters: 0.2,
+      hasHandle: false,
+      hasEqualizer: false,
+    });
+    const shortwaveEq = assertHealthyRadio({
+      radioStyle: 'shortwave-receiver',
+      speakerCount: 1,
+      widthMeters: 0.38,
+      heightMeters: 0.24,
+      depthMeters: 0.2,
+      hasHandle: false,
+      hasEqualizer: true,
+    });
+    assert.ok(
+      shortwaveEq.metrics.triangleCount > shortwaveNoEq.metrics.triangleCount,
+      'Enabling hasEqualizer on shortwave-receiver must add 5-band slider bank triangles',
+    );
+
+    const boomboxGlb = exportAssetToGlb(boomboxEq);
+    const view = new DataView(boomboxGlb.buffer, boomboxGlb.byteOffset, boomboxGlb.byteLength);
+    const jsonLen = view.getUint32(12, true);
+    const gltfJson = JSON.parse(new TextDecoder().decode(boomboxGlb.subarray(20, 20 + jsonLen))) as {
+      materials?: { alphaMode?: string }[];
+    };
+    assert.ok(
+      (gltfJson.materials ?? []).some((m) => m.alphaMode === 'BLEND'),
+      'Boombox GLB must preserve alphaMode === BLEND for smoked cassette glass',
+    );
   });
 
   it('validates and generates all 10 official radio presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
@@ -185,6 +246,15 @@ describe('Prop Family: electronics.radio', () => {
       hasHandle: true,
     });
     assert.ok(badShortwave.some((d) => d.code === 'RADIO_SHORTWAVE_CONSTRAINTS'));
+
+    const cathedralEq = validateRadioSemantics({
+      ...RADIO_DEFAULT_PARAMETERS,
+      radioStyle: 'vintage-cathedral',
+      speakerCount: 1,
+      hasHandle: false,
+      hasEqualizer: true,
+    });
+    assert.ok(cathedralEq.some((d) => d.code === 'RADIO_EQUALIZER_INCOMPATIBLE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

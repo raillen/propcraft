@@ -103,6 +103,7 @@ function createTelevisionMaterials(recipe: AssetRecipe<TelevisionParameters>): {
   readonly bezel: PartMaterialSpec;
   readonly screen: PartMaterialSpec;
   readonly accent: PartMaterialSpec;
+  readonly biasLight: PartMaterialSpec;
 } {
   const p = recipe.parameters;
   const designStyle = recipe.designStyle;
@@ -148,14 +149,21 @@ function createTelevisionMaterials(recipe: AssetRecipe<TelevisionParameters>): {
     tintSeed: bezelSeed,
   };
 
+  const accentIsMetal =
+    p.accentMaterial.startsWith('metal-') || p.accentMaterial === 'fantasy-ornate';
   const rawAccent: PartMaterialSpec = {
     preset: p.accentMaterial,
     baseColor: p.accentColor,
-    roughness: p.accentMaterial === 'metal-chrome' ? 0.14 : Math.max(0.2, p.roughness * 0.68),
-    metalness: p.accentMaterial === 'metal-chrome' ? 0.95 : 0.88,
+    roughness:
+      p.accentMaterial === 'metal-chrome'
+        ? 0.14
+        : accentIsMetal
+          ? Math.max(0.2, p.roughness * 0.68)
+          : Math.max(0.32, p.roughness),
+    metalness: p.accentMaterial === 'metal-chrome' ? 0.95 : accentIsMetal ? 0.88 : 0.0,
     textureScale: p.textureScale,
     wear: p.wearRatio * 0.5,
-    rust: p.wearRatio * 0.15,
+    rust: accentIsMetal ? p.wearRatio * 0.15 : 0.0,
     colorVariation: p.colorVariation * 0.4,
     finish: p.accentMaterial === 'metal-chrome' ? 'gloss' : p.finish,
     grainDirection: 'horizontal',
@@ -253,7 +261,31 @@ function createTelevisionMaterials(recipe: AssetRecipe<TelevisionParameters>): {
     },
   );
 
-  return { body, bezel, screen, accent };
+  const rawBiasLight: PartMaterialSpec = {
+    preset: 'display-glass',
+    baseColor: '#fef3c7',
+    roughness: 0.18,
+    metalness: 0.0,
+    textureScale: 1.0,
+    wear: 0,
+    rust: 0,
+    colorVariation: 0.01,
+    finish: 'gloss',
+    grainDirection: 'horizontal',
+    tintSeed: accentSeed,
+    screenPattern: 'solid-color',
+    emissiveIntensity: 1.15,
+  };
+
+  const biasLight = harmonizeRetroFuturistMaterial(designStyle, 'amber-glow', rawBiasLight, {
+    defaultBaseColor: '#fef3c7',
+    defaultWear: 0,
+    defaultRoughness: 0.18,
+    condition: isSteampunk ? undefined : condition,
+    slotOverride: resolveDesignSlotOverride(recipe, 'accent'),
+  });
+
+  return { body, bezel, screen, accent, biasLight };
 }
 
 export function generateTelevisionAsset(
@@ -308,11 +340,13 @@ export function generateTelevisionAsset(
   const baseClearance =
     params.mountStyle === 'wall-mount'
       ? (isFlat && params.hasSoundbar ? 0.064 : 0)
-      : params.mountStyle === 'console-legs'
-        ? Math.max(0.15, screenH * 0.36)
-        : params.mountStyle === 'pedestal'
-          ? Math.max(0.088, screenH * 0.17)
-          : Math.max(0.06, screenH * 0.115);
+      : params.mountStyle === 'tripod-easel'
+        ? Math.max(0.46, screenH * 0.72)
+        : params.mountStyle === 'console-legs'
+          ? Math.max(0.15, screenH * 0.36)
+          : params.mountStyle === 'pedestal'
+            ? Math.max(0.088, screenH * 0.17)
+            : Math.max(0.06, screenH * 0.115);
 
   const chassisBotY = baseClearance;
   const chassisTopY = chassisBotY + chassisOuterH;
@@ -454,7 +488,7 @@ export function generateTelevisionAsset(
     rearHousingZ = backBezelZ - mainD - electronicsPodD;
 
     if (lod < 2) {
-      // Rear upper ventilation louver ribs on electronics pod + VESA mounting bosses
+      // Rear upper ventilation louver ribs on electronics pod + VESA mounting bosses + recessed side HDMI I/O pocket
       const ventW = podW * 0.55;
       for (let v = 0; v < 4; v += 1) {
         bodyParts.push(
@@ -471,10 +505,56 @@ export function generateTelevisionAsset(
           ),
         );
       }
+      // Side recessed HDMI / USB connector bay on pod flank
+      accentParts.push(
+        buildUprightPanel(
+          0.006,
+          podH * 0.44,
+          Math.max(0.006, electronicsPodD * 0.58),
+          podW * 0.495,
+          podCenterY - podH * 0.06,
+          rearHousingZ + electronicsPodD * 0.16,
+          0,
+          2,
+          style,
+        ),
+      );
+      if (lod === 0) {
+        // 4 VESA M6 threaded mounting bosses on rear electronics pod
+        const vesaSpan = Math.min(0.2, podW * 0.42, podH * 0.54);
+        for (const vx of [-vesaSpan * 0.5, vesaSpan * 0.5] as const) {
+          for (const vy of [-vesaSpan * 0.36, vesaSpan * 0.36] as const) {
+            accentParts.push(
+              buildUprightPanel(0.012, 0.012, 0.004, vx, podCenterY + vy, rearHousingZ - 0.002, 0, 2, style),
+            );
+          }
+        }
+      }
       // Subtle lower chin badge & IR power LED pill on front bezel
       accentParts.push(
         buildUprightPanel(0.024, 0.005, 0.003, 0, chassisBotY + bottomBezel * 0.48, frontBezelZ, 0.001, 2, style),
       );
+      // Optional ambient bias lighting glow bar behind electronics pod
+      if (params.hasBiasLight) {
+        builder.addPart({
+          partId: 'tv-bias-light',
+          parentId: 'tv-chassis',
+          label: 'Ambient Rear Bias Glow Strip',
+          materialSlot: 'accent',
+          material: materials.biasLight,
+          mesh: buildUprightPanel(
+            Math.max(0.28, chassisOuterW * 0.62),
+            0.014,
+            0.008,
+            0,
+            chassisCenterY + chassisOuterH * 0.12,
+            backBezelZ - mainD - 0.006,
+            0.002,
+            2,
+            style,
+          ),
+        });
+      }
     }
   } else if (isConsole) {
     // 1960s Mid-Century Furniture Credenza Cabinet:
@@ -742,6 +822,25 @@ export function generateTelevisionAsset(
           );
         }
       }
+      // Rear upper CRT cooling louvers & AC cord strain-relief gland
+      for (let v = 0; v < 4; v += 1) {
+        bodyParts.push(
+          buildUprightPanel(
+            chassisOuterW * 0.32,
+            0.005,
+            0.006,
+            0,
+            chassisCenterY + chassisOuterH * 0.14 - v * 0.012,
+            backBezelZ - depth - 0.002,
+            0,
+            2,
+            style,
+          ),
+        );
+      }
+      accentParts.push(
+        buildUprightPanel(0.024, 0.024, 0.016, chassisOuterW * 0.12, chassisBotY + chassisOuterH * 0.32, backBezelZ - depth - 0.012, 0.002, 2, style),
+      );
     }
   }
 
@@ -1085,6 +1184,130 @@ export function generateTelevisionAsset(
             lod: lod === 2 ? 2 : 1,
             style,
           }),
+        );
+      }
+    }
+  } else if (params.mountStyle === 'tripod-easel') {
+    // Architectural Gallery Tripod Studio Easel strictly grounded at Y = 0
+    const legSpreadX = Math.max(0.24, Math.min(0.46, chassisOuterW * 0.36));
+    const frontLegZ = Math.max(0.18, Math.min(0.3, chassisOuterH * 0.34));
+    const rearLegZ = Math.max(0.26, Math.min(0.42, chassisOuterH * 0.48));
+    const yokeZ = rearHousingZ - 0.022;
+    const yokeY = chassisBotY + screenH * 0.24;
+    const hubTopY = baseClearance + 0.036;
+    const legTopR = 0.026;
+    const legBotR = 0.016;
+    const legLod = lod === 2 ? 2 : 1;
+
+    footMinX = -legSpreadX - 0.02;
+    footMaxX = legSpreadX + 0.02;
+    footMinZ = yokeZ - rearLegZ - 0.02;
+    footMaxZ = yokeZ + frontLegZ + 0.02;
+
+    const ptL: readonly [number, number] = [-legSpreadX, yokeZ + frontLegZ];
+    const ptR: readonly [number, number] = [legSpreadX, yokeZ + frontLegZ];
+    const ptB: readonly [number, number] = [0, yokeZ - rearLegZ];
+    const tripodEndpoints = [ptL, ptR, ptB] as const;
+    for (const [bx, bz] of tripodEndpoints) {
+      accentParts.push(
+        buildTaperedPostMesh({
+          bottomCenterX: bx,
+          bottomCenterZ: bz,
+          topCenterX: bx * 0.14,
+          topCenterZ: yokeZ + (bz - yokeZ) * 0.08,
+          yBottomMeters: 0,
+          heightMeters: hubTopY,
+          bottomWidthMeters: legBotR,
+          bottomDepthMeters: legBotR,
+          topWidthMeters: legTopR,
+          topDepthMeters: legTopR,
+          isRound: true,
+          lod: legLod,
+          style,
+        }),
+      );
+      if (lod < 2) {
+        // Metallic non-slip ferrule tip seated at Y = 0
+        bezelParts.push(
+          translateMesh(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: legBotR * 0.58 },
+                { y: 0.032, radius: legBotR * 0.68 },
+              ],
+              radialSegments: 8,
+              capBottom: true,
+              capTop: true,
+            }),
+            bx,
+            0,
+            bz,
+          ),
+        );
+      }
+    }
+
+    // Upper cast-metal tripod apex collar, central mast & rear VESA cradle bracket
+    bezelParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: 0.09,
+          depthMeters: 0.082,
+          thicknessMeters: 0.034,
+          shape: lod === 2 ? 'rectangle' : 'round',
+          bevelMeters: lod === 2 ? 0 : 0.002,
+          lod: 2,
+          style,
+          yBottomMeters: hubTopY - 0.018,
+        }),
+        0,
+        0,
+        yokeZ,
+      ),
+      buildStrutMesh({
+        start: [0, hubTopY, yokeZ],
+        end: [0, yokeY, yokeZ],
+        widthMeters: 0.036,
+        depthMeters: 0.026,
+        isRound: false,
+        lod: legLod,
+        style,
+      }),
+      buildUprightPanel(0.16, 0.11, 0.016, 0, yokeY, rearHousingZ - 0.018, 0.002, 2, style, 0.01),
+    );
+
+    // Lower triangular steel brace collar & rear leg cable management clip (LOD < 2)
+    if (lod < 2) {
+      const braceFrac = 0.36;
+      const braceY = hubTopY * braceFrac;
+      const lerpLeg = (pt: readonly [number, number]): readonly [number, number] => [
+        pt[0] * (1 - braceFrac * 0.86),
+        yokeZ + (pt[1] - yokeZ) * (1 - braceFrac * 0.92),
+      ];
+      const pL = lerpLeg(ptL);
+      const pR = lerpLeg(ptR);
+      const pB = lerpLeg(ptB);
+      const bracePairs = [
+        [pL, pR],
+        [pR, pB],
+        [pB, pL],
+      ] as const;
+      for (const [a, b] of bracePairs) {
+        bezelParts.push(
+          buildStrutMesh({
+            start: [a[0], braceY, a[1]],
+            end: [b[0], braceY, b[1]],
+            widthMeters: 0.01,
+            depthMeters: 0.01,
+            isRound: true,
+            lod: 2,
+            style,
+          }),
+        );
+      }
+      if (lod === 0) {
+        bezelParts.push(
+          buildUprightPanel(0.02, 0.024, 0.02, 0, braceY * 1.18, yokeZ - rearLegZ * 0.56, 0.001, 2, style),
         );
       }
     }

@@ -121,6 +121,36 @@ describe('Prop Family: electronics.laptop', () => {
       open.metadata.bounds.max[1] > closed.metadata.bounds.max[1] + 0.14,
       'Opening laptop lid must raise upper Y bound cleanly above closed deck',
     );
+
+    const backlitUltra = assertHealthyLaptop({
+      laptopType: 'ultrabook',
+      hasKeyboardBacklight: true,
+      hasPrivacyShutter: false,
+    });
+    assert.ok(
+      backlitUltra.parts.some((p) => p.partId === 'laptop-keyboard-backlight'),
+      'Modern laptop with hasKeyboardBacklight must emit laptop-keyboard-backlight part',
+    );
+    const shutterUltra = assertHealthyLaptop({
+      laptopType: 'ultrabook',
+      hasKeyboardBacklight: true,
+      hasPrivacyShutter: true,
+    });
+    assert.ok(
+      shutterUltra.metrics.triangleCount > backlitUltra.metrics.triangleCount,
+      'Enabling hasPrivacyShutter on modern ultrabook must add sliding webcam shutter geometry',
+    );
+    const retroPlain = assertHealthyLaptop({
+      laptopType: 'retro-chunky',
+      baseThicknessMeters: 0.032,
+      hasKeyboardBacklight: false,
+      hasStylus: false,
+      hasTouchpad: false,
+    });
+    assert.equal(
+      retroPlain.parts.some((p) => p.partId === 'laptop-keyboard-backlight'),
+      false,
+    );
   });
 
   it('validates and generates all 10 official laptop presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
@@ -201,6 +231,14 @@ describe('Prop Family: electronics.laptop', () => {
       hasStylus: true,
     });
     assert.ok(retroStylus.some((d) => d.code === 'LAPTOP_RETRO_NO_STYLUS'));
+
+    const retroBacklight = validateLaptopSemantics({
+      ...LAPTOP_DEFAULT_PARAMETERS,
+      laptopType: 'retro-chunky',
+      baseThicknessMeters: 0.032,
+      hasKeyboardBacklight: true,
+    });
+    assert.ok(retroBacklight.some((d) => d.code === 'LAPTOP_RETRO_NO_BACKLIGHT'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

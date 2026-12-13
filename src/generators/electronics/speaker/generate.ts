@@ -349,6 +349,110 @@ function buildDriverTransducer(
   };
 }
 
+function scaleMeshAxes(mesh: MeshData, sx: number, sy: number, sz: number): MeshData {
+  const positions = new Float32Array(mesh.positions.length);
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    positions[i] = (mesh.positions[i] ?? 0) * sx;
+    positions[i + 1] = (mesh.positions[i + 1] ?? 0) * sy;
+    positions[i + 2] = (mesh.positions[i + 2] ?? 0) * sz;
+  }
+  return {
+    positions,
+    normals: mesh.normals,
+    uvs: mesh.uvs,
+    indices: mesh.indices,
+  };
+}
+
+function buildTweeterWaveguideMesh(
+  cx: number,
+  cy: number,
+  zFront: number,
+  tweeterR: number,
+  waveguideStyle: SpeakerParameters['waveguideStyle'],
+  lod: AssetLod,
+  style: ArtisticStyleId,
+): MeshData | null {
+  if (lod === 2 || waveguideStyle === 'flush') {
+    return null;
+  }
+  const segs = lod === 0 ? (style === 'retro-ps1' ? 10 : 16) : 10;
+  if (waveguideStyle === 'vintage-horn') {
+    const throatParts: MeshData[] = [];
+    // Revolved sectoral vintage horn bell flare widened into wide acoustic horn
+    const hornBell = rotateMeshEulerXYZ(
+      buildRevolutionSurfaceMesh({
+        profile: [
+          { y: 0.001, radius: tweeterR * 1.48 },
+          { y: 0.005, radius: tweeterR * 1.15 },
+          { y: 0.011, radius: tweeterR * 0.72 },
+          { y: 0.015, radius: tweeterR * 0.98 },
+        ],
+        radialSegments: segs,
+        invertNormals: true,
+        capBottom: false,
+        capTop: false,
+      }),
+      Math.PI * 0.5,
+      0,
+      0,
+    );
+    throatParts.push(translateMesh(scaleMeshAxes(hornBell, 1.38, 0.92, 1), cx, cy, zFront));
+    // Outer horn lip ring + central turned acoustic phase plug
+    throatParts.push(
+      translateMesh(
+        rotateMeshEulerXYZ(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0.002, radius: tweeterR * 0.3 },
+              { y: 0.012, radius: tweeterR * 0.18 },
+              { y: 0.017, radius: tweeterR * 0.04 },
+            ],
+            radialSegments: lod === 0 ? 10 : 6,
+            capBottom: true,
+            capTop: true,
+          }),
+          Math.PI * 0.5,
+          0,
+          0,
+        ),
+        cx,
+        cy,
+        zFront,
+      ),
+    );
+    if (lod === 0) {
+      // Sectoral vertical diffraction vanes inside vintage horn mouth
+      for (const sx of [-1, 1] as const) {
+        throatParts.push(
+          buildBoxPanel(0.003, tweeterR * 1.32, 0.012, cx + sx * tweeterR * 0.56, cy, zFront + 0.008, 0, 2, 'retro-ps1'),
+        );
+      }
+    }
+    return mergeMeshes(throatParts);
+  }
+
+  // Contoured elliptical waveguide dish around tweeter dome
+  const dish = rotateMeshEulerXYZ(
+    buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0.001, radius: tweeterR * 0.88 },
+        { y: 0.004, radius: tweeterR * 1.15 },
+        { y: 0.007, radius: tweeterR * 1.38 },
+        { y: 0.008, radius: tweeterR * 1.46 },
+      ],
+      radialSegments: segs,
+      invertNormals: true,
+      capBottom: false,
+      capTop: false,
+    }),
+    Math.PI * 0.5,
+    0,
+    0,
+  );
+  return translateMesh(scaleMeshAxes(dish, 1.24, 0.96, 1), cx, cy, zFront);
+}
+
 export function generateSpeakerAsset(
   recipe: AssetRecipe<SpeakerParameters>,
 ): AssetResult<SpeakerParameters> {
@@ -660,11 +764,23 @@ export function generateSpeakerAsset(
         accentParts.push(lowerWoofer.trim);
       }
 
-      if (isStudio && lod < 2) {
-        // Sculpted elliptical tweeter waveguide collar
-        accentParts.push(
-          buildBoxPanel(tweeterR * 2.5, tweeterR * 2.0, 0.005, 0, tweeterY, driverZ - 0.001, 0, 2, 'retro-ps1'),
-        );
+      const effectiveWaveguide =
+        params.waveguideStyle !== 'flush'
+          ? params.waveguideStyle
+          : isStudio
+            ? 'elliptical-waveguide'
+            : 'flush';
+      const wgMesh = buildTweeterWaveguideMesh(
+        0,
+        tweeterY,
+        driverZ,
+        tweeterR,
+        effectiveWaveguide,
+        lod,
+        style,
+      );
+      if (wgMesh) {
+        accentParts.push(wgMesh);
       }
     } else {
       // 3-way: Woofer + Midrange + Tweeter
@@ -683,6 +799,19 @@ export function generateSpeakerAsset(
       const tweeter = buildDriverTransducer(tweetX, tweetY, driverZ, tweeterR, true, lod, style);
       baffleParts.push(woofer.cone, mid.cone, tweeter.cone);
       accentParts.push(woofer.trim, mid.trim, tweeter.trim);
+
+      const wg3Mesh = buildTweeterWaveguideMesh(
+        tweetX,
+        tweetY,
+        driverZ,
+        tweeterR,
+        params.waveguideStyle,
+        lod,
+        style,
+      );
+      if (wg3Mesh) {
+        accentParts.push(wg3Mesh);
+      }
 
       if (isVintage && lod < 2) {
         // Twin vintage L-pad attenuator dials on front face
@@ -746,37 +875,60 @@ export function generateSpeakerAsset(
       }
     }
 
-    // 5. Bass-Reflex Port (front slot on studio-monitor, rear flared tube otherwise)
+    // 4b. Subtle corner magnetic grille dowel sockets when grille is removed (LOD0)
+    if (params.grilleStyle === 'open' && lod === 0) {
+      const gx = baffleW * 0.43;
+      const gy = baffleH * 0.43;
+      for (const sx of [-1, 1] as const) {
+        for (const sy of [-1, 1] as const) {
+          accentParts.push(
+            buildBoxPanel(0.005, 0.005, 0.002, sx * gx, cabCenterY + sy * gy, driverZ + 0.0004, 0, 2, 'retro-ps1'),
+          );
+        }
+      }
+    }
+
+    // 5. Bass-Reflex Port (flared front slot on studio-monitor, revolved bell-mouth rear tube otherwise)
     if (params.hasBassPort && lod < 2) {
       if (isStudio) {
         accentParts.push(
           buildBoxPanel(baffleW * 0.64, 0.014, 0.006, 0, cabBotY + 0.022, hd + 0.001, 0, 2, 'retro-ps1'),
         );
+        if (lod === 0) {
+          // Central vertical port throat airflow vane divider
+          cabinetParts.push(
+            buildBoxPanel(0.005, 0.014, 0.007, 0, cabBotY + 0.022, hd + 0.0015, 0, 2, 'retro-ps1'),
+          );
+        }
       } else {
         const portR = Math.min(0.028, width * 0.14);
         accentParts.push(
           translateMesh(
             rotateMeshEulerXYZ(
-              buildTubularRingMesh({
-                yCenterMeters: 0,
-                majorRadiusMeters: portR,
-                tubeRadiusMeters: 0.004,
-                radialSegments: 10,
-                tubeSegments: 5,
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: portR * 0.72 },
+                  { y: 0.006, radius: portR * 0.85 },
+                  { y: 0.009, radius: portR * 1.18 },
+                  { y: 0.011, radius: portR * 1.24 },
+                ],
+                radialSegments: lod === 0 ? 12 : 8,
+                capBottom: true,
+                capTop: false,
               }),
-              Math.PI * 0.5,
+              -Math.PI * 0.5,
               0,
               0,
             ),
             0,
             cabTopY - cabH * 0.24,
-            -hd - 0.001,
+            -hd + 0.004,
           ),
         );
       }
     }
 
-    // 6. Active Power LED & Rear Terminal Binding Posts
+    // 6. Active Power LED, Amplifier Heatsinks & Rear Bi-Wire Terminal Plate
     if (params.isPoweredLit && lod < 2) {
       ledParts.push(
         buildBoxPanel(0.012, 0.004, 0.003, isStudio ? 0 : hw - 0.028, cabBotY + 0.012, hd + 0.004, 0, 2, 'retro-ps1'),
@@ -786,14 +938,38 @@ export function generateSpeakerAsset(
     if (lod < 2) {
       const plateW = Math.min(0.11, width * 0.56);
       const plateH = Math.min(0.1, cabH * 0.34);
+      const plateCenterY = cabBotY + plateH * 0.5 + 0.03;
       accentParts.push(
-        buildBoxPanel(plateW, plateH, 0.004, 0, cabBotY + plateH * 0.5 + 0.03, -hd - 0.002, 0, 2, 'retro-ps1'),
+        buildBoxPanel(plateW, plateH, 0.004, 0, plateCenterY, -hd - 0.002, 0, 2, 'retro-ps1'),
       );
-      // Twin binding post terminals
-      for (const sx of [-1, 1] as const) {
+      if (isStudio || params.isPoweredLit) {
+        // Active amplifier heatsink vertical fins + XLR/IEC AC socket
+        if (lod === 0) {
+          const finCount = 5;
+          for (let f = 0; f < finCount; f += 1) {
+            const fx = ((f / (finCount - 1)) - 0.5) * plateW * 0.76;
+            accentParts.push(
+              buildBoxPanel(0.003, plateH * 0.48, 0.009, fx, plateCenterY + plateH * 0.16, -hd - 0.005, 0, 2, 'retro-ps1'),
+            );
+          }
+        }
         accentParts.push(
-          buildBoxPanel(0.008, 0.008, 0.01, sx * plateW * 0.22, cabBotY + 0.055, -hd - 0.007, 0, 2, 'retro-ps1'),
+          buildBoxPanel(0.022, 0.014, 0.006, 0, plateCenterY - plateH * 0.26, -hd - 0.006, 0, 2, 'retro-ps1'),
         );
+      } else {
+        // Passive audiophile bi-wire 4-post terminal array + brass bridge bars
+        for (const sx of [-1, 1] as const) {
+          for (const sy of [-1, 1] as const) {
+            accentParts.push(
+              buildBoxPanel(0.008, 0.008, 0.01, sx * plateW * 0.22, plateCenterY + sy * plateH * 0.18, -hd - 0.007, 0, 2, 'retro-ps1'),
+            );
+          }
+          if (lod === 0) {
+            accentParts.push(
+              buildBoxPanel(0.0035, plateH * 0.38, 0.004, sx * plateW * 0.22, plateCenterY, -hd - 0.006, 0, 2, 'retro-ps1'),
+            );
+          }
+        }
       }
     }
   }

@@ -23,6 +23,7 @@ export type SpeakerStyle =
   | 'vintage-hi-fi';
 export type SpeakerDriverConfig = 'full-range' | '2-way' | '3-way';
 export type SpeakerGrilleStyle = 'open' | 'cloth-frame' | 'metal-mesh';
+export type SpeakerWaveguideStyle = 'flush' | 'elliptical-waveguide' | 'vintage-horn';
 
 export const SPEAKER_MIN_TOWER_HEIGHT_METERS = 0.72;
 export const SPEAKER_MAX_COMPACT_HEIGHT_METERS = 0.56;
@@ -36,6 +37,7 @@ export interface SpeakerParameters extends ParameterRecord {
   readonly heightMeters: number;
   readonly depthMeters: number;
   readonly grilleStyle: SpeakerGrilleStyle;
+  readonly waveguideStyle: SpeakerWaveguideStyle;
   readonly hasBassPort: boolean;
   readonly hasIsolationStand: boolean;
   readonly isPoweredLit: boolean;
@@ -183,6 +185,26 @@ export const SPEAKER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     randomPolicy: 'weighted',
     visibleWhen: (p) => p['speakerStyle'] !== 'portable-cylinder',
     dependencies: ['speakerStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'waveguideStyle',
+    type: 'enum',
+    label: 'Tweeter Waveguide / Horn',
+    description:
+      'High-frequency acoustic surround: flush ring mount, contoured elliptical waveguide dish, or continuous sectoral vintage horn flare.',
+    defaultValue: 'flush',
+    choices: [
+      { value: 'flush', label: 'Flush Trim Ring', weight: 2.2 },
+      { value: 'elliptical-waveguide', label: 'Elliptical Waveguide', weight: 2.8 },
+      { value: 'vintage-horn', label: 'Vintage Acoustic Horn', weight: 1.8 },
+    ],
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['driverConfig'] !== 'full-range' && p['speakerStyle'] !== 'portable-cylinder',
+    dependencies: ['speakerStyle', 'driverConfig'],
     subSeedComponent: 'details',
   },
   {
@@ -374,6 +396,7 @@ export const SPEAKER_DEFAULT_PARAMETERS: SpeakerParameters = {
   heightMeters: 0.34,
   depthMeters: 0.24,
   grilleStyle: 'open',
+  waveguideStyle: 'flush',
   hasBassPort: true,
   hasIsolationStand: true,
   isPoweredLit: true,
@@ -457,6 +480,20 @@ export function validateSpeakerSemantics(parameters: ParameterRecord): readonly 
     });
   }
 
+  if (
+    (params.driverConfig === 'full-range' || params.speakerStyle === 'portable-cylinder') &&
+    params.waveguideStyle !== 'flush'
+  ) {
+    diagnostics.push({
+      code: 'SPEAKER_WAVEGUIDE_INCOMPATIBLE',
+      severity: 'error',
+      message: `Guias de onda de tweeter e cornetas ("${params.waveguideStyle}") exigem caixa multivias ("2-way" ou "3-way") fora do formato cilíndrico portátil.`,
+      hint: 'Selecione "Flush Trim Ring" ou troque a configuração de vias para "2-Way" / "3-Way".',
+      path: 'parameters.waveguideStyle',
+      relatedPaths: ['parameters.speakerStyle', 'parameters.driverConfig', 'parameters.waveguideStyle'],
+    });
+  }
+
   return diagnostics;
 }
 
@@ -485,6 +522,7 @@ export const SPEAKER_PRESETS: readonly SpeakerPresetDefinition[] = [
       heightMeters: 0.34,
       depthMeters: 0.24,
       grilleStyle: 'open',
+      waveguideStyle: 'elliptical-waveguide',
       hasBassPort: true,
       hasIsolationStand: true,
       isPoweredLit: true,
@@ -693,6 +731,64 @@ export const SPEAKER_PRESETS: readonly SpeakerPresetDefinition[] = [
       roughness: 0.4,
       finish: 'satin',
       wearRatio: 0.16,
+    },
+  },
+  {
+    id: 'vintage-horn-oak-monitor',
+    name: 'Monitor Corneta Acústica Vintage',
+    description: '1970s golden oak two-way studio monitor featuring a turned sectoral brass acoustic horn throat with phase plug and twin binding posts.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'speaker-vintage-horn-09',
+    parameters: {
+      speakerStyle: 'vintage-hi-fi',
+      driverConfig: '2-way',
+      widthMeters: 0.34,
+      heightMeters: 0.52,
+      depthMeters: 0.28,
+      grilleStyle: 'open',
+      waveguideStyle: 'vintage-horn',
+      hasBassPort: true,
+      hasIsolationStand: true,
+      isPoweredLit: false,
+      cabinetMaterial: 'wood-light',
+      cabinetColor: '#b99364',
+      baffleMaterial: 'plastic-molded',
+      baffleColor: '#1b1f26',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c89c46',
+      roughness: 0.42,
+      finish: 'satin',
+      wearRatio: 0.06,
+    },
+  },
+  {
+    id: 'nordic-birch-bookshelf',
+    name: 'Bookshelf Nórdico Bétula & Linho',
+    description: 'Compact Scandinavian pale-birch two-way bookshelf speaker wrapped with oatmeal acoustic linen cloth and steel feet.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'speaker-nordic-birch-10',
+    parameters: {
+      speakerStyle: 'bookshelf',
+      driverConfig: '2-way',
+      widthMeters: 0.18,
+      heightMeters: 0.3,
+      depthMeters: 0.23,
+      grilleStyle: 'cloth-frame',
+      waveguideStyle: 'elliptical-waveguide',
+      hasBassPort: true,
+      hasIsolationStand: true,
+      isPoweredLit: false,
+      cabinetMaterial: 'wood-light',
+      cabinetColor: '#d2b48c',
+      baffleMaterial: 'fabric-woven',
+      baffleColor: '#ded8cc',
+      accentMaterial: 'metal-steel',
+      accentColor: '#a8b2be',
+      roughness: 0.46,
+      finish: 'matte',
+      wearRatio: 0.02,
     },
   },
 ] as const;

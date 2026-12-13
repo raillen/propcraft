@@ -43,6 +43,7 @@ export interface DesktopComputerParameters extends ParameterRecord {
   readonly heightMeters: number;
   readonly depthMeters: number;
   readonly hasGlassPanel: boolean;
+  readonly hasVerticalGpu: boolean;
   readonly fanCount: number;
   readonly hasOpticalBay: boolean;
   readonly isPoweredOn: boolean;
@@ -134,6 +135,20 @@ export const DESKTOP_COMPUTER_PARAMETER_SCHEMA: readonly ParameterDefinition[] =
     randomPolicy: 'weighted',
     visibleWhen: (p) => p['caseFormat'] !== 'retro-horizontal',
     dependencies: ['caseFormat'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasVerticalGpu',
+    type: 'bool',
+    label: 'Vertical GPU Riser Mount',
+    description: 'Rotates the dedicated graphics card onto a vertical PCIe riser bracket displaying dual axial fans through tempered glass.',
+    defaultValue: false,
+    trueWeight: 0.4,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['caseFormat'] !== 'retro-horizontal' && p['hasGlassPanel'] === true,
+    dependencies: ['caseFormat', 'hasGlassPanel'],
     subSeedComponent: 'details',
   },
   {
@@ -391,6 +406,7 @@ export const DESKTOP_COMPUTER_DEFAULT_PARAMETERS: DesktopComputerParameters = {
   heightMeters: 0.47,
   depthMeters: 0.45,
   hasGlassPanel: true,
+  hasVerticalGpu: false,
   fanCount: 3,
   hasOpticalBay: false,
   isPoweredOn: true,
@@ -511,6 +527,23 @@ export function validateDesktopComputerSemantics(parameters: ParameterRecord): r
     });
   }
 
+  if (
+    p.hasVerticalGpu === true &&
+    (caseFormat === 'retro-horizontal' ||
+      p.hasGlassPanel === false ||
+      (caseFormat === 'mini-itx' && width < 0.21))
+  ) {
+    diagnostics.push({
+      code: 'DESKTOP_VERTICAL_GPU_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasVerticalGpu',
+      relatedPaths: ['parameters.caseFormat', 'parameters.hasGlassPanel', 'parameters.widthMeters'],
+      message:
+        'A montagem vertical de GPU (riser) exige painel de vidro temperado ativo, formato vertical (não retro-horizontal) e largura >= 0,21 m em Mini-ITX.',
+      hint: 'Ative "Tempered Glass Side" e ajuste a largura (>= 0,21 m), ou desative "Vertical GPU Riser Mount".',
+    });
+  }
+
   return diagnostics;
 }
 
@@ -540,6 +573,7 @@ export const DESKTOP_COMPUTER_PRESETS: readonly DesktopComputerPresetDefinition[
       heightMeters: 0.47,
       depthMeters: 0.45,
       hasGlassPanel: true,
+      hasVerticalGpu: true,
       fanCount: 3,
       hasOpticalBay: false,
       isPoweredOn: true,
@@ -596,6 +630,7 @@ export const DESKTOP_COMPUTER_PRESETS: readonly DesktopComputerPresetDefinition[
       heightMeters: 0.48,
       depthMeters: 0.46,
       hasGlassPanel: true,
+      hasVerticalGpu: true,
       fanCount: 3,
       hasOpticalBay: false,
       isPoweredOn: true,

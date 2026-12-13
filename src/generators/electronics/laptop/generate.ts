@@ -91,6 +91,7 @@ function createLaptopMaterials(recipe: AssetRecipe<LaptopParameters>): {
   readonly keycap: PartMaterialSpec;
   readonly screen: PartMaterialSpec;
   readonly accent: PartMaterialSpec;
+  readonly backlight: PartMaterialSpec;
 } {
   const p = recipe.parameters;
   const designStyle = recipe.designStyle;
@@ -244,7 +245,32 @@ function createLaptopMaterials(recipe: AssetRecipe<LaptopParameters>): {
     slotOverride: resolveDesignSlotOverride(recipe, 'screen'),
   });
 
-  return { body, keycap, screen, accent };
+  const isGaming = p.laptopType === 'gaming';
+  const rawBacklight: PartMaterialSpec = {
+    preset: 'display-glass',
+    baseColor: isGaming ? '#0ea5e9' : '#c7d6ef',
+    roughness: 0.45,
+    metalness: 0.0,
+    textureScale: 1.0,
+    wear: 0,
+    rust: 0,
+    colorVariation: 0.01,
+    finish: 'matte',
+    screenPattern: 'solid-color',
+    emissiveIntensity: 0.44,
+    grainDirection: 'horizontal',
+    tintSeed: accentSeed,
+  };
+
+  const backlight = harmonizeRetroFuturistMaterial(designStyle, 'amber-glow', rawBacklight, {
+    defaultBaseColor: isGaming ? '#0ea5e9' : '#c7d6ef',
+    defaultWear: 0,
+    defaultRoughness: 0.45,
+    condition: isSteampunk ? undefined : condition,
+    slotOverride: resolveDesignSlotOverride(recipe, 'accent'),
+  });
+
+  return { body, keycap, screen, accent, backlight };
 }
 
 export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): AssetResult<LaptopParameters> {
@@ -488,12 +514,16 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
     );
   }
 
-  if (lod < 2) {
-    // Side USB-A / USB-C / HDMI / audio ports along left (-X) and right (+X) edges
-    const portZPositions = [hingeZ + 0.042, hingeZ + 0.064, hingeZ + 0.086] as const;
-    for (const pz of portZPositions) {
+  if (lod === 0) {
+    // Differentiated Side I/O: Left (-X) HDMI + twin USB-C/Thunderbolt; Right (+X) USB-A + SD slot / Audio jack
+    const leftPorts = [
+      { z: hingeZ + 0.042, w: 0.015, h: 0.005 },
+      { z: hingeZ + 0.064, w: 0.009, h: 0.0032 },
+      { z: hingeZ + 0.082, w: 0.009, h: 0.0032 },
+    ] as const;
+    for (const lp of leftPorts) {
       accentParts.push(
-        buildBoxPanel(0.003, 0.0045, 0.013, -halfW - 0.0005, baseBotY + baseT * 0.52, pz, 0, 2, style),
+        buildBoxPanel(0.003, lp.h, lp.w, -halfW - 0.0005, baseBotY + baseT * 0.52, lp.z, 0, 2, style),
       );
     }
     if (isRetro90s) {
@@ -509,8 +539,20 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
       );
     } else {
       accentParts.push(
-        buildBoxPanel(0.003, 0.0045, 0.013, halfW + 0.0005, baseBotY + baseT * 0.52, hingeZ + 0.052, 0, 2, style),
+        buildBoxPanel(0.003, 0.0045, 0.014, halfW + 0.0005, baseBotY + baseT * 0.52, hingeZ + 0.052, 0, 2, style),
+        buildBoxPanel(0.003, 0.0036, 0.004, halfW + 0.0005, baseBotY + baseT * 0.52, hingeZ + 0.074, 0, 2, style),
       );
+    }
+
+    // Bottom chassis cooling intake grille louver ribs at LOD0 (strictly at baseBotY = footH > 0)
+    if (!isRetro90s) {
+      const ventW = deckW * 0.46;
+      const ventZ = hingeZ + (frontDeckZ - hingeZ) * 0.28;
+      for (let v = 0; v < 4; v += 1) {
+        keycapParts.push(
+          buildBoxPanel(ventW, 0.0012, 0.004, 0, baseBotY - 0.0003, ventZ + (v - 1.5) * 0.008, 0, 2, style),
+        );
+      }
     }
   }
 
@@ -552,10 +594,48 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
   const kbdD = usableDeckD * (params.hasTouchpad ? 0.51 : 0.7);
   const kbdCenterZ = hingeZ + Math.max(0.024, usableDeckD * 0.11) + kbdD * 0.5;
 
-  // Dark keyboard well tray sitting flush on deck top
+  // Dark keyboard well tray sitting flush on deck top + recessed backlit keybed strictly beneath keycaps
   keycapParts.push(
-    buildBoxPanel(kbdW + 0.006, 0.0015, kbdD + 0.006, 0, baseTopY + 0.0004, kbdCenterZ, 0, 2, style),
+    translateMesh(
+      buildExtrudedPanelMesh({
+        shape: 'rectangle',
+        widthMeters: kbdW + 0.006,
+        depthMeters: kbdD + 0.006,
+        thicknessMeters: 0.0008,
+        bevelMeters: 0,
+        lod: 2,
+        style,
+        yBottomMeters: baseTopY + 0.0001,
+      }),
+      0,
+      0,
+      kbdCenterZ,
+    ),
   );
+  if (params.hasKeyboardBacklight && !isRetro90s && lod < 2) {
+    builder.addPart({
+      partId: 'laptop-keyboard-backlight',
+      parentId: 'laptop-keyboard',
+      label: 'Keyboard Keybed Backlight Glow',
+      materialSlot: 'accent',
+      material: materials.backlight,
+      mesh: translateMesh(
+        buildExtrudedPanelMesh({
+          shape: 'rectangle',
+          widthMeters: kbdW * 0.99,
+          depthMeters: kbdD * 0.98,
+          thicknessMeters: 0.0006,
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: baseTopY + 0.0006,
+        }),
+        0,
+        0,
+        kbdCenterZ,
+      ),
+    });
+  }
 
   // Speaker grilles & deck power button
   if (params.hasSpeakerGrilles && lod < 2) {
@@ -593,7 +673,8 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
     }
   }
 
-  const keyHeight = 0.0022;
+  const keyHeight = 0.0026;
+  const keyBaseY = baseTopY + 0.0011;
   if (lod === 0) {
     const mainW = hasNumpad ? kbdW * 0.77 : kbdW;
     const mainLeftX = -kbdW * 0.5;
@@ -623,7 +704,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
               keyHeight,
               cellD,
               mainCenterX + seg.xOff,
-              baseTopY + keyHeight * 0.5 + 0.0005,
+              keyBaseY + keyHeight * 0.5,
               kz,
               0,
               2,
@@ -643,7 +724,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
               keyHeight,
               cellD,
               kx,
-              baseTopY + keyHeight * 0.5 + 0.0005,
+              keyBaseY + keyHeight * 0.5,
               kz,
               0,
               2,
@@ -659,7 +740,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
       const tpX = mainLeftX + cellW * 6.45;
       const tpZ = kbdCenterZ - kbdD * 0.5 + cellD * 2.5 + 2 * rowGap;
       accentParts.push(
-        buildBoxPanel(0.006, 0.0036, 0.006, tpX, baseTopY + keyHeight + 0.001, tpZ, 0, 2, style),
+        buildBoxPanel(0.006, 0.0036, 0.006, tpX, keyBaseY + keyHeight + 0.001, tpZ, 0, 2, style),
       );
     }
 
@@ -679,7 +760,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
               keyHeight,
               cellD,
               kx,
-              baseTopY + keyHeight * 0.5 + 0.0005,
+              keyBaseY + keyHeight * 0.5,
               kz,
               0,
               2,
@@ -697,7 +778,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
     for (let r = 0; r < rowCount; r += 1) {
       const kz = kbdCenterZ - kbdD * 0.5 + cellD * 0.5 + r * (cellD + rowGap);
       keycapParts.push(
-        buildBoxPanel(kbdW, keyHeight, cellD, 0, baseTopY + keyHeight * 0.5 + 0.0005, kz, 0, 2, style),
+        buildBoxPanel(kbdW, keyHeight, cellD, 0, keyBaseY + keyHeight * 0.5, kz, 0, 2, style),
       );
     }
   }
@@ -711,7 +792,21 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
     const padZ = kbdFrontZ + padZoneD * 0.52;
     if (lod < 2) {
       keycapParts.push(
-        buildBoxPanel(padW + 0.004, 0.001, padD + 0.004, 0, baseTopY + 0.0001, padZ, 0, 2, style),
+        translateMesh(
+          buildExtrudedPanelMesh({
+            shape: 'rectangle',
+            widthMeters: padW + 0.004,
+            depthMeters: padD + 0.004,
+            thicknessMeters: 0.0006,
+            bevelMeters: 0,
+            lod: 2,
+            style,
+            yBottomMeters: baseTopY + 0.0001,
+          }),
+          0,
+          0,
+          padZ,
+        ),
       );
     }
     const builtPad = buildExtrudedPanelMesh({
@@ -723,7 +818,7 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
       bevelMeters: 0,
       lod: 2,
       style,
-      yBottomMeters: baseTopY + 0.0003,
+      yBottomMeters: baseTopY + 0.0006,
     });
     accentParts.push(translateMesh(builtPad, 0, 0, padZ));
 
@@ -735,6 +830,15 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
         buildBoxPanel(btnW, 0.0022, 0.008, padW * 0.25, baseTopY + 0.0008, btnZ, 0, 2, style),
       );
     }
+  }
+
+  // Biometric fingerprint reader sensor pad on right palmrest (modern laptops, LOD < 2)
+  if (!isRetro90s && lod < 2) {
+    const fpX = Math.min(halfW - 0.024, deckW * 0.31);
+    const fpZ = kbdCenterZ + kbdD * 0.5 + (frontDeckZ - (kbdCenterZ + kbdD * 0.5)) * 0.46;
+    accentParts.push(
+      buildBoxPanel(0.011, 0.0012, 0.011, fpX, baseTopY + 0.0004, fpZ, 0, 2, style),
+    );
   }
 
   // 4. Twin Machined Rear Hinge Knuckles bridging base deck and lid
@@ -889,13 +993,32 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
   );
   keycapParts.push(placeOnHinge(localBezel));
 
-  // Webcam lens bump & microphone pinholes on top bezel center (LOD0/1)
+  // Webcam lens bump, sliding physical privacy shutter & dual microphone pinholes on top bezel (LOD0/1)
   if (lod < 2) {
     accentParts.push(
       placeOnHinge(
         buildBoxPanel(0.01, 0.0045, 0.002, 0, lidH - topBezel * 0.5, lidBezelT + 0.0005, 0, 2, style),
       ),
     );
+    if (!isRetro90s) {
+      if (lod === 0) {
+        // Twin beamforming microphone pinhole bezel dots flanking webcam at close-up LOD0
+        for (const mx of [-0.014, 0.014] as const) {
+          accentParts.push(
+            placeOnHinge(
+              buildBoxPanel(0.0022, 0.0022, 0.0016, mx, lidH - topBezel * 0.5, lidBezelT + 0.0004, 0, 2, style),
+            ),
+          );
+        }
+      }
+      if (params.hasPrivacyShutter) {
+        keycapParts.push(
+          placeOnHinge(
+            buildBoxPanel(0.007, 0.0052, 0.0028, 0.003, lidH - topBezel * 0.5, lidBezelT + 0.0009, 0, 2, style),
+          ),
+        );
+      }
+    }
   }
 
   // Screen glass recessed inside bezel rails at local z = +0.0012 (facing +Z)

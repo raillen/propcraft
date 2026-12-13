@@ -44,6 +44,8 @@ export interface LaptopParameters extends ParameterRecord {
   readonly hasTouchpad: boolean;
   readonly hasSpeakerGrilles: boolean;
   readonly hasStylus: boolean;
+  readonly hasPrivacyShutter: boolean;
+  readonly hasKeyboardBacklight: boolean;
   readonly baseThicknessMeters: number;
   readonly screenState: LaptopScreenState;
   readonly screenColor: string;
@@ -207,6 +209,34 @@ export const LAPTOP_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     trueWeight: 0.55,
     group: 'details',
     affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['laptopType'] !== 'retro-chunky',
+    dependencies: ['laptopType'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasPrivacyShutter',
+    type: 'bool',
+    label: 'Webcam Privacy Shutter',
+    description: 'Adds a physical sliding webcam privacy cover and dual mic array on the upper display bezel.',
+    defaultValue: true,
+    trueWeight: 0.78,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['laptopType'] !== 'retro-chunky',
+    dependencies: ['laptopType'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasKeyboardBacklight',
+    type: 'bool',
+    label: 'Keyboard Backlight',
+    description: 'Illuminates the recessed keycap bed with subtle backlit glow (modern laptops only).',
+    defaultValue: false,
+    trueWeight: 0.48,
+    group: 'details',
+    affects: 'material',
     randomPolicy: 'weighted',
     visibleWhen: (p) => p['laptopType'] !== 'retro-chunky',
     dependencies: ['laptopType'],
@@ -410,6 +440,8 @@ export const LAPTOP_DEFAULT_PARAMETERS: LaptopParameters = {
   hasTouchpad: true,
   hasSpeakerGrilles: true,
   hasStylus: false,
+  hasPrivacyShutter: true,
+  hasKeyboardBacklight: false,
   baseThicknessMeters: 0.016,
   screenState: 'generic-ui',
   screenColor: '#18222e',
@@ -522,6 +554,17 @@ export function validateLaptopSemantics(parameters: ParameterRecord): readonly D
     });
   }
 
+  if (laptopType === 'retro-chunky' && p.hasKeyboardBacklight === true) {
+    diagnostics.push({
+      code: 'LAPTOP_RETRO_NO_BACKLIGHT',
+      severity: 'error',
+      path: 'parameters.hasKeyboardBacklight',
+      relatedPaths: ['parameters.laptopType'],
+      message: 'Notebooks retrô dos anos 90 ("retro-chunky") não possuem retroiluminação de teclado.',
+      hint: 'Desative "Keyboard Backlight" ou escolha um chassi moderno ("ultrabook", "gaming", "convertible-2in1").',
+    });
+  }
+
   return diagnostics;
 }
 
@@ -551,6 +594,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       hasTouchpad: true,
       hasSpeakerGrilles: true,
       hasStylus: false,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.016,
       screenState: 'generic-ui',
       bodyMaterial: 'metal-steel',
@@ -578,6 +623,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'compact',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: true,
       baseThicknessMeters: 0.014,
       screenState: 'generic-ui',
       bodyMaterial: 'metal-iron',
@@ -605,6 +652,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'full-numpad',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: true,
       baseThicknessMeters: 0.028,
       screenState: 'broadcast-bars',
       bodyMaterial: 'metal-iron',
@@ -632,6 +681,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'compact',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.014,
       screenState: 'off',
       bodyMaterial: 'metal-steel',
@@ -659,6 +710,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'compact',
       hasTouchpad: false,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: false,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.038,
       screenState: 'phosphor-amber',
       bodyMaterial: 'plastic-molded',
@@ -686,6 +739,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'full-numpad',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: true,
       baseThicknessMeters: 0.022,
       screenState: 'generic-ui',
       bodyMaterial: 'metal-steel',
@@ -713,6 +768,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'compact',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: false,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.032,
       screenState: 'off',
       bodyMaterial: 'plastic-molded',
@@ -740,6 +797,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       keyboardLayout: 'compact',
       hasTouchpad: true,
       hasSpeakerGrilles: true,
+      hasPrivacyShutter: false,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.036,
       screenState: 'off',
       bodyMaterial: 'wood-dark',
@@ -768,6 +827,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       hasTouchpad: true,
       hasSpeakerGrilles: true,
       hasStylus: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: false,
       baseThicknessMeters: 0.034,
       screenState: 'phosphor-amber',
       bodyMaterial: 'metal-iron',
@@ -796,6 +857,8 @@ export const LAPTOP_PRESETS: readonly LaptopPresetDefinition[] = [
       hasTouchpad: true,
       hasSpeakerGrilles: true,
       hasStylus: true,
+      hasPrivacyShutter: true,
+      hasKeyboardBacklight: true,
       baseThicknessMeters: 0.015,
       screenState: 'generic-ui',
       bodyMaterial: 'metal-steel',

@@ -119,10 +119,50 @@ describe('Prop Family: electronics.speaker', () => {
       withStand.metadata.bounds.max[1] > noStand.metadata.bounds.max[1] + 0.03,
       'Vintage tilt floor stand must lift cabinet height cleanly above Y = 0',
     );
+
+    const flushBookshelf = assertHealthySpeaker({
+      speakerStyle: 'bookshelf',
+      driverConfig: '2-way',
+      grilleStyle: 'open',
+      waveguideStyle: 'flush',
+    });
+    const ellipticalBookshelf = assertHealthySpeaker({
+      speakerStyle: 'bookshelf',
+      driverConfig: '2-way',
+      grilleStyle: 'open',
+      waveguideStyle: 'elliptical-waveguide',
+    });
+    assert.ok(
+      ellipticalBookshelf.metrics.triangleCount > flushBookshelf.metrics.triangleCount,
+      'Elliptical waveguide must add sculpted dish geometry over flush tweeter mount',
+    );
+
+    const flushVintage = assertHealthySpeaker({
+      speakerStyle: 'vintage-hi-fi',
+      driverConfig: '3-way',
+      widthMeters: 0.36,
+      heightMeters: 0.56,
+      depthMeters: 0.28,
+      grilleStyle: 'open',
+      waveguideStyle: 'flush',
+    });
+    const hornVintage = assertHealthySpeaker({
+      speakerStyle: 'vintage-hi-fi',
+      driverConfig: '3-way',
+      widthMeters: 0.36,
+      heightMeters: 0.56,
+      depthMeters: 0.28,
+      grilleStyle: 'open',
+      waveguideStyle: 'vintage-horn',
+    });
+    assert.ok(
+      hornVintage.metrics.triangleCount > flushVintage.metrics.triangleCount,
+      'Vintage horn waveguide must add sectoral horn throat and phase plug triangles',
+    );
   });
 
-  it('validates and generates all 8 official speaker presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(SPEAKER_PRESETS.length, 8);
+  it('validates and generates all 10 official speaker presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(SPEAKER_PRESETS.length, 10);
     assert.equal(SPEAKER_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of SPEAKER_PRESETS) {
@@ -179,6 +219,25 @@ describe('Prop Family: electronics.speaker', () => {
       heightMeters: 0.24,
     });
     assert.ok(shortThreeWay.some((d) => d.code === 'SPEAKER_THREE_WAY_MIN_HEIGHT'));
+
+    const fullRangeWaveguide = validateSpeakerSemantics({
+      ...SPEAKER_DEFAULT_PARAMETERS,
+      speakerStyle: 'bookshelf',
+      driverConfig: 'full-range',
+      waveguideStyle: 'elliptical-waveguide',
+    });
+    assert.ok(fullRangeWaveguide.some((d) => d.code === 'SPEAKER_WAVEGUIDE_INCOMPATIBLE'));
+
+    const portableHorn = validateSpeakerSemantics({
+      ...SPEAKER_DEFAULT_PARAMETERS,
+      speakerStyle: 'portable-cylinder',
+      driverConfig: 'full-range',
+      widthMeters: 0.11,
+      heightMeters: 0.24,
+      depthMeters: 0.11,
+      waveguideStyle: 'vintage-horn',
+    });
+    assert.ok(portableHorn.some((d) => d.code === 'SPEAKER_WAVEGUIDE_INCOMPATIBLE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

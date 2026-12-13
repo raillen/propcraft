@@ -16,7 +16,12 @@ export const TELEVISION_GENERATOR_ID = 'electronics.television';
 export const TELEVISION_GENERATOR_VERSION = 1;
 
 export type TelevisionType = 'flat-led' | 'crt-box' | 'vintage-console' | 'retro-space';
-export type TelevisionMountStyle = 'feet' | 'pedestal' | 'console-legs' | 'wall-mount';
+export type TelevisionMountStyle =
+  | 'feet'
+  | 'pedestal'
+  | 'console-legs'
+  | 'wall-mount'
+  | 'tripod-easel';
 export type TelevisionScreenState =
   | 'off'
   | 'broadcast-bars'
@@ -37,6 +42,7 @@ export interface TelevisionParameters extends ParameterRecord {
   readonly bodyDepthMeters: number;
   readonly hasAntenna: boolean;
   readonly hasSoundbar: boolean;
+  readonly hasBiasLight: boolean;
   readonly screenState: TelevisionScreenState;
   readonly screenColor: string;
   readonly bodyMaterial: MaterialPresetId;
@@ -93,6 +99,8 @@ const ACCENT_MATERIAL_CHOICES = [
   { value: 'metal-chrome', label: 'Polished Chrome', weight: 2.4 },
   { value: 'fantasy-ornate', label: 'Aged Brass', weight: 2.0 },
   { value: 'metal-iron', label: 'Matte Black Metal', weight: 2.0 },
+  { value: 'wood-dark', label: 'Walnut Tripod / Trim', weight: 1.0 },
+  { value: 'wood-light', label: 'Oak Tripod / Trim', weight: 0.8 },
 ] as const;
 
 const FINISH_CHOICES = [
@@ -124,13 +132,15 @@ export const TELEVISION_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     key: 'mountStyle',
     type: 'enum',
     label: 'Mount / Base Style',
-    description: 'Mounting: lateral V-feet, center pedestal, slanted console legs, or VESA wall bracket.',
+    description:
+      'Mounting: lateral V-feet, center pedestal, slanted console legs, VESA wall bracket, or gallery tripod easel.',
     defaultValue: 'feet',
     choices: [
       { value: 'feet', label: 'Twin V-Feet', weight: 2.8 },
       { value: 'pedestal', label: 'Center Pedestal', weight: 2.6 },
       { value: 'console-legs', label: 'Tapered Console Legs', weight: 1.8 },
       { value: 'wall-mount', label: 'Wall Mount (VESA)', weight: 1.8 },
+      { value: 'tripod-easel', label: 'Studio Tripod Easel', weight: 1.4 },
     ],
     group: 'structure',
     affects: 'geometry',
@@ -206,6 +216,20 @@ export const TELEVISION_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     description: 'Adds a front speaker bar under the screen.',
     defaultValue: false,
     trueWeight: 0.4,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['tvType'] === 'flat-led',
+    dependencies: ['tvType'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasBiasLight',
+    type: 'bool',
+    label: 'Rear Bias Backlight',
+    description: 'Adds a recessed ambient LED glow bar behind flat-panel Smart TVs.',
+    defaultValue: false,
+    trueWeight: 0.35,
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
@@ -395,6 +419,7 @@ export const TELEVISION_DEFAULT_PARAMETERS: TelevisionParameters = {
   bodyDepthMeters: 0.05,
   hasAntenna: false,
   hasSoundbar: false,
+  hasBiasLight: false,
   screenState: 'broadcast-bars',
   screenColor: '#16202c',
   bodyMaterial: 'plastic-molded',
@@ -431,6 +456,17 @@ export function validateTelevisionSemantics(parameters: ParameterRecord): readon
       relatedPaths: ['parameters.tvType'],
       message: `O suporte de parede (VESA) não é compatível com televisores CRT profundos ("${tvType}").`,
       hint: 'Escolha "Twin V-Feet", "Center Pedestal" ou "Tapered Console Legs", ou troque para "Flat Smart TV".',
+    });
+  }
+
+  if (isCrt && mountStyle === 'tripod-easel') {
+    diagnostics.push({
+      code: 'TELEVISION_EASEL_FLAT_ONLY',
+      severity: 'error',
+      path: 'parameters.mountStyle',
+      relatedPaths: ['parameters.tvType'],
+      message: `O cavalete tripé de galeria ("tripod-easel") suporta apenas painéis planos LED/OLED, não gabinetes CRT ("${tvType}").`,
+      hint: 'Troque para "Flat Smart TV (16:9)" ou escolha "Center Pedestal" / "Tapered Console Legs".',
     });
   }
 
@@ -706,6 +742,62 @@ export const TELEVISION_PRESETS: readonly TelevisionPresetDefinition[] = [
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.2,
+    },
+  },
+  {
+    id: 'gallery-easel-oled-55',
+    name: 'TV Galeria 55" Cavalete',
+    description: '55-inch architectural gallery OLED display mounted on a splayed walnut tripod easel with rear ambient bias lighting.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'television-gallery-easel-09',
+    parameters: {
+      tvType: 'flat-led',
+      mountStyle: 'tripod-easel',
+      diagonalInches: 55,
+      bezelMeters: 0.008,
+      bodyDepthMeters: 0.03,
+      hasAntenna: false,
+      hasSoundbar: false,
+      hasBiasLight: true,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#1a1e24',
+      bezelMaterial: 'metal-iron',
+      bezelColor: '#12151a',
+      accentMaterial: 'wood-dark',
+      accentColor: '#6b4228',
+      roughness: 0.34,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'crt-studio-monitor-21',
+    name: 'Monitor TV CRT Estúdio 21"',
+    description: 'Broadcast studio 4:3 CRT reference monitor in matte gunmetal steel enclosure with calibrated color bars.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'television-crt-studio-10',
+    parameters: {
+      tvType: 'crt-box',
+      mountStyle: 'feet',
+      diagonalInches: 21,
+      bezelMeters: 0.034,
+      bodyDepthMeters: 0.38,
+      hasAntenna: false,
+      hasSoundbar: false,
+      hasBiasLight: false,
+      screenState: 'broadcast-bars',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#2d333b',
+      bezelMaterial: 'metal-iron',
+      bezelColor: '#1c2026',
+      accentMaterial: 'metal-steel',
+      accentColor: '#a6b0bc',
+      roughness: 0.4,
+      finish: 'matte',
+      wearRatio: 0.12,
     },
   },
 ] as const;

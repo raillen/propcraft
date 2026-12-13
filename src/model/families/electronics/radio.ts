@@ -39,6 +39,7 @@ export interface RadioParameters extends ParameterRecord {
   readonly hasAntenna: boolean;
   readonly antennaLengthMeters: number;
   readonly grilleStyle: RadioGrilleStyle;
+  readonly hasEqualizer: boolean;
   readonly isDialLit: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -228,6 +229,21 @@ export const RADIO_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasEqualizer',
+    type: 'bool',
+    label: 'Graphic Equalizer Bank',
+    description: 'Adds a 5-band tactile EQ slider bank to boomboxes and shortwave receivers.',
+    defaultValue: false,
+    trueWeight: 0.6,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['radioStyle'] === 'boombox' || p['radioStyle'] === 'shortwave-receiver',
+    dependencies: ['radioStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'isDialLit',
     type: 'bool',
     label: 'Illuminated Tuning Dial',
@@ -391,6 +407,7 @@ export const RADIO_DEFAULT_PARAMETERS: RadioParameters = {
   hasAntenna: false,
   antennaLengthMeters: 0.28,
   grilleStyle: 'cloth-frame',
+  hasEqualizer: false,
   isDialLit: true,
   bodyMaterial: 'wood-dark',
   bodyColor: '#5a3822',
@@ -486,6 +503,17 @@ export function validateRadioSemantics(parameters: ParameterRecord): readonly Di
     });
   }
 
+  if (radioStyle === 'vintage-cathedral' && p.hasEqualizer === true) {
+    diagnostics.push({
+      code: 'RADIO_EQUALIZER_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasEqualizer',
+      relatedPaths: ['parameters.radioStyle'],
+      message: 'Rádios catedral da década de 1930 ("vintage-cathedral") não possuem equalizador gráfico deslizante.',
+      hint: 'Desative "Graphic Equalizer Bank" ou troque para "Stereo Boombox (1980s)" / "Shortwave Receiver".',
+    });
+  }
+
   return diagnostics;
 }
 
@@ -573,6 +601,7 @@ export const RADIO_PRESETS: readonly RadioPresetDefinition[] = [
       hasAntenna: true,
       antennaLengthMeters: 0.28,
       grilleStyle: 'perforated',
+      hasEqualizer: true,
       isDialLit: true,
       bodyMaterial: 'plastic-molded',
       bodyColor: '#c74828',
@@ -602,6 +631,7 @@ export const RADIO_PRESETS: readonly RadioPresetDefinition[] = [
       hasAntenna: true,
       antennaLengthMeters: 0.36,
       grilleStyle: 'perforated',
+      hasEqualizer: true,
       isDialLit: true,
       bodyMaterial: 'plastic-molded',
       bodyColor: '#aeb6c0',

@@ -61,6 +61,7 @@ function createRadioMaterials(recipe: AssetRecipe<RadioParameters>): {
   readonly grille: PartMaterialSpec;
   readonly accent: PartMaterialSpec;
   readonly dial: PartMaterialSpec;
+  readonly cassetteGlass: PartMaterialSpec;
 } {
   const p = recipe.parameters;
   const designStyle = recipe.designStyle;
@@ -196,7 +197,32 @@ function createRadioMaterials(recipe: AssetRecipe<RadioParameters>): {
     slotOverride: resolveDesignSlotOverride(recipe, 'dial'),
   });
 
-  return { body, grille, accent, dial };
+  const rawCassetteGlass: PartMaterialSpec = {
+    preset: 'glass-clear',
+    baseColor: '#8ea3b8',
+    roughness: 0.08,
+    metalness: 0.0,
+    textureScale: 1.0,
+    wear: p.wearRatio * 0.15,
+    rust: 0,
+    colorVariation: 0.01,
+    finish: 'gloss',
+    opacity: 0.34,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.08,
+    grainDirection: 'horizontal',
+    tintSeed: dialSeed,
+  };
+
+  const cassetteGlass = harmonizeRetroFuturistMaterial(designStyle, 'aqua-glass', rawCassetteGlass, {
+    defaultBaseColor: '#8ea3b8',
+    defaultWear: 0,
+    defaultRoughness: 0.08,
+    condition,
+    slotOverride: resolveDesignSlotOverride(recipe, 'glass'),
+  });
+
+  return { body, grille, accent, dial, cassetteGlass };
 }
 
 /**
@@ -528,6 +554,7 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
   const grilleParts: MeshData[] = [];
   const accentParts: MeshData[] = [];
   const dialParts: MeshData[] = [];
+  const glassParts: MeshData[] = [];
 
   // 1. Resting Feet / Mid-Century Splayed Legs strictly grounded at Y = 0..footH
   const footInsetX = Math.max(0.02, hw - 0.026);
@@ -704,13 +731,13 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
 
     const centerW = Math.max(0.08, (spkX - spkR) * 1.55);
     const dialW = Math.min(centerW, width * 0.26);
-    const dialY = bodyTopY - bodyH * 0.18;
-    accentParts.push(buildBoxPanel(dialW + 0.008, 0.024, 0.005, 0, dialY, hd + 0.001, 0, 2, style));
-    dialParts.push(buildBoxPanel(dialW, 0.018, 0.003, 0, dialY, hd + 0.0035, 0, 2, style));
+    const dialY = bodyTopY - bodyH * 0.145;
+    accentParts.push(buildBoxPanel(dialW + 0.008, 0.022, 0.005, 0, dialY, hd + 0.001, 0, 2, style));
+    dialParts.push(buildBoxPanel(dialW, 0.016, 0.003, 0, dialY, hd + 0.0035, 0, 2, style));
 
-    // Recessed cassette deck tray + twin spoked tape reels + VU meter + piano transport keys
-    const deckH = bodyH * 0.34;
-    const deckY = bodyBotY + bodyH * 0.44;
+    // Recessed cassette deck tray + twin spoked tape reels + smoked glass cover + VU meter + piano transport keys
+    const deckH = bodyH * 0.29;
+    const deckY = bodyBotY + bodyH * 0.4;
     accentParts.push(buildBoxPanel(dialW * 0.92, deckH, 0.006, 0, deckY, hd + 0.001, 0, 2, style));
     if (lod < 2) {
       // Twin tape reels inside cassette deck
@@ -720,8 +747,8 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
             rotateMeshEulerXYZ(
               buildTubularRingMesh({
                 yCenterMeters: 0,
-                majorRadiusMeters: 0.011,
-                tubeRadiusMeters: 0.0025,
+                majorRadiusMeters: 0.01,
+                tubeRadiusMeters: 0.0024,
                 radialSegments: 10,
                 tubeSegments: 6,
               }),
@@ -731,16 +758,20 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
             ),
             sx * dialW * 0.22,
             deckY,
-            hd + 0.005,
+            hd + 0.0048,
           ),
         );
       }
+      // Smoked translucent cassette deck window door
+      glassParts.push(
+        buildBoxPanel(dialW * 0.84, deckH * 0.84, 0.0025, 0, deckY, hd + 0.0075, 0, 2, style),
+      );
       // Illuminated VU meter bar + 5 stepped piano transport levers
-      dialParts.push(buildBoxPanel(dialW * 0.56, 0.009, 0.003, 0, bodyBotY + bodyH * 0.68, hd + 0.0035, 0, 2, style));
+      dialParts.push(buildBoxPanel(dialW * 0.56, 0.008, 0.003, 0, bodyBotY + bodyH * 0.6, hd + 0.0035, 0, 2, style));
       for (let k = 0; k < 5; k += 1) {
         const kx = -dialW * 0.36 + k * (dialW * 0.18);
         accentParts.push(
-          buildBoxPanel(dialW * 0.13, 0.012, 0.01, kx, bodyBotY + bodyH * 0.18, hd + 0.004, 0, 2, style),
+          buildBoxPanel(dialW * 0.13, 0.012, 0.01, kx, bodyBotY + bodyH * 0.175, hd + 0.004, 0, 2, style),
         );
       }
       accentParts.push(buildRadioKnob(hw * 0.34, dialY, hd, 0.012, 0.014, lod, style));
@@ -910,6 +941,43 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
     }
   }
 
+  // Optional 5-Band Graphic Equalizer Slider Bank + Rear Battery/AC Detail
+  if (params.hasEqualizer && !isCathedral && lod < 2) {
+    const eqSeed = deriveSubSeedInt(recipe.seed, RADIO_GENERATOR_ID, RADIO_GENERATOR_VERSION, 'equalizer');
+    const eqX = isBoombox ? 0 : isShortwave ? hw * 0.38 : isMidcentury ? hw * 0.38 : hw * 0.44;
+    const eqY = isBoombox
+      ? bodyBotY + bodyH * 0.715
+      : isShortwave
+        ? bodyBotY + bodyH * 0.5
+        : bodyBotY + bodyH * 0.16;
+    const eqW = Math.min(0.088, width * (isBoombox ? 0.18 : 0.24));
+    const eqH = Math.min(0.03, bodyH * 0.12);
+    accentParts.push(
+      buildBoxPanel(eqW, eqH, 0.004, eqX, eqY, hd + 0.001, 0, 2, style),
+    );
+    for (let b = 0; b < 5; b += 1) {
+      const bx = eqX + ((b - 2) / 4) * eqW * 0.72;
+      const hashByte = ((eqSeed >> (b * 5)) & 0x1f) / 31;
+      const sliderY = eqY + (hashByte - 0.5) * eqH * 0.56;
+      bodyParts.push(
+        buildBoxPanel(0.0022, eqH * 0.74, 0.002, bx, eqY, hd + 0.0032, 0, 2, style),
+      );
+      accentParts.push(
+        buildBoxPanel(0.007, 0.0045, 0.006, bx, sliderY, hd + 0.005, 0, 2, style),
+      );
+    }
+  }
+
+  if (!isCathedral && lod < 2) {
+    // Rear battery hatch plate & recessed AC figure-8 power socket
+    bodyParts.push(
+      buildUprightPanel(width * 0.34, bodyH * 0.32, 0.003, -hw * 0.22, bodyBotY + bodyH * 0.36, -hd - 0.0015, 0, 2, style),
+    );
+    accentParts.push(
+      buildUprightPanel(0.022, 0.014, 0.004, hw * 0.32, bodyBotY + bodyH * 0.26, -hd - 0.002, 0, 2, style),
+    );
+  }
+
   // 4. Optional Carrying Handle (bail loop on portable / boombox with cast clevis hinge lugs)
   if (params.hasHandle && (params.radioStyle === 'transistor-portable' || isBoombox)) {
     const handleSpan = width * (isBoombox ? 0.68 : 0.74);
@@ -962,6 +1030,31 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
     const tipZ = baseAntZ - antLen * 0.06;
 
     accentParts.push(buildBoxPanel(0.012, 0.014, 0.012, baseAntX, baseAntY + 0.004, baseAntZ, 0, 2, style));
+
+    if (lod < 2) {
+      // Turned swivel knuckle collar at whip antenna root
+      accentParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: -0.006, radius: 0.005 },
+                { y: 0.006, radius: 0.005 },
+              ],
+              radialSegments: 6,
+              capBottom: true,
+              capTop: true,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          ),
+          baseAntX,
+          baseAntY + 0.011,
+          baseAntZ,
+        ),
+      );
+    }
 
     if (lod === 2) {
       accentParts.push(
@@ -1211,6 +1304,17 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
       materialSlot: 'accent',
       material: materials.accent,
       mesh: mergeMeshes(accentParts),
+    });
+  }
+
+  if (glassParts.length > 0) {
+    builder.addPart({
+      partId: 'radio-cassette-glass',
+      parentId: 'radio-enclosure',
+      label: 'Cassette Deck Smoked Glass Door',
+      materialSlot: 'glass',
+      material: materials.cassetteGlass,
+      mesh: mergeMeshes(glassParts),
     });
   }
 

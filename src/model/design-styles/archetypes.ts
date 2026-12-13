@@ -883,7 +883,7 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       id: 'flat-led',
       familyId: 'electronics.television',
       label: 'Smart TV plana 16:9',
-      description: 'Painel fino contemporâneo com pés laterais, pedestal ou suporte VESA.',
+      description: 'Painel fino contemporâneo com pés laterais, pedestal, cavalete tripé de galeria ou suporte VESA.',
       parameterSync: { tvType: 'flat-led' },
     },
     {
@@ -1001,7 +1001,7 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       id: 'boombox',
       familyId: 'electronics.radio',
       label: 'Boombox estéreo anos 80',
-      description: 'Rádio estéreo largo com dois woofers, deck de cassete com carretéis e alça tubular.',
+      description: 'Rádio estéreo largo com dois woofers, visor fumê do cassete, equalizador opcional e alça tubular.',
       parameterSync: { radioStyle: 'boombox' },
     },
     {
@@ -1126,7 +1126,7 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       id: 'vintage-hi-fi',
       familyId: 'electronics.speaker',
       label: 'Monitor Vintage Anos 70',
-      description: 'Gabinete largo em nogueira de 3 vias com atenuadores frontais e suporte inclinado.',
+      description: 'Gabinete largo em nogueira ou carvalho com corneta acústica opcional, atenuadores e suporte inclinado.',
       parameterSync: { speakerStyle: 'vintage-hi-fi', driverConfig: '3-way', widthMeters: 0.36, heightMeters: 0.56 },
     },
   ],

@@ -105,6 +105,30 @@ describe('Prop Family: electronics.desktop-computer', () => {
         }
       }
     }
+
+    for (const caseFormat of ['mid-tower', 'panoramic-cube'] as const) {
+      const horizontal = assertHealthyDesktop({
+        caseFormat,
+        widthMeters: caseFormat === 'panoramic-cube' ? 0.29 : 0.22,
+        heightMeters: 0.46,
+        depthMeters: 0.45,
+        hasGlassPanel: true,
+        hasVerticalGpu: false,
+      });
+      const vertical = assertHealthyDesktop({
+        caseFormat,
+        widthMeters: caseFormat === 'panoramic-cube' ? 0.29 : 0.22,
+        heightMeters: 0.46,
+        depthMeters: 0.45,
+        hasGlassPanel: true,
+        hasVerticalGpu: true,
+      });
+      assert.ok(vertical.metrics.triangleCount <= 12000);
+      assert.ok(
+        vertical.metrics.triangleCount !== horizontal.metrics.triangleCount,
+        `Vertical GPU riser on ${caseFormat} must alter internal hardware geometry`,
+      );
+    }
   });
 
   it('validates and generates all 10 official desktop presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
@@ -204,6 +228,36 @@ describe('Prop Family: electronics.desktop-computer', () => {
       widthMeters: 0.36,
     });
     assert.ok(badWorkstation.some((d) => d.code === 'DESKTOP_WORKSTATION_PROPORTIONS'));
+
+    const narrowVerticalGpu = validateDesktopComputerSemantics({
+      ...DESKTOP_COMPUTER_DEFAULT_PARAMETERS,
+      caseFormat: 'mini-itx',
+      widthMeters: 0.19,
+      heightMeters: 0.32,
+      depthMeters: 0.35,
+      hasGlassPanel: true,
+      hasVerticalGpu: true,
+    });
+    assert.ok(narrowVerticalGpu.some((d) => d.code === 'DESKTOP_VERTICAL_GPU_INCOMPATIBLE'));
+
+    const retroVerticalGpu = validateDesktopComputerSemantics({
+      ...DESKTOP_COMPUTER_DEFAULT_PARAMETERS,
+      caseFormat: 'retro-horizontal',
+      widthMeters: 0.44,
+      heightMeters: 0.16,
+      hasGlassPanel: false,
+      hasVerticalGpu: true,
+    });
+    assert.ok(retroVerticalGpu.some((d) => d.code === 'DESKTOP_VERTICAL_GPU_INCOMPATIBLE'));
+
+    const solidSideVerticalGpu = validateDesktopComputerSemantics({
+      ...DESKTOP_COMPUTER_DEFAULT_PARAMETERS,
+      caseFormat: 'mid-tower',
+      widthMeters: 0.23,
+      hasGlassPanel: false,
+      hasVerticalGpu: true,
+    });
+    assert.ok(solidSideVerticalGpu.some((d) => d.code === 'DESKTOP_VERTICAL_GPU_INCOMPATIBLE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within medium budgets', () => {

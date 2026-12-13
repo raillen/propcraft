@@ -70,6 +70,7 @@ import {
   SPEAKER_MIN_TOWER_HEIGHT_METERS,
   type SpeakerDriverConfig,
   type SpeakerStyle,
+  type SpeakerWaveguideStyle,
 } from '../../model/families/electronics/speaker';
 import {
   SMARTPHONE_MAX_FEATURE_SCREEN_INCHES,
@@ -639,7 +640,7 @@ export function repairTelevisionCandidate(
   const diag = typeof candidate['diagonalInches'] === 'number' ? Math.round(candidate['diagonalInches']) : 50;
   const depth = typeof candidate['bodyDepthMeters'] === 'number' ? candidate['bodyDepthMeters'] : 0.05;
 
-  if (isCrt && candidate['mountStyle'] === 'wall-mount') {
+  if (isCrt && (candidate['mountStyle'] === 'wall-mount' || candidate['mountStyle'] === 'tripod-easel')) {
     if (!lockedSet.has('mountStyle')) {
       candidate['mountStyle'] = tvType === 'vintage-console' ? 'console-legs' : 'pedestal';
     } else if (!lockedSet.has('tvType')) {
@@ -658,6 +659,9 @@ export function repairTelevisionCandidate(
     }
     if (!lockedSet.has('hasSoundbar')) {
       candidate['hasSoundbar'] = false;
+    }
+    if (!lockedSet.has('hasBiasLight')) {
+      candidate['hasBiasLight'] = false;
     }
   } else {
     if (diag < TELEVISION_MIN_FLAT_DIAGONAL_INCHES && !lockedSet.has('diagonalInches')) {
@@ -705,6 +709,19 @@ export function repairLaptopCandidate(
       laptopType = 'convertible-2in1';
       candidate['laptopType'] = laptopType;
     }
+  }
+
+  if (laptopType === 'retro-chunky' && candidate['hasKeyboardBacklight'] === true) {
+    if (!lockedSet.has('hasKeyboardBacklight')) {
+      candidate['hasKeyboardBacklight'] = false;
+    } else if (!lockedSet.has('laptopType')) {
+      laptopType = thickness >= LAPTOP_MIN_RUGGED_THICKNESS_METERS ? 'rugged-field' : 'ultrabook';
+      candidate['laptopType'] = laptopType;
+    }
+  }
+
+  if (laptopType === 'retro-chunky' && !lockedSet.has('hasPrivacyShutter')) {
+    candidate['hasPrivacyShutter'] = false;
   }
 
   if (laptopType === 'gaming' && diag < LAPTOP_MIN_GAMING_DIAGONAL_INCHES) {
@@ -763,13 +780,22 @@ export function repairDesktopComputerCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const caseFormat: DesktopCaseFormat =
+  let caseFormat: DesktopCaseFormat =
     candidate['caseFormat'] === 'mini-itx' ||
     candidate['caseFormat'] === 'retro-horizontal' ||
     candidate['caseFormat'] === 'panoramic-cube' ||
     candidate['caseFormat'] === 'workstation-pro'
       ? candidate['caseFormat']
       : 'mid-tower';
+
+  if (caseFormat === 'retro-horizontal' && candidate['hasVerticalGpu'] === true) {
+    if (!lockedSet.has('hasVerticalGpu')) {
+      candidate['hasVerticalGpu'] = false;
+    } else if (!lockedSet.has('caseFormat')) {
+      caseFormat = 'mid-tower';
+      candidate['caseFormat'] = caseFormat;
+    }
+  }
 
   if (caseFormat === 'retro-horizontal') {
     if (!lockedSet.has('hasGlassPanel')) {
@@ -801,7 +827,7 @@ export function repairDesktopComputerCandidate(
     }
     const curW = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.19;
     if (!lockedSet.has('widthMeters') && curW > 0.28) {
-      candidate['widthMeters'] = 0.2;
+      candidate['widthMeters'] = 0.21;
     }
     const curFans = typeof candidate['fanCount'] === 'number' ? candidate['fanCount'] : 2;
     if (!lockedSet.has('fanCount') && curFans > DESKTOP_MAX_ITX_FANS) {
@@ -838,19 +864,46 @@ export function repairDesktopComputerCandidate(
       candidate['widthMeters'] = 0.23;
     }
   }
+
+  if (candidate['hasVerticalGpu'] === true) {
+    if (caseFormat !== 'retro-horizontal' && candidate['hasGlassPanel'] === false) {
+      if (!lockedSet.has('hasGlassPanel')) {
+        candidate['hasGlassPanel'] = true;
+      } else if (!lockedSet.has('hasVerticalGpu')) {
+        candidate['hasVerticalGpu'] = false;
+      }
+    }
+    const finalW = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.22;
+    if (caseFormat === 'mini-itx' && finalW < 0.21) {
+      if (!lockedSet.has('widthMeters')) {
+        candidate['widthMeters'] = 0.21;
+      } else if (!lockedSet.has('hasVerticalGpu')) {
+        candidate['hasVerticalGpu'] = false;
+      }
+    }
+  }
 }
 
 export function repairRadioCandidate(
   candidate: Record<string, ParameterValue>,
   lockedSet: ReadonlySet<string>,
 ): void {
-  const radioStyle: RadioStyle =
+  let radioStyle: RadioStyle =
     candidate['radioStyle'] === 'transistor-portable' ||
     candidate['radioStyle'] === 'boombox' ||
     candidate['radioStyle'] === 'midcentury-tabletop' ||
     candidate['radioStyle'] === 'shortwave-receiver'
       ? candidate['radioStyle']
       : 'vintage-cathedral';
+
+  if (radioStyle === 'vintage-cathedral' && candidate['hasEqualizer'] === true) {
+    if (!lockedSet.has('hasEqualizer')) {
+      candidate['hasEqualizer'] = false;
+    } else if (!lockedSet.has('radioStyle')) {
+      radioStyle = candidate['speakerCount'] === 2 ? 'boombox' : 'shortwave-receiver';
+      candidate['radioStyle'] = radioStyle;
+    }
+  }
 
   if (radioStyle === 'boombox') {
     if (!lockedSet.has('speakerCount')) {
@@ -1107,6 +1160,29 @@ export function repairSpeakerCandidate(
       height = 0.44;
       candidate['heightMeters'] = height;
     } else if (!lockedSet.has('driverConfig')) {
+      driverConfig = '2-way';
+      candidate['driverConfig'] = driverConfig;
+    }
+  }
+
+  const waveguideStyle: SpeakerWaveguideStyle =
+    candidate['waveguideStyle'] === 'elliptical-waveguide' ||
+    candidate['waveguideStyle'] === 'vintage-horn'
+      ? candidate['waveguideStyle']
+      : 'flush';
+
+  if (
+    (driverConfig === 'full-range' || speakerStyle === 'portable-cylinder') &&
+    waveguideStyle !== 'flush'
+  ) {
+    if (!lockedSet.has('waveguideStyle')) {
+      candidate['waveguideStyle'] = 'flush';
+    } else if (speakerStyle !== 'portable-cylinder' && !lockedSet.has('driverConfig')) {
+      driverConfig = '2-way';
+      candidate['driverConfig'] = driverConfig;
+    } else if (!lockedSet.has('speakerStyle') && !lockedSet.has('driverConfig')) {
+      speakerStyle = height >= SPEAKER_MIN_TOWER_HEIGHT_METERS ? 'floorstanding-tower' : 'bookshelf';
+      candidate['speakerStyle'] = speakerStyle;
       driverConfig = '2-way';
       candidate['driverConfig'] = driverConfig;
     }

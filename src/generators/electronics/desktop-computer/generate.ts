@@ -580,6 +580,13 @@ export function generateDesktopComputerAsset(
       accentParts.push(
         buildBoxPanel(0.008, 0.022, moboD * 0.34, moboX - 0.007, moboCenterY - moboH * 0.06, moboCenterZ - moboD * 0.05, 0, 2, style),
       );
+      // 2 vertical rubberized oval cable routing grommets along motherboard tray edge
+      const grommetZ = moboCenterZ + moboD * 0.52;
+      for (const gy of [moboCenterY + moboH * 0.22, moboCenterY - moboH * 0.14] as const) {
+        accentParts.push(
+          buildBoxPanel(0.005, 0.042, 0.022, moboX - 0.001, gy, grommetZ, 0.002, 2, style),
+        );
+      }
       // Curved 24-pin ATX braided power cable
       const atxStartZ = moboCenterZ + moboD * 0.34;
       const atxEndZ = moboCenterZ + moboD * 0.48;
@@ -736,29 +743,83 @@ export function generateDesktopComputerAsset(
       }
     }
 
-    // Multi-part Dedicated Graphics Card (GPU) with backplate, dual fan shroud, LED stripe & PCIe cable
+    // Multi-part Dedicated Graphics Card (Horizontal or Vertical Riser Mount with Twin Axial Fans)
     const gpuLenZ = Math.min(innerD * 0.7, moboD * 1.06);
     const gpuW = Math.min(Math.max(0.065, moboX - (-hw) - 0.03), 0.115);
     const gpuY = moboCenterY - moboH * 0.22;
     const gpuZ = -hd + wallT + gpuLenZ * 0.5 + 0.015;
-    // GPU shroud body + metallic top backplate
-    bodyParts.push(buildBoxPanel(gpuW, 0.032, gpuLenZ, moboX - gpuW * 0.5, gpuY, gpuZ, 0.002, 2, style));
-    accentParts.push(buildBoxPanel(gpuW + 0.002, 0.005, gpuLenZ, moboX - gpuW * 0.5, gpuY + 0.018, gpuZ, 0, 2, style));
-    if (params.isPoweredOn) {
-      ledParts.push(
-        buildBoxPanel(0.004, 0.006, gpuLenZ * 0.42, moboX - gpuW - 0.001, gpuY + 0.004, gpuZ, 0, 2, style),
+    const useVerticalGpu = params.hasVerticalGpu && width >= 0.21;
+
+    if (useVerticalGpu) {
+      const cardThickX = 0.036;
+      const cardTallY = Math.min(0.112, Math.max(0.072, innerH * 0.28));
+      const cardX = Math.max(-hw + wallT + cardThickX * 0.5 + 0.022, moboX - 0.072);
+      const cardCenterY = Math.max(psuTopY + cardTallY * 0.5 + 0.012, gpuY);
+      // Vertical steel PCIe riser bracket anchored to PSU deck + main card shroud + backplate
+      accentParts.push(
+        buildBoxPanel(0.044, cardCenterY - psuTopY + 0.006, gpuLenZ * 0.52, cardX + 0.008, (cardCenterY + psuTopY) * 0.5, gpuZ, 0.001, 2, style),
+        buildBoxPanel(0.005, cardTallY, gpuLenZ, cardX + cardThickX * 0.5 + 0.002, cardCenterY, gpuZ, 0, 2, style),
       );
+      bodyParts.push(
+        buildBoxPanel(cardThickX, cardTallY, gpuLenZ, cardX, cardCenterY, gpuZ, 0.002, 2, style),
+      );
+      // Twin exposed axial GPU cooler fans facing -X tempered glass
+      const gpuFanR = Math.min(cardTallY * 0.4, gpuLenZ * 0.2);
+      for (const fzOff of [-gpuLenZ * 0.24, gpuLenZ * 0.24] as const) {
+        const gpuFan = buildCoolingFanMesh(gpuFanR, 1, style);
+        const fHub = rotateMeshEulerXYZ(gpuFan.hubAndBlades, 0, -Math.PI * 0.5, 0);
+        const fRing = rotateMeshEulerXYZ(gpuFan.ring, 0, -Math.PI * 0.5, 0);
+        accentParts.push(translateMesh(fHub, cardX - cardThickX * 0.5 - 0.003, cardCenterY, gpuZ + fzOff));
+        if (params.isPoweredOn) {
+          ledParts.push(translateMesh(fRing, cardX - cardThickX * 0.5 - 0.003, cardCenterY, gpuZ + fzOff));
+        } else {
+          accentParts.push(translateMesh(fRing, cardX - cardThickX * 0.5 - 0.003, cardCenterY, gpuZ + fzOff));
+        }
+      }
+      if (params.isPoweredOn) {
+        ledParts.push(
+          buildBoxPanel(0.006, 0.005, gpuLenZ * 0.5, cardX - cardThickX * 0.35, cardCenterY + cardTallY * 0.5 + 0.002, gpuZ, 0, 2, style),
+        );
+      }
+      if (lod === 0) {
+        const finCount = 4;
+        for (let f = 0; f < finCount; f += 1) {
+          const fz = gpuZ - gpuLenZ * 0.38 + (f / (finCount - 1)) * (gpuLenZ * 0.76);
+          accentParts.push(
+            buildBoxPanel(cardThickX * 0.7, 0.004, 0.004, cardX, cardCenterY + cardTallY * 0.5 + 0.001, fz, 0, 2, style),
+          );
+        }
+      }
+    } else {
+      // Standard Horizontal GPU shroud + metallic backplate + heatsink fins + LED bar
+      bodyParts.push(buildBoxPanel(gpuW, 0.032, gpuLenZ, moboX - gpuW * 0.5, gpuY, gpuZ, 0.002, 2, style));
+      accentParts.push(buildBoxPanel(gpuW + 0.002, 0.005, gpuLenZ, moboX - gpuW * 0.5, gpuY + 0.018, gpuZ, 0, 2, style));
+      if (lod === 0) {
+        const finCount = 4;
+        for (let f = 0; f < finCount; f += 1) {
+          const fz = gpuZ - gpuLenZ * 0.38 + (f / (finCount - 1)) * (gpuLenZ * 0.76);
+          accentParts.push(
+            buildBoxPanel(0.004, 0.014, 0.004, moboX - gpuW - 0.001, gpuY - 0.004, fz, 0, 2, style),
+          );
+        }
+      }
+      if (params.isPoweredOn) {
+        ledParts.push(
+          buildBoxPanel(0.004, 0.006, gpuLenZ * 0.42, moboX - gpuW - 0.001, gpuY + 0.004, gpuZ, 0, 2, style),
+        );
+      }
     }
+
     if (lod === 0) {
       // Curved PCIe GPU power cable routing down cleanly
-      const pcieStartY = gpuY - 0.004;
+      const pcieStartY = useVerticalGpu ? gpuY + 0.025 : gpuY - 0.004;
       const pcieEndY = psuTopY + 0.002;
       if (pcieStartY - pcieEndY >= 0.022) {
         const pcieZ = gpuZ + gpuLenZ * 0.3;
         const pciePath = buildFilletedPolyline({
           points: [
-            [moboX - gpuW * 0.82, pcieStartY, pcieZ],
-            [moboX - gpuW * 0.9, (pcieStartY + pcieEndY) * 0.5, pcieZ + 0.014],
+            [moboX - gpuW * 0.76, pcieStartY, pcieZ],
+            [moboX - gpuW * 0.86, (pcieStartY + pcieEndY) * 0.5, pcieZ + 0.014],
             [moboX - gpuW * 0.4, pcieEndY, pcieZ + 0.016],
           ],
           bendRadiusMeters: 0.012,
@@ -1015,22 +1076,18 @@ export function generateDesktopComputerAsset(
 
   if (lod < 2) {
     const rearPanelX = isPanoramic ? hw * 0.42 : hw * 0.38;
-    // Rear motherboard I/O shield + PSU housing plate + AC inlet
+    const psuPlateX = isPanoramic ? panoramicChamberSplitX + 0.042 : 0;
+    const psuPlateW = width * 0.44;
+    const psuPlateH = Math.min(0.08, caseH * 0.22);
+    const psuPlateY = caseBotY + 0.052;
+    // Rear motherboard I/O shield + PSU housing plate + C14 AC inlet + rocker switch
     accentParts.push(
       buildUprightPanel(width * 0.22, caseH * 0.34, 0.006, rearPanelX, caseCenterY + caseH * 0.14, -hd - 0.003, 0, 2, style),
-      buildUprightPanel(
-        width * 0.44,
-        Math.min(0.08, caseH * 0.22),
-        0.008,
-        isPanoramic ? panoramicChamberSplitX + 0.042 : 0,
-        caseBotY + 0.052,
-        -hd - 0.004,
-        0,
-        2,
-        style,
-      ),
+      buildUprightPanel(psuPlateW, psuPlateH, 0.008, psuPlateX, psuPlateY, -hd - 0.004, 0, 2, style),
+      buildUprightPanel(0.026, 0.018, 0.006, psuPlateX - psuPlateW * 0.22, psuPlateY, -hd - 0.008, 0, 2, style),
+      buildUprightPanel(0.012, 0.014, 0.006, psuPlateX + psuPlateW * 0.22, psuPlateY, -hd - 0.008, 0, 2, style),
     );
-    // Stacked PCIe rear expansion slot louvers
+    // Stacked PCIe rear expansion slot louvers & top magnetic mesh dust filter frame
     if (!isRetroDesktop && lod === 0) {
       for (let pIdx = 0; pIdx < 4; pIdx += 1) {
         accentParts.push(
@@ -1045,6 +1102,11 @@ export function generateDesktopComputerAsset(
             2,
             style,
           ),
+        );
+      }
+      if (!isWorkstationPro) {
+        accentParts.push(
+          buildBoxPanel(width * 0.58, 0.0018, mainBodyD * 0.56, isPanoramic ? -hw * 0.18 : 0, caseTopY + 0.0007, mainBodyCenterZ - 0.015, 0, 2, style),
         );
       }
     }
