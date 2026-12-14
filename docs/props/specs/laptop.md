@@ -4,7 +4,7 @@ ID `electronics.laptop`; prioridade `P1`; `generatorVersion: 1`; classe de orça
 
 ## Características e referências
 
-Computador portátil dobrável (clamshell / 2-em-1) com origem base-centro em `Y = 0` e frente do apoio de pulso voltada para `+Z`. Suporta 5 arquiteturas (`ultrabook` em alumínio fino afilado com chanfro frontal de abertura, `gaming` com saídas de ar traseiras escalonadas e teclas WASD destacadas, `retro-chunky` anos 90 espesso com trava frontal, baia ótica, TrackPoint e botões de mouse, `rugged-field` blindado com amortecedores de canto, nervuras na tampa, alça frontal de transporte e tampas laterais estanques, `convertible-2in1` conversível 360° com dobradiça dupla de embreagem), ângulo articulado da tampa (`lidAngleDegrees` entre `0°` fechado, `145°` em clamshell e até `180°` plano em `convertible-2in1`), teclado compacto ou estendido com bloco numérico (`keyboardLayout`), touchpad opcional, grades de alto-falante estéreo (`hasSpeakerGrilles`), caneta ativa acoplada opcional (`hasStylus`), portas laterais USB/HDMI, dobradiça traseira cilíndrica e 5 estados de tela emissivos (`off`, `broadcast-bars`, `generic-ui`, `phosphor-amber`, `solid-color`). Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos artísticos × 4 estados de conservação.
+Computador portátil dobrável (clamshell / 2-em-1) com origem base-centro em `Y = 0` e frente do apoio de pulso voltada para `+Z`. Suporta 5 arquiteturas (`ultrabook` em alumínio fino afilado com chanfro frontal de abertura, `gaming` com saídas de ar traseiras escalonadas e teclas WASD destacadas, `retro-chunky` anos 90 espesso com trava frontal, baia ótica, TrackPoint e botões de mouse, `rugged-field` blindado com amortecedores de canto, nervuras na tampa, alça frontal de transporte e tampas laterais estanques, `convertible-2in1` conversível 360° com dobradiça dupla de embreagem), ângulo articulado da tampa (`lidAngleDegrees` entre `0°` fechado, `145°` em clamshell e até `180°` plano em `convertible-2in1`), teclado compacto ou estendido com bloco numérico (`keyboardLayout`), retroiluminação da bandeja do teclado (`hasKeyboardBacklight`), obturador físico de privacidade da webcam com microfones (`hasPrivacyShutter`), leitor biométrico no apoio de pulso, touchpad opcional, grades de alto-falante estéreo (`hasSpeakerGrilles`), caneta ativa acoplada opcional (`hasStylus`), portas laterais USB/HDMI/áudio, dobradiça traseira cilíndrica e 5 estados de tela emissivos (`off`, `broadcast-bars`, `generic-ui`, `phosphor-amber`, `solid-color`). Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos artísticos × 4 estados de conservação.
 
 ## Schema
 
@@ -17,6 +17,8 @@ Computador portátil dobrável (clamshell / 2-em-1) com origem base-centro em `Y
 | `hasTouchpad` | bool | `true` | boolean | Sempre | weighted |
 | `hasSpeakerGrilles` | bool | `true` | boolean | Sempre | weighted |
 | `hasStylus` | bool | `false` | boolean | `laptopType !== 'retro-chunky'` | weighted |
+| `hasPrivacyShutter` | bool | `true` | boolean | `laptopType !== 'retro-chunky'` | weighted |
+| `hasKeyboardBacklight` | bool | `false` | boolean | `laptopType !== 'retro-chunky'` | weighted |
 | `baseThicknessMeters` | float | `0.016` | `m`, `0.011..0.044`, passo `0.002` | `laptopType` | triangular |
 | `screenState` | enum | `generic-ui` | `off`, `broadcast-bars`, `generic-ui`, `phosphor-amber`, `solid-color` | Sempre | weighted |
 | `screenColor` | color | `#18222e` | hex | `screenState === 'off' \|\| screenState === 'solid-color'` | uniform |
@@ -34,6 +36,7 @@ Computador portátil dobrável (clamshell / 2-em-1) com origem base-centro em `Y
 - `LAPTOP_GAMING_TOO_SMALL`: modelos `gaming` exigem tela mínima de `14"` para acomodar o sistema térmico.
 - `LAPTOP_OVER_EXTENDED_HINGE`: apenas modelos `convertible-2in1` podem abrir além de `145°` (até `180°`).
 - `LAPTOP_RETRO_NO_STYLUS`: notebooks `retro-chunky` anos 90 não suportam dock magnético de caneta `hasStylus`.
+- `LAPTOP_RETRO_NO_BACKLIGHT`: notebooks `retro-chunky` anos 90 não possuem retroiluminação de teclado (`hasKeyboardBacklight`).
 
 ### Presets oficiais (10)
 
@@ -52,14 +55,14 @@ Computador portátil dobrável (clamshell / 2-em-1) com origem base-centro em `Y
 
 Motores: `Panel Engine`, `Bevel Engine`, `Revolution Engine`, `Assembly Engine`.
 
-- Base inferior sobre 4 pés de borracha em `Y = 0` com perfil afilado em `ultrabook` / `convertible-2in1` e recorte frontal de abertura; deck superior com cavidade de teclado, fileiras discretas de teclas (em `LOD0`, com destaque WASD em `gaming`) ou barras agrupadas (`LOD1/LOD2`), touchpad rebaixado (ou TrackPoint + botões físicos em `retro-chunky` / `rugged-field`), grades estéreo (`hasSpeakerGrilles`), botão power no deck, caneta stylus acoplada opcional (`hasStylus`) e portas I/O laterais.
-- Dobradiça cilíndrica traseira contínua (`buildRevolutionSurfaceMesh`) com mancais usinados nas pontas (e colares duplos de embreagem em `convertible-2in1`) articulando a tampa exatamente em torno do eixo conforme `lidAngleDegrees`, com emblema traseiro usinado na tampa.
+- Base inferior sobre 4 pés de borracha em `Y = 0` com perfil afilado em `ultrabook` / `convertible-2in1` e recorte frontal de abertura; deck superior com cavidade de teclado, bandeja emissiva opcional `laptop-keyboard-backlight` (`0,6 mm` via `buildExtrudedPanelMesh` abaixo das teclas elevadas), fileiras discretas de teclas (em `LOD0`, com destaque WASD em `gaming`) ou barras agrupadas (`LOD1/LOD2`), touchpad rebaixado (ou TrackPoint + botões físicos em `retro-chunky` / `rugged-field`), leitor de digital, grades estéreo (`hasSpeakerGrilles`), botão power no deck, caneta stylus acoplada opcional (`hasStylus`) e portas I/O laterais em `LOD0`.
+- Dobradiça cilíndrica traseira contínua (`buildRevolutionSurfaceMesh`) com mancais usinados nas pontas (e colares duplos de embreagem em `convertible-2in1`) articulando a tampa exatamente em torno do eixo conforme `lidAngleDegrees`, obturador físico de privacidade e microfones duplos na moldura superior (`hasPrivacyShutter` em `LOD0`) e emblema traseiro usinado na tampa.
 - Saídas traseiras escalonadas em `gaming`; nervuras laterais, baia ótica e trava frontal em `retro-chunky`; amortecedores de canto, alça tubular frontal, tampas de porta vedadas e nervuras blindadas na tampa em `rugged-field`.
 - Componentes V2: `perimeter-trim` e `status-lights` em `atompunk`; `side-gears`, `pressure-gauge` e cantoneiras de latão em `steampunk`.
 
 ## Metadados, materiais e LOD
 
-- Slots: `body`, `keycap`, `screen`, `accent`.
+- Slots: `body`, `keycap`, `screen`, `accent`, `backlight` (bandeja emissiva do teclado quando `hasKeyboardBacklight` ativo).
 - Support surfaces: `bottom` (`Y = 0`), `palm-rest` (superfície superior do chassi quando aberto; `top-lid` quando fechado).
 - Connectors: `floor-mount` (mesa/bancada em `Y = 0`).
 - Sockets internos: `hinge-deck` (tags `light-strip`, `analog-dial`, `perimeter-trim`), `chassis-side` (tags `gear`, `tube`).

@@ -744,7 +744,7 @@ export function generateDesktopComputerAsset(
     }
 
     // Multi-part Dedicated Graphics Card (Horizontal or Vertical Riser Mount with Twin Axial Fans)
-    const gpuLenZ = Math.min(innerD * 0.7, moboD * 1.06);
+    const gpuLenZ = Math.min(innerD * (isPanoramic ? 0.54 : 0.7), moboD * (isPanoramic ? 0.95 : 1.06));
     const gpuW = Math.min(Math.max(0.065, moboX - (-hw) - 0.03), 0.115);
     const gpuY = moboCenterY - moboH * 0.22;
     const gpuZ = -hd + wallT + gpuLenZ * 0.5 + 0.015;
