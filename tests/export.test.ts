@@ -8,9 +8,12 @@ import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
 import { exportAssetToObj } from '../src/export/asset-obj';
 import { exportAssetToPresentationHtml } from '../src/export/asset-presentation';
 import { parseRecipeJsonText, serializeRecipeToJson } from '../src/export/serialize';
+import { BLENDER_GENERATOR_ID } from '../src/model/families/appliances/blender';
 import { MICROWAVE_GENERATOR_ID } from '../src/model/families/appliances/microwave';
 import { REFRIGERATOR_GENERATOR_ID } from '../src/model/families/appliances/refrigerator';
 import { STOVE_GENERATOR_ID } from '../src/model/families/appliances/stove';
+import { TOASTER_GENERATOR_ID } from '../src/model/families/appliances/toaster';
+import { WASHING_MACHINE_GENERATOR_ID } from '../src/model/families/appliances/washing-machine';
 import { BARREL_GENERATOR_ID } from '../src/model/families/containers/barrel';
 import { BOTTLE_GENERATOR_ID } from '../src/model/families/containers/bottle';
 import { CRATE_GENERATOR_ID } from '../src/model/families/containers/crate';
@@ -48,7 +51,7 @@ import { STREET_BIN_GENERATOR_ID } from '../src/model/families/street/street-bin
 import { STREET_LIGHT_GENERATOR_ID } from '../src/model/families/street/street-light';
 
 describe('Exporters & Round-Trip Validation', () => {
-  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 38 implemented prop families', () => {
+  it('exports valid GLB 2.0 binary with preserved meshes, materials, triangle counts, and metadata for all 41 implemented prop families', () => {
     const agent = createStudioAgent();
 
     for (const familyId of [
@@ -90,6 +93,9 @@ describe('Exporters & Round-Trip Validation', () => {
       GAME_CONSOLE_GENERATOR_ID,
       REMOTE_CONTROL_GENERATOR_ID,
       MICROWAVE_GENERATOR_ID,
+      WASHING_MACHINE_GENERATOR_ID,
+      TOASTER_GENERATOR_ID,
+      BLENDER_GENERATOR_ID,
     ]) {
       assert.equal(agent.registry.dispatch('recipe.create', { familyId, lod: 0 }).ok, true);
       const snap = agent.getSnapshot();

@@ -3,9 +3,12 @@ import { describe, it } from 'node:test';
 import { createStudioAgent } from '../src/agent/commands';
 import { exportAssetToGlb, parseAndValidateGlb } from '../src/export/asset-glb';
 import { exportAssetToObj } from '../src/export/asset-obj';
+import { generateBlenderAsset } from '../src/generators/appliances/blender/generate';
 import { generateMicrowaveAsset } from '../src/generators/appliances/microwave/generate';
 import { generateRefrigeratorAsset } from '../src/generators/appliances/refrigerator/generate';
 import { generateStoveAsset } from '../src/generators/appliances/stove/generate';
+import { generateToasterAsset } from '../src/generators/appliances/toaster/generate';
+import { generateWashingMachineAsset } from '../src/generators/appliances/washing-machine/generate';
 import { generateBarrelAsset } from '../src/generators/containers/barrel/generate';
 import { generateBottleAsset } from '../src/generators/containers/bottle/generate';
 import { generateCrateAsset } from '../src/generators/containers/crate/generate';
@@ -83,9 +86,12 @@ import { generateStreetBinAsset } from '../src/generators/street/street-bin/gene
 import { generateStreetLightAsset } from '../src/generators/street/street-light/generate';
 import type { AssetLod, AssetResult, ParameterRecord } from '../src/model/assets/contract';
 import { PROP_CATALOG } from '../src/model/catalog';
+import { createDefaultBlenderRecipe } from '../src/model/families/appliances/blender';
 import { createDefaultMicrowaveRecipe } from '../src/model/families/appliances/microwave';
 import { createDefaultRefrigeratorRecipe } from '../src/model/families/appliances/refrigerator';
 import { createDefaultStoveRecipe } from '../src/model/families/appliances/stove';
+import { createDefaultToasterRecipe } from '../src/model/families/appliances/toaster';
+import { createDefaultWashingMachineRecipe } from '../src/model/families/appliances/washing-machine';
 import { createDefaultBarrelRecipe } from '../src/model/families/containers/barrel';
 import { createDefaultBottleRecipe } from '../src/model/families/containers/bottle';
 import { createDefaultCrateRecipe } from '../src/model/families/containers/crate';
@@ -569,11 +575,44 @@ const STEAMPUNK_FAMILY_CASES: readonly SteampunkFamilyCase[] = [
     expectPressureGauge: true,
     expectEdisonGlow: true,
   },
+  {
+    id: 'appliances.washing-machine',
+    generate: (lod, seed = 'steampunk-washer') => {
+      const base = createDefaultWashingMachineRecipe(lod, seed);
+      return generateWashingMachineAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 12000,
+    maxLod2Triangles: 1500,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
+  {
+    id: 'appliances.toaster',
+    generate: (lod, seed = 'steampunk-toaster') => {
+      const base = createDefaultToasterRecipe(lod, seed);
+      return generateToasterAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 4000,
+    maxLod2Triangles: 500,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
+  {
+    id: 'appliances.blender',
+    generate: (lod, seed = 'steampunk-blender') => {
+      const base = createDefaultBlenderRecipe(lod, seed);
+      return generateBlenderAsset({ ...base, designStyle: 'steampunk' });
+    },
+    maxLod0Triangles: 4000,
+    maxLod2Triangles: 500,
+    expectPressureGauge: true,
+    expectEdisonGlow: true,
+  },
 ];
 
 describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipeline', () => {
-  it('generates all 38 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
-    assert.equal(STEAMPUNK_FAMILY_CASES.length, 38);
+  it('generates all 41 implemented families cleanly at LOD0/1/2 with monotonic LOD reduction, grounding, budgets, and determinism', () => {
+    assert.equal(STEAMPUNK_FAMILY_CASES.length, 41);
 
     for (const entry of STEAMPUNK_FAMILY_CASES) {
       const lod0 = entry.generate(0);
@@ -757,8 +796,8 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
 
   it('ships at least one official steampunk preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
-    assert.equal(implementedFamilies.length, 38);
-    assert.equal(ALL_PRESETS.length, 408);
+    assert.equal(implementedFamilies.length, 41);
+    assert.equal(ALL_PRESETS.length, 438);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

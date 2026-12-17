@@ -260,6 +260,9 @@ describe('Architecture & Clean Code Gates', () => {
       'electronics.game-console',
       'electronics.remote-control',
       'appliances.microwave',
+      'appliances.washing-machine',
+      'appliances.toaster',
+      'appliances.blender',
     ]);
     const plannedFamilies = PROP_CATALOG.filter((f) => f.status === 'planned');
     assert.ok(plannedFamilies.length >= 3, 'Catalog should clearly list planned future families');

@@ -1,6 +1,12 @@
 import { REFRIGERATOR_GENERATOR_ID, REFRIGERATOR_GENERATOR_VERSION } from './families/appliances/refrigerator';
 import { STOVE_GENERATOR_ID, STOVE_GENERATOR_VERSION } from './families/appliances/stove';
 import { MICROWAVE_GENERATOR_ID, MICROWAVE_GENERATOR_VERSION } from './families/appliances/microwave';
+import {
+  WASHING_MACHINE_GENERATOR_ID,
+  WASHING_MACHINE_GENERATOR_VERSION,
+} from './families/appliances/washing-machine';
+import { TOASTER_GENERATOR_ID, TOASTER_GENERATOR_VERSION } from './families/appliances/toaster';
+import { BLENDER_GENERATOR_ID, BLENDER_GENERATOR_VERSION } from './families/appliances/blender';
 import { BARREL_GENERATOR_ID, BARREL_GENERATOR_VERSION } from './families/containers/barrel';
 import { BOTTLE_GENERATOR_ID, BOTTLE_GENERATOR_VERSION } from './families/containers/bottle';
 import { CRATE_GENERATOR_ID, CRATE_GENERATOR_VERSION } from './families/containers/crate';
@@ -485,33 +491,63 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     status: 'implemented',
   },
   {
-    id: 'appliances.washing-machine',
+    id: WASHING_MACHINE_GENERATOR_ID,
     categoryId: 'appliances',
     name: 'Washing Machine',
-    summary: 'Planned P1: front-load and top-load laundry washer with internal drum, hinged porthole/lid, detergent drawer, and rotary program selector.',
-    generatorVersion: 1,
+    summary: 'Front-load porthole, top-load agitator, washer-dryer combo, stacked laundry tower, and 1950s retro wringer washer with perforated steel inner drum, sliding detergent drawer, optional pedestal, and articulated door/lid.',
+    generatorVersion: WASHING_MACHINE_GENERATOR_VERSION,
     budgetClass: 'medium',
+    engines: ['panel', 'bevel', 'revolution', 'assembly', 'motion'],
+    status: 'implemented',
+  },
+  {
+    id: TOASTER_GENERATOR_ID,
+    categoryId: 'appliances',
+    name: 'Toaster',
+    summary: 'Classic 2-slot stainless, wide 4-slot family, long-slot artisan bagel, retro chrome domed, and smart touchscreen toaster with hollow heated bread slots, movable carriage lever, toasted slices, overhead warming rack, and crumb tray.',
+    generatorVersion: TOASTER_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['panel', 'bevel', 'revolution', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: BLENDER_GENERATOR_ID,
+    categoryId: 'appliances',
+    name: 'Blender',
+    summary: 'Classic glass pitcher, commercial high-power pro, 1950s chrome beehive, personal bullet cup, and quiet-shield café blender with translucent borosilicate/Tritan vessel, cross blades, smoothie fill level, swept handle, lid cap, and optional tamper wand.',
+    generatorVersion: BLENDER_GENERATOR_VERSION,
+    budgetClass: 'simple',
+    engines: ['revolution', 'panel', 'sweep', 'assembly'],
+    status: 'implemented',
+  },
+  {
+    id: 'appliances.kettle',
+    categoryId: 'appliances',
+    name: 'Kettle',
+    summary: 'Planned P1: electric gooseneck and stovetop whistle kettle with radial body, pouring spout, hinged lid, and swept handle.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
+    engines: ['revolution', 'sweep', 'assembly'],
+    status: 'planned',
+  },
+  {
+    id: 'appliances.air-fryer',
+    categoryId: 'appliances',
+    name: 'Air Fryer',
+    summary: 'Planned P1: slide-basket and dual-oven digital air fryer with perforated pull drawer, grip handle, and top louver vent.',
+    generatorVersion: 1,
+    budgetClass: 'simple',
     engines: ['panel', 'bevel', 'revolution', 'assembly', 'motion'],
     status: 'planned',
   },
   {
-    id: 'appliances.toaster',
+    id: 'appliances.coffee-machine',
     categoryId: 'appliances',
-    name: 'Toaster',
-    summary: 'Planned P1: two-slot and four-slot countertop toaster with chrome/enamel shell, eject carriage lever, browning dial, and crumb tray.',
+    name: 'Coffee Machine',
+    summary: 'Planned P2: espresso portafilter, drip carafe, and pod coffee maker with water tank, group head, cup drip tray, and steam wand.',
     generatorVersion: 1,
-    budgetClass: 'simple',
-    engines: ['panel', 'bevel', 'revolution', 'assembly'],
-    status: 'planned',
-  },
-  {
-    id: 'appliances.blender',
-    categoryId: 'appliances',
-    name: 'Blender',
-    summary: 'Planned P1: countertop glass/polymer pitcher blender with motor base, rotary speed dial/buttons, lid cap, and side handle.',
-    generatorVersion: 1,
-    budgetClass: 'simple',
-    engines: ['revolution', 'panel', 'sweep', 'assembly'],
+    budgetClass: 'medium',
+    engines: ['panel', 'revolution', 'sweep', 'assembly'],
     status: 'planned',
   },
 ] as const;

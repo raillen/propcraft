@@ -125,6 +125,27 @@ import {
   MICROWAVE_MIN_WIDTH_METERS,
   type MicrowaveStyle,
 } from '../../model/families/appliances/microwave';
+import {
+  WASHER_MAX_DOOR_ANGLE_DEGREES,
+  WASHER_MIN_DEPTH_METERS,
+  WASHER_MIN_WIDTH_METERS,
+  WASHER_SINGLE_MAX_HEIGHT_METERS,
+  WASHER_STACKED_MIN_HEIGHT_METERS,
+  type WasherStyle,
+} from '../../model/families/appliances/washing-machine';
+import {
+  TOASTER_FOUR_SLOT_MIN_WIDTH_METERS,
+  TOASTER_LONG_SLOT_MIN_DEPTH_METERS,
+  type ToasterStyle,
+} from '../../model/families/appliances/toaster';
+import {
+  BLENDER_MIN_FOOTPRINT_RATIO,
+  BLENDER_PERSONAL_MAX_HEIGHT_METERS,
+  BLENDER_PERSONAL_MAX_WIDTH_METERS,
+  BLENDER_PRO_MIN_HEIGHT_METERS,
+  BLENDER_PRO_MIN_WIDTH_METERS,
+  type BlenderStyle,
+} from '../../model/families/appliances/blender';
 
 export function repairMonitorCandidate(
   candidate: Record<string, ParameterValue>,
@@ -1843,6 +1864,254 @@ export function repairMicrowaveCandidate(
       0,
       Math.min(MICROWAVE_MAX_DOOR_ANGLE_DEGREES, Math.round(doorAngle)),
     );
+  }
+}
+
+export function repairWashingMachineCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let washerStyle: WasherStyle =
+    candidate['washerStyle'] === 'top-load' ||
+    candidate['washerStyle'] === 'washer-dryer-combo' ||
+    candidate['washerStyle'] === 'stacked-laundry' ||
+    candidate['washerStyle'] === 'retro-wringer'
+      ? candidate['washerStyle']
+      : 'front-load';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.6;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.6;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.86;
+  const doorAngle =
+    typeof candidate['doorOpenDegrees'] === 'number' ? candidate['doorOpenDegrees'] : 0;
+  const drawerRatio =
+    typeof candidate['drawerOpenRatio'] === 'number' ? candidate['drawerOpenRatio'] : 0;
+
+  if (width < WASHER_MIN_WIDTH_METERS && !lockedSet.has('widthMeters')) {
+    width = WASHER_MIN_WIDTH_METERS;
+    candidate['widthMeters'] = width;
+  }
+  if (depth < WASHER_MIN_DEPTH_METERS && !lockedSet.has('depthMeters')) {
+    depth = WASHER_MIN_DEPTH_METERS;
+    candidate['depthMeters'] = depth;
+  }
+
+  if (washerStyle === 'stacked-laundry' && height < WASHER_STACKED_MIN_HEIGHT_METERS) {
+    if (!lockedSet.has('heightMeters')) {
+      height = 1.7;
+      candidate['heightMeters'] = height;
+    } else if (!lockedSet.has('washerStyle')) {
+      washerStyle = 'front-load';
+      candidate['washerStyle'] = washerStyle;
+    }
+  } else if (washerStyle !== 'stacked-laundry' && height > WASHER_SINGLE_MAX_HEIGHT_METERS) {
+    if (!lockedSet.has('heightMeters')) {
+      height = 0.88;
+      candidate['heightMeters'] = height;
+    } else if (!lockedSet.has('washerStyle')) {
+      washerStyle = 'stacked-laundry';
+      candidate['washerStyle'] = washerStyle;
+    }
+  }
+
+  if (
+    candidate['hasPedestal'] === true &&
+    washerStyle !== 'front-load' &&
+    washerStyle !== 'washer-dryer-combo'
+  ) {
+    if (!lockedSet.has('hasPedestal')) {
+      candidate['hasPedestal'] = false;
+    } else if (!lockedSet.has('washerStyle')) {
+      washerStyle = 'front-load';
+      candidate['washerStyle'] = washerStyle;
+    }
+  }
+
+  if (
+    drawerRatio > 0 &&
+    (washerStyle === 'top-load' || washerStyle === 'retro-wringer')
+  ) {
+    if (!lockedSet.has('drawerOpenRatio')) {
+      candidate['drawerOpenRatio'] = 0;
+    } else if (!lockedSet.has('washerStyle')) {
+      washerStyle = 'front-load';
+      candidate['washerStyle'] = washerStyle;
+    }
+  }
+
+  if (
+    (doorAngle < 0 || doorAngle > WASHER_MAX_DOOR_ANGLE_DEGREES) &&
+    !lockedSet.has('doorOpenDegrees')
+  ) {
+    candidate['doorOpenDegrees'] = Math.max(
+      0,
+      Math.min(WASHER_MAX_DOOR_ANGLE_DEGREES, Math.round(doorAngle)),
+    );
+  }
+}
+
+export function repairToasterCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let toasterStyle: ToasterStyle =
+    candidate['toasterStyle'] === 'four-slot-wide' ||
+    candidate['toasterStyle'] === 'long-slot-bagel' ||
+    candidate['toasterStyle'] === 'retro-chrome-rounded' ||
+    candidate['toasterStyle'] === 'smart-touchscreen'
+      ? candidate['toasterStyle']
+      : 'two-slot-classic';
+  let slotCount = typeof candidate['slotCount'] === 'number' ? candidate['slotCount'] : 2;
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.2;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.28;
+  let leverRatio =
+    typeof candidate['leverDepressedRatio'] === 'number' ? candidate['leverDepressedRatio'] : 0.2;
+
+  if (toasterStyle === 'four-slot-wide' && slotCount !== 4 && !lockedSet.has('slotCount')) {
+    slotCount = 4;
+    candidate['slotCount'] = 4;
+  }
+
+  if (
+    (toasterStyle === 'two-slot-classic' || toasterStyle === 'long-slot-bagel') &&
+    slotCount !== 2
+  ) {
+    if (!lockedSet.has('slotCount')) {
+      slotCount = 2;
+      candidate['slotCount'] = 2;
+    } else if (!lockedSet.has('toasterStyle')) {
+      toasterStyle = 'four-slot-wide';
+      candidate['toasterStyle'] = toasterStyle;
+    }
+  }
+
+  if (
+    (slotCount === 4 || toasterStyle === 'four-slot-wide') &&
+    width < TOASTER_FOUR_SLOT_MIN_WIDTH_METERS
+  ) {
+    if (!lockedSet.has('widthMeters')) {
+      width = 0.32;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('slotCount') && toasterStyle !== 'four-slot-wide') {
+      slotCount = 2;
+      candidate['slotCount'] = 2;
+    } else if (!lockedSet.has('toasterStyle')) {
+      toasterStyle = 'two-slot-classic';
+      candidate['toasterStyle'] = toasterStyle;
+      if (!lockedSet.has('slotCount')) {
+        slotCount = 2;
+        candidate['slotCount'] = 2;
+      }
+    }
+  }
+
+  if (
+    toasterStyle === 'long-slot-bagel' &&
+    depth < TOASTER_LONG_SLOT_MIN_DEPTH_METERS
+  ) {
+    if (!lockedSet.has('depthMeters')) {
+      depth = 0.36;
+      candidate['depthMeters'] = depth;
+    } else if (!lockedSet.has('toasterStyle')) {
+      toasterStyle = 'two-slot-classic';
+      candidate['toasterStyle'] = toasterStyle;
+    }
+  }
+
+  if (
+    candidate['hasWarmingRack'] === true &&
+    candidate['hasToastSlices'] === true &&
+    leverRatio < 0.5
+  ) {
+    if (!lockedSet.has('leverDepressedRatio')) {
+      leverRatio = 0.8;
+      candidate['leverDepressedRatio'] = leverRatio;
+    } else if (!lockedSet.has('hasWarmingRack')) {
+      candidate['hasWarmingRack'] = false;
+    } else if (!lockedSet.has('hasToastSlices')) {
+      candidate['hasToastSlices'] = false;
+    }
+  }
+}
+
+export function repairBlenderCandidate(
+  candidate: Record<string, ParameterValue>,
+  lockedSet: ReadonlySet<string>,
+): void {
+  let blenderStyle: BlenderStyle =
+    candidate['blenderStyle'] === 'high-power-pro' ||
+    candidate['blenderStyle'] === 'retro-beehive' ||
+    candidate['blenderStyle'] === 'personal-cup' ||
+    candidate['blenderStyle'] === 'vacuum-quiet-shield'
+      ? candidate['blenderStyle']
+      : 'classic-tall';
+  let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.18;
+  let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.18;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.4;
+
+  if (blenderStyle === 'personal-cup') {
+    if (height > BLENDER_PERSONAL_MAX_HEIGHT_METERS) {
+      if (!lockedSet.has('heightMeters')) {
+        height = 0.32;
+        candidate['heightMeters'] = height;
+      } else if (!lockedSet.has('blenderStyle')) {
+        blenderStyle = 'classic-tall';
+        candidate['blenderStyle'] = blenderStyle;
+      }
+    }
+    if (width > BLENDER_PERSONAL_MAX_WIDTH_METERS) {
+      if (!lockedSet.has('widthMeters')) {
+        width = 0.15;
+        candidate['widthMeters'] = width;
+      } else if (!lockedSet.has('blenderStyle')) {
+        blenderStyle = 'classic-tall';
+        candidate['blenderStyle'] = blenderStyle;
+      }
+    }
+  }
+
+  if (blenderStyle === 'high-power-pro' || blenderStyle === 'vacuum-quiet-shield') {
+    if (height < BLENDER_PRO_MIN_HEIGHT_METERS) {
+      if (!lockedSet.has('heightMeters')) {
+        height = 0.44;
+        candidate['heightMeters'] = height;
+      } else if (!lockedSet.has('blenderStyle')) {
+        blenderStyle = 'classic-tall';
+        candidate['blenderStyle'] = blenderStyle;
+      }
+    }
+    if (width < BLENDER_PRO_MIN_WIDTH_METERS) {
+      if (!lockedSet.has('widthMeters')) {
+        width = 0.2;
+        candidate['widthMeters'] = width;
+      } else if (!lockedSet.has('blenderStyle')) {
+        blenderStyle = 'classic-tall';
+        candidate['blenderStyle'] = blenderStyle;
+      }
+    }
+  }
+
+  if (candidate['hasTamperStick'] === true && blenderStyle !== 'high-power-pro') {
+    if (!lockedSet.has('hasTamperStick')) {
+      candidate['hasTamperStick'] = false;
+    } else if (!lockedSet.has('blenderStyle')) {
+      blenderStyle = 'high-power-pro';
+      candidate['blenderStyle'] = blenderStyle;
+    }
+  }
+
+  const minFoot = height * BLENDER_MIN_FOOTPRINT_RATIO;
+  if (width < minFoot) {
+    if (!lockedSet.has('widthMeters')) {
+      width = Math.min(0.26, Math.ceil(minFoot * 100) / 100);
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('heightMeters')) {
+      height = Math.max(0.28, Math.floor((width / BLENDER_MIN_FOOTPRINT_RATIO) * 50) / 50);
+      candidate['heightMeters'] = height;
+    }
+  }
+  if (depth < height * BLENDER_MIN_FOOTPRINT_RATIO && !lockedSet.has('depthMeters')) {
+    depth = Math.min(0.26, Math.ceil(height * BLENDER_MIN_FOOTPRINT_RATIO * 100) / 100);
+    candidate['depthMeters'] = depth;
   }
 }
 

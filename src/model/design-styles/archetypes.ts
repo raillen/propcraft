@@ -1352,6 +1352,117 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       parameterSync: { microwaveStyle: 'compact-solo', widthMeters: 0.44, depthMeters: 0.34, heightMeters: 0.26 },
     },
   ],
+  'appliances.washing-machine': [
+    {
+      id: 'front-load',
+      familyId: 'appliances.washing-machine',
+      label: 'Frontal com Escotilha',
+      description: 'Lavadora frontal contemporânea com gaveta superior de sabão e visor circular.',
+      parameterSync: { washerStyle: 'front-load', widthMeters: 0.6, depthMeters: 0.6, heightMeters: 0.86 },
+    },
+    {
+      id: 'top-load',
+      familyId: 'appliances.washing-machine',
+      label: 'Vertical Top-Load',
+      description: 'Lavadora vertical com console traseiro inclinado, tampa superior e agitador central.',
+      parameterSync: { washerStyle: 'top-load', widthMeters: 0.64, depthMeters: 0.66, heightMeters: 0.98, drawerOpenRatio: 0, hasPedestal: false },
+    },
+    {
+      id: 'washer-dryer-combo',
+      familyId: 'appliances.washing-machine',
+      label: 'Lava e Seca Integrada',
+      description: 'Gabinete frontal europeu com faixa escura de comando contínua e aro alargado.',
+      parameterSync: { washerStyle: 'washer-dryer-combo', widthMeters: 0.6, depthMeters: 0.56, heightMeters: 0.86 },
+    },
+    {
+      id: 'stacked-laundry',
+      familyId: 'appliances.washing-machine',
+      label: 'Torre Empilhada Dupla',
+      description: 'Centro vertical completo com lavadora inferior e secadora superior empilhadas.',
+      parameterSync: { washerStyle: 'stacked-laundry', widthMeters: 0.64, depthMeters: 0.68, heightMeters: 1.72, hasPedestal: false },
+    },
+    {
+      id: 'retro-wringer',
+      familyId: 'appliances.washing-machine',
+      label: 'Retrô Espremedor Anos 50',
+      description: 'Lavadora retrô esmaltada arredondada com rolos espremedores superiores.',
+      parameterSync: { washerStyle: 'retro-wringer', widthMeters: 0.56, depthMeters: 0.56, heightMeters: 0.96, drawerOpenRatio: 0, hasPedestal: false },
+    },
+  ],
+  'appliances.toaster': [
+    {
+      id: 'two-slot-classic',
+      familyId: 'appliances.toaster',
+      label: 'Clássica 2 Fendas',
+      description: 'Torradeira de bancada em aço inox com duas fendas e seletor rotativo.',
+      parameterSync: { toasterStyle: 'two-slot-classic', slotCount: 2, widthMeters: 0.2, depthMeters: 0.28, heightMeters: 0.2 },
+    },
+    {
+      id: 'four-slot-wide',
+      familyId: 'appliances.toaster',
+      label: 'Familiar 4 Fendas Larga',
+      description: 'Corpo largo com duas câmaras duplas e comandos independentes.',
+      parameterSync: { toasterStyle: 'four-slot-wide', slotCount: 4, widthMeters: 0.32, depthMeters: 0.3, heightMeters: 0.2 },
+    },
+    {
+      id: 'long-slot-bagel',
+      familyId: 'appliances.toaster',
+      label: 'Alongada Long-Slot Bagel',
+      description: 'Perfil estreito e comprido com duas fendas longas para pão artesanal.',
+      parameterSync: { toasterStyle: 'long-slot-bagel', slotCount: 2, widthMeters: 0.18, depthMeters: 0.38, heightMeters: 0.2 },
+    },
+    {
+      id: 'retro-chrome-rounded',
+      familyId: 'appliances.toaster',
+      label: 'Retrô Cromada Anos 50',
+      description: 'Corpo abaulado com friso lateral cromado e base chanfrada.',
+      parameterSync: { toasterStyle: 'retro-chrome-rounded', slotCount: 2, widthMeters: 0.22, depthMeters: 0.3, heightMeters: 0.2 },
+    },
+    {
+      id: 'smart-touchscreen',
+      familyId: 'appliances.toaster',
+      label: 'Digital Touchscreen',
+      description: 'Painel frontal em vidro escuro com barras LED táteis.',
+      parameterSync: { toasterStyle: 'smart-touchscreen', slotCount: 2, widthMeters: 0.2, depthMeters: 0.28, heightMeters: 0.2 },
+    },
+  ],
+  'appliances.blender': [
+    {
+      id: 'classic-tall',
+      familyId: 'appliances.blender',
+      label: 'Clássico Jarra Alta',
+      description: 'Base cilíndrica afilada com jarra cônica de vidro, bico e alça ergonômica.',
+      parameterSync: { blenderStyle: 'classic-tall', widthMeters: 0.18, depthMeters: 0.18, heightMeters: 0.4, hasTamperStick: false },
+    },
+    {
+      id: 'high-power-pro',
+      familyId: 'appliances.blender',
+      label: 'Comercial Alta Potência',
+      description: 'Base prismática pesada com chaves alavanca e suporte a bastão socador.',
+      parameterSync: { blenderStyle: 'high-power-pro', widthMeters: 0.21, depthMeters: 0.22, heightMeters: 0.46 },
+    },
+    {
+      id: 'retro-beehive',
+      familyId: 'appliances.blender',
+      label: 'Retrô Colmeia Cromado',
+      description: 'Base escalonada estilo anos 1950 com chave seletora metálica.',
+      parameterSync: { blenderStyle: 'retro-beehive', widthMeters: 0.18, depthMeters: 0.18, heightMeters: 0.4, hasTamperStick: false },
+    },
+    {
+      id: 'personal-cup',
+      familyId: 'appliances.blender',
+      label: 'Individual Sport Bullet',
+      description: 'Copo portátil compacto sem alça acoplado diretamente sobre motor compacto.',
+      parameterSync: { blenderStyle: 'personal-cup', widthMeters: 0.14, depthMeters: 0.14, heightMeters: 0.32, hasTamperStick: false },
+    },
+    {
+      id: 'vacuum-quiet-shield',
+      familyId: 'appliances.blender',
+      label: 'Estação Café Quiet-Shield',
+      description: 'Conjunto profissional envolvido por cúpula acústica transparente.',
+      parameterSync: { blenderStyle: 'vacuum-quiet-shield', widthMeters: 0.22, depthMeters: 0.24, heightMeters: 0.44, hasTamperStick: false },
+    },
+  ],
 };
 
 export function listArchetypesForFamily(
@@ -1550,6 +1661,18 @@ export function inferStructuralArchetype(
     case 'appliances.microwave': {
       const microwaveStyle = readStr('microwaveStyle') ?? 'countertop-handle';
       return findArchetypeDescriptor(familyId, microwaveStyle)?.id ?? 'countertop-handle';
+    }
+    case 'appliances.washing-machine': {
+      const washerStyle = readStr('washerStyle') ?? 'front-load';
+      return findArchetypeDescriptor(familyId, washerStyle)?.id ?? 'front-load';
+    }
+    case 'appliances.toaster': {
+      const toasterStyle = readStr('toasterStyle') ?? 'two-slot-classic';
+      return findArchetypeDescriptor(familyId, toasterStyle)?.id ?? 'two-slot-classic';
+    }
+    case 'appliances.blender': {
+      const blenderStyle = readStr('blenderStyle') ?? 'classic-tall';
+      return findArchetypeDescriptor(familyId, blenderStyle)?.id ?? 'classic-tall';
     }
     default:
       return FAMILY_ARCHETYPES[familyId]?.[0]?.id ?? 'default';

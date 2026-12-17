@@ -37,6 +37,33 @@ import {
   type MicrowaveParameters,
 } from '../model/families/appliances/microwave';
 import {
+  WASHING_MACHINE_DEFAULT_PARAMETERS,
+  WASHING_MACHINE_GENERATOR_ID,
+  WASHING_MACHINE_GENERATOR_VERSION,
+  WASHING_MACHINE_PARAMETER_SCHEMA,
+  createDefaultWashingMachineRecipe,
+  validateWashingMachineSemantics,
+  type WashingMachineParameters,
+} from '../model/families/appliances/washing-machine';
+import {
+  TOASTER_DEFAULT_PARAMETERS,
+  TOASTER_GENERATOR_ID,
+  TOASTER_GENERATOR_VERSION,
+  TOASTER_PARAMETER_SCHEMA,
+  createDefaultToasterRecipe,
+  validateToasterSemantics,
+  type ToasterParameters,
+} from '../model/families/appliances/toaster';
+import {
+  BLENDER_DEFAULT_PARAMETERS,
+  BLENDER_GENERATOR_ID,
+  BLENDER_GENERATOR_VERSION,
+  BLENDER_PARAMETER_SCHEMA,
+  createDefaultBlenderRecipe,
+  validateBlenderSemantics,
+  type BlenderParameters,
+} from '../model/families/appliances/blender';
+import {
   BARREL_DEFAULT_PARAMETERS,
   BARREL_GENERATOR_ID,
   BARREL_GENERATOR_VERSION,
@@ -354,6 +381,9 @@ import {
 import { generateRefrigeratorAsset } from './appliances/refrigerator/generate';
 import { generateStoveAsset } from './appliances/stove/generate';
 import { generateMicrowaveAsset } from './appliances/microwave/generate';
+import { generateWashingMachineAsset } from './appliances/washing-machine/generate';
+import { generateToasterAsset } from './appliances/toaster/generate';
+import { generateBlenderAsset } from './appliances/blender/generate';
 import { generateBarrelAsset } from './containers/barrel/generate';
 import { generateBottleAsset } from './containers/bottle/generate';
 import { generateCrateAsset } from './containers/crate/generate';
@@ -414,6 +444,7 @@ import {
   repairStreetLightCandidate,
 } from './repairs/street-repairs';
 import {
+  repairBlenderCandidate,
   repairDeskLampCandidate,
   repairDesktopComputerCandidate,
   repairFloorLampCandidate,
@@ -432,6 +463,8 @@ import {
   repairStoveCandidate,
   repairTabletCandidate,
   repairTelevisionCandidate,
+  repairToasterCandidate,
+  repairWashingMachineCandidate,
 } from './repairs/tech-repairs';
 import {
   randomizeRecipeParameters,
@@ -987,6 +1020,42 @@ export const MICROWAVE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<MicrowaveParame
   generate: generateMicrowaveAsset,
 });
 
+export const WASHING_MACHINE_FAMILY_DESCRIPTOR = buildFamilyDescriptor<WashingMachineParameters>({
+  id: WASHING_MACHINE_GENERATOR_ID,
+  version: WASHING_MACHINE_GENERATOR_VERSION,
+  name: 'Washing Machine',
+  schema: WASHING_MACHINE_PARAMETER_SCHEMA,
+  defaultParameters: WASHING_MACHINE_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultWashingMachineRecipe,
+  validateSemantics: validateWashingMachineSemantics,
+  repairCandidate: repairWashingMachineCandidate,
+  generate: generateWashingMachineAsset,
+});
+
+export const TOASTER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<ToasterParameters>({
+  id: TOASTER_GENERATOR_ID,
+  version: TOASTER_GENERATOR_VERSION,
+  name: 'Toaster',
+  schema: TOASTER_PARAMETER_SCHEMA,
+  defaultParameters: TOASTER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultToasterRecipe,
+  validateSemantics: validateToasterSemantics,
+  repairCandidate: repairToasterCandidate,
+  generate: generateToasterAsset,
+});
+
+export const BLENDER_FAMILY_DESCRIPTOR = buildFamilyDescriptor<BlenderParameters>({
+  id: BLENDER_GENERATOR_ID,
+  version: BLENDER_GENERATOR_VERSION,
+  name: 'Blender',
+  schema: BLENDER_PARAMETER_SCHEMA,
+  defaultParameters: BLENDER_DEFAULT_PARAMETERS,
+  createDefaultRecipe: createDefaultBlenderRecipe,
+  validateSemantics: validateBlenderSemantics,
+  repairCandidate: repairBlenderCandidate,
+  generate: generateBlenderAsset,
+});
+
 export function createGeneratorRegistry(): GeneratorRegistry {
   const families = new Map<string, FamilyGeneratorDescriptor>([
     [TABLE_FAMILY_DESCRIPTOR.id, TABLE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor],
@@ -1101,6 +1170,18 @@ export function createGeneratorRegistry(): GeneratorRegistry {
     [
       MICROWAVE_FAMILY_DESCRIPTOR.id,
       MICROWAVE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      WASHING_MACHINE_FAMILY_DESCRIPTOR.id,
+      WASHING_MACHINE_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      TOASTER_FAMILY_DESCRIPTOR.id,
+      TOASTER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
+    ],
+    [
+      BLENDER_FAMILY_DESCRIPTOR.id,
+      BLENDER_FAMILY_DESCRIPTOR as unknown as FamilyGeneratorDescriptor,
     ],
   ]);
 

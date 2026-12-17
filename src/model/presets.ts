@@ -19,6 +19,18 @@ import {
   MICROWAVE_PRESETS,
 } from './families/appliances/microwave';
 import {
+  WASHING_MACHINE_GENERATOR_ID,
+  WASHING_MACHINE_PRESETS,
+} from './families/appliances/washing-machine';
+import {
+  TOASTER_GENERATOR_ID,
+  TOASTER_PRESETS,
+} from './families/appliances/toaster';
+import {
+  BLENDER_GENERATOR_ID,
+  BLENDER_PRESETS,
+} from './families/appliances/blender';
+import {
   BARREL_GENERATOR_ID,
   BARREL_PRESETS,
 } from './families/containers/barrel';
@@ -271,6 +283,9 @@ export const ALL_PRESETS: readonly PresetCatalogEntry[] = [
   ...mapFamilyPresets(GAME_CONSOLE_GENERATOR_ID, GAME_CONSOLE_PRESETS),
   ...mapFamilyPresets(REMOTE_CONTROL_GENERATOR_ID, REMOTE_CONTROL_PRESETS),
   ...mapFamilyPresets(MICROWAVE_GENERATOR_ID, MICROWAVE_PRESETS),
+  ...mapFamilyPresets(WASHING_MACHINE_GENERATOR_ID, WASHING_MACHINE_PRESETS),
+  ...mapFamilyPresets(TOASTER_GENERATOR_ID, TOASTER_PRESETS),
+  ...mapFamilyPresets(BLENDER_GENERATOR_ID, BLENDER_PRESETS),
 ];
 
 export function listPresetsForFamily(

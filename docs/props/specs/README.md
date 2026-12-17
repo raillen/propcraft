@@ -44,5 +44,8 @@ Fichas iniciais para as 12 famílias P0. Nenhuma é implementação; ranges e pr
 | [Console de Videogame](game-console.md) | `electronics.game-console` | Panel + Bevel + Revolution + Assembly | simples |
 | [Controle Remoto](remote-control.md) | `electronics.remote-control` | Panel + Bevel + Revolution + Assembly | simples |
 | [Micro-ondas](microwave.md) | `appliances.microwave` | Panel + Bevel + Revolution + Assembly + Motion | simples |
+| [Lavadora de Roupas](washing-machine.md) | `appliances.washing-machine` | Panel + Bevel + Revolution + Assembly + Motion | médio |
+| [Torradeira](toaster.md) | `appliances.toaster` | Panel + Bevel + Revolution + Assembly | simples |
+| [Liquidificador](blender.md) | `appliances.blender` | Revolution + Panel + Sweep + Assembly | simples |
 
 Manter detalhes e limites aqui, não duplicar nas tabelas L2. Status pertence ao roadmap e registry. Revisar schema, compatibilidade e testes quando modificar contrato.

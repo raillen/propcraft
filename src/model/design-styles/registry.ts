@@ -52,6 +52,9 @@ export const ALL_IMPLEMENTED_FAMILY_IDS: readonly string[] = [
   'electronics.game-console',
   'electronics.remote-control',
   'appliances.microwave',
+  'appliances.washing-machine',
+  'appliances.toaster',
+  'appliances.blender',
 ] as const;
 
 function buildUniformMatrix(code: ConceptualCompatibilityCode): Readonly<Record<string, ConceptualCompatibilityCode>> {
@@ -118,6 +121,9 @@ function buildMatrixFromTuple(
     'electronics.game-console': codes[4],
     'electronics.remote-control': codes[4],
     'appliances.microwave': codes[5],
+    'appliances.washing-machine': codes[5],
+    'appliances.toaster': codes[5],
+    'appliances.blender': codes[5],
   };
 }
 
@@ -795,6 +801,75 @@ function buildAtompunkBindingsForFamily(familyId: string): readonly DesignCompon
           defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
         },
       ];
+    case 'appliances.washing-machine':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Friso cromado do gabinete',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.011, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de ciclo',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'appliances.toaster':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Cinturão cromado periférico',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.008, depthMeters: 0.012, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de aquecimento',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
+    case 'appliances.blender':
+      return [
+        {
+          instanceId: 'perimeter-trim',
+          componentType: 'perimeter-trim',
+          version: 1,
+          label: 'Anel cromado da base motora',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { widthMeters: 0.007, depthMeters: 0.008, profile: 'rounded' },
+        },
+        {
+          instanceId: 'status-lights',
+          componentType: 'light-strip',
+          version: 1,
+          label: 'Indicadores âmbar de rotação',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { segmentCount: 3, emissionStrength: 1.45, glowColor: '#ffb347' },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -864,6 +939,9 @@ function buildAtompunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'electronics.game-console': 'retro-cartridge',
     'electronics.remote-control': 'universal-pro',
     'appliances.microwave': 'retro-dial',
+    'appliances.washing-machine': 'front-load',
+    'appliances.toaster': 'retro-chrome-rounded',
+    'appliances.blender': 'retro-beehive',
   };
 
   return ALL_IMPLEMENTED_FAMILY_IDS.map((familyId) => {
@@ -1667,6 +1745,135 @@ function buildSteampunkBindingsForFamily(familyId: string): readonly DesignCompo
           defaultParameters: { outerRadiusMeters: 0.009 },
         },
       ];
+    case 'appliances.washing-machine':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de pressão da caldeira',
+          attachmentId: 'front-face',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.032 },
+        },
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem de transmissão do tambor',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 12, pitchRadiusMeters: 0.068, thicknessMeters: 0.016 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Volante lateral de admissão',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.048, spokeCount: 4 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Duto lateral de vapor em cobre',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.011 },
+        },
+      ];
+    case 'appliances.toaster':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Termômetro lateral de câmara',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.022 },
+        },
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem do carro elevatório',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.032, thicknessMeters: 0.01 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Válvula lateral de tostagem',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.026, spokeCount: 4 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Tubulação traseira de vapor',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.006 },
+        },
+      ];
+    case 'appliances.blender':
+      return [
+        {
+          instanceId: 'pressure-gauge',
+          componentType: 'analog-dial',
+          version: 1,
+          label: 'Manômetro de extração alquímica',
+          attachmentId: 'front-panel',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { radiusMeters: 0.02 },
+        },
+        {
+          instanceId: 'side-gears',
+          componentType: 'gear',
+          version: 1,
+          label: 'Engrenagem lateral do eixo',
+          attachmentId: 'body-flank',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { toothCount: 10, pitchRadiusMeters: 0.026, thicknessMeters: 0.009 },
+        },
+        {
+          instanceId: 'steam-valve',
+          componentType: 'valve',
+          version: 1,
+          label: 'Registro de pressão lateral',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { wheelRadiusMeters: 0.026, spokeCount: 4 },
+        },
+        {
+          instanceId: 'steam-conduit',
+          componentType: 'tube',
+          version: 1,
+          label: 'Serpentina traseira de cobre',
+          attachmentId: 'side-flank-right',
+          isRequired: false,
+          defaultEnabled: true,
+          defaultParameters: { outerRadiusMeters: 0.0065 },
+        },
+      ];
     case 'containers.bottle':
       return [
         {
@@ -1756,6 +1963,9 @@ function buildSteampunkFamilyProfiles(): readonly DesignFamilyProfile[] {
     'electronics.game-console': 'retro-box',
     'electronics.remote-control': 'universal-pro',
     'appliances.microwave': 'retro-dial',
+    'appliances.washing-machine': 'front-load',
+    'appliances.toaster': 'retro-chrome-rounded',
+    'appliances.blender': 'retro-beehive',
   };
 
   const matrix = buildMatrixFromTuple(['C', 'C', 'C', 'C', 'A', 'A', 'C', 'C', 'C', 'C', 'C', 'C']);

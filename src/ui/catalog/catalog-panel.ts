@@ -45,6 +45,9 @@ const FAMILY_LABELS_PT: Readonly<Record<string, string>> = {
   'electronics.game-console': 'Consoles de Videogame',
   'electronics.remote-control': 'Controles Remotos',
   'appliances.microwave': 'Micro-ondas',
+  'appliances.washing-machine': 'Lavadoras de Roupas',
+  'appliances.toaster': 'Torradeiras',
+  'appliances.blender': 'Liquidificadores',
 };
 
 const ARM_SHORT_PT: Readonly<Record<string, string>> = {
