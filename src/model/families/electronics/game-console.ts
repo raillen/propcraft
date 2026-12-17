@@ -41,6 +41,8 @@ export interface GameConsoleParameters extends ParameterRecord {
   readonly orientation: GameConsoleOrientation;
   readonly portCount: number;
   readonly hasStand: boolean;
+  readonly isDigitalEdition: boolean;
+  readonly hasGamepad: boolean;
   readonly isPoweredLit: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -191,6 +193,33 @@ export const GAME_CONSOLE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'isDigitalEdition',
+    type: 'bool',
+    label: 'All-Digital (No Optical Drive)',
+    description: 'Removes the optical disc slot and eject button for a clean symmetrical all-digital shell.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['consoleStyle'] === 'modern-tower' || p['consoleStyle'] === 'slim-horizontal',
+    dependencies: ['consoleStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasGamepad',
+    type: 'bool',
+    label: 'Companion Gamepad Controller',
+    description: 'Places a matching ergonomic wireless gamepad grounded in front of the console.',
+    defaultValue: false,
+    trueWeight: 0.45,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
     key: 'isPoweredLit',
     type: 'bool',
     label: 'Power & Accent Lighting',
@@ -328,6 +357,8 @@ export const GAME_CONSOLE_DEFAULT_PARAMETERS: GameConsoleParameters = {
   orientation: 'vertical',
   portCount: 2,
   hasStand: true,
+  isDigitalEdition: false,
+  hasGamepad: false,
   isPoweredLit: true,
   bodyMaterial: 'plastic-molded',
   bodyColor: '#eceff3',
@@ -423,6 +454,21 @@ export function validateGameConsoleSemantics(parameters: ParameterRecord): reado
       relatedPaths: ['parameters.consoleStyle'],
       message: `O portátil em dock exige largura >= ${CONSOLE_HANDHELD_MIN_WIDTH_METERS.toFixed(2)} m, profundidade <= ${CONSOLE_HANDHELD_MAX_DEPTH_METERS.toFixed(2)} m e altura entre 0,10 m e 0,18 m.`,
       hint: 'Ajuste para dimensões compactas de dock (ex.: 0,25 m × 0,07 m × 0,13 m).',
+    });
+  }
+
+  if (
+    p.isDigitalEdition === true &&
+    consoleStyle !== 'modern-tower' &&
+    consoleStyle !== 'slim-horizontal'
+  ) {
+    diagnostics.push({
+      code: 'CONSOLE_DIGITAL_EDITION_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.isDigitalEdition',
+      relatedPaths: ['parameters.consoleStyle'],
+      message: `A arquitetura "${consoleStyle}" utiliza mídia física dedicada e não possui edição "All-Digital" sem leitor.`,
+      hint: 'Desative "isDigitalEdition" ou alterne para "modern-tower" ou "slim-horizontal".',
     });
   }
 
@@ -587,6 +633,7 @@ export const GAME_CONSOLE_PRESETS: readonly GameConsolePresetDefinition[] = [
       orientation: 'vertical',
       portCount: 3,
       hasStand: false,
+      isDigitalEdition: true,
       isPoweredLit: true,
       bodyMaterial: 'metal-iron',
       bodyColor: '#1a1e24',
@@ -647,6 +694,62 @@ export const GAME_CONSOLE_PRESETS: readonly GameConsolePresetDefinition[] = [
       roughness: 0.44,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'pro-tower-with-gamepad',
+    name: 'Torre Pro com Controle Sem Fio',
+    description:
+      'Vertical obsidian pro tower console with disc-drive slot, blue illuminated core strip, circular pedestal, and matching wireless dual-stick gamepad.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'console-pro-gamepad-09',
+    parameters: {
+      consoleStyle: 'modern-tower',
+      widthMeters: 0.12,
+      depthMeters: 0.27,
+      heightMeters: 0.37,
+      orientation: 'vertical',
+      portCount: 3,
+      hasStand: true,
+      isDigitalEdition: false,
+      hasGamepad: true,
+      isPoweredLit: true,
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#1b2029',
+      accentMaterial: 'metal-iron',
+      accentColor: '#2563eb',
+      roughness: 0.3,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'retro-arcade-bundle-90s',
+    name: 'Console 16-Bit Retrô com Controle',
+    description:
+      '1990s dark-charcoal cartridge deck with seated ribbed game cart, crimson power sliders, front controller bays, and companion ergonomic gamepad.',
+    artisticStyle: 'stylized-hq',
+    designStyle: 'neutral',
+    seed: 'console-retro-bundle-10',
+    parameters: {
+      consoleStyle: 'retro-cartridge',
+      widthMeters: 0.27,
+      depthMeters: 0.22,
+      heightMeters: 0.068,
+      orientation: 'horizontal',
+      portCount: 2,
+      hasStand: true,
+      isDigitalEdition: false,
+      hasGamepad: true,
+      isPoweredLit: true,
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#2a2e36',
+      accentMaterial: 'plastic-molded',
+      accentColor: '#c83e2b',
+      roughness: 0.42,
+      finish: 'matte',
+      wearRatio: 0.1,
     },
   },
 ] as const;

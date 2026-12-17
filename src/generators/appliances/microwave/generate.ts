@@ -424,6 +424,43 @@ export function generateMicrowaveAsset(
     hardwareParts.push(
       buildBoxPanel(flangeW, flangeTop, 0.012, 0, flangeTopY - flangeTop * 0.5, halfD - 0.004, 0, 2, style),
     );
+  } else if (params.hasTopVentHood) {
+    // Over-the-range top front exhaust louver brow mounted cleanly above the swinging door clearance
+    const browH = 0.026;
+    const browD = 0.056;
+    const browZ = halfD - 0.006;
+    bodyParts.push(
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: w,
+          depthMeters: browD,
+          thicknessMeters: browH,
+          shape: shellCorner > 0 ? 'rounded-rectangle' : 'rectangle',
+          cornerRadiusMeters: shellCorner * 0.8,
+          bevelMeters: bevel * 0.5,
+          lod,
+          style: panelStyle,
+          yBottomMeters: h,
+        }),
+        0,
+        0,
+        halfD - browD * 0.5 + 0.018,
+      ),
+    );
+    if (lod < 2) {
+      const slatCount = lod === 0 ? 5 : 2;
+      const louverSpan = w * 0.86;
+      for (let l = 0; l < slatCount; l += 1) {
+        const ly = h + 0.005 + (l / Math.max(1, slatCount - 1)) * (browH - 0.01);
+        hardwareParts.push(
+          buildBoxPanel(louverSpan, 0.0032, 0.005, 0, ly, browZ + 0.023, 0, 2, style),
+        );
+      }
+    } else {
+      hardwareParts.push(
+        buildBoxPanel(w * 0.86, browH * 0.55, 0.004, 0, h + browH * 0.5, browZ + 0.022, 0, 2, style),
+      );
+    }
   }
 
   // Side cooling vent louvers (LOD0/1)
@@ -471,7 +508,7 @@ export function generateMicrowaveAsset(
     ),
   );
 
-  // Turntable plate inside cavity
+  // Turntable plate inside cavity (+ drive coupler spindle in LOD0 + interior waveguide cover)
   let turntableMesh: MeshData | null = null;
   if (params.hasTurnTable) {
     const platterR = Math.min(cavityW * 0.42, (d - wallT) * 0.39);
@@ -491,9 +528,84 @@ export function generateMicrowaveAsset(
       cavityBotY + 0.008,
       0,
     );
+    if (lod === 0) {
+      // Interior central drive roller ring & right waveguide mica plate
+      hardwareParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: platterR * 0.46 },
+              { y: 0.006, radius: platterR * 0.44 },
+            ],
+            radialSegments: 12,
+            capBottom: true,
+            capTop: true,
+          }),
+          cavityCenterX,
+          cavityBotY + 0.004,
+          0,
+        ),
+      );
+      interiorParts.push(
+        buildBoxPanel(0.004, cavityH * 0.38, d * 0.28, cavityCenterX + cavityW * 0.49, cavityBotY + cavityH * 0.54, -0.01, 0, 2, style),
+      );
+    }
     if (lod < 2) {
       // Interior cavity light diffuser strip on ceiling
       ledParts.push(buildBoxPanel(0.045, 0.004, 0.02, cavityCenterX, cavityBotY + cavityH - 0.003, 0, 0, 2, style));
+    }
+  }
+
+  // Optional elevated stainless wire Convection / Grill Rack inside cavity
+  if (params.hasGrillRack && lod < 2) {
+    const rackR = Math.min(cavityW * 0.33, (d - wallT) * 0.3);
+    const rackTopY = cavityBotY + 0.056;
+    const footY = params.hasTurnTable ? cavityBotY + 0.021 : cavityBotY + 0.008;
+    const ringSides = lod === 0 ? 8 : 4;
+    for (let s = 0; s < ringSides; s += 1) {
+      const a0 = (s / ringSides) * Math.PI * 2;
+      const a1 = ((s + 1) / ringSides) * Math.PI * 2;
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [cavityCenterX + Math.cos(a0) * rackR, rackTopY, Math.sin(a0) * rackR],
+          end: [cavityCenterX + Math.cos(a1) * rackR, rackTopY, Math.sin(a1) * rackR],
+          widthMeters: 0.0045,
+          isRound: lod === 0,
+          lod: 2,
+          style,
+        }),
+      );
+    }
+    const barCount = lod === 0 ? 5 : 2;
+    for (let b = 0; b < barCount; b += 1) {
+      const frac = (b / (barCount - 1)) * 2 - 1;
+      const zOff = frac * rackR * 0.72;
+      const halfSpanX = Math.sqrt(Math.max(0.0004, rackR * rackR - zOff * zOff));
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [cavityCenterX - halfSpanX, rackTopY, zOff],
+          end: [cavityCenterX + halfSpanX, rackTopY, zOff],
+          widthMeters: 0.0036,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
+    }
+    for (let leg = 0; leg < 3; leg += 1) {
+      const ang = (leg / 3) * Math.PI * 2 + 0.4;
+      const lx = cavityCenterX + Math.cos(ang) * rackR * 0.92;
+      const lz = Math.sin(ang) * rackR * 0.92;
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [lx, footY, lz],
+          end: [lx, rackTopY, lz],
+          widthMeters: 0.0045,
+          isRound: false,
+          lod: 2,
+          style,
+        }),
+      );
     }
   }
 
@@ -531,6 +643,11 @@ export function generateMicrowaveAsset(
     for (let k = 0; k < knobCount; k += 1) {
       const ky = cavityBotY + cavityH * (knobCount === 2 ? (k === 0 ? 0.66 : 0.36) : 0.48);
       hardwareParts.push(translateMesh(knobMesh, panelCenterX, ky, frontZ));
+      if (lod < 2) {
+        hardwareParts.push(
+          buildBoxPanel(0.0035, 0.013, 0.004, panelCenterX, ky + 0.005, frontZ + 0.017, 0, 2, style),
+        );
+      }
     }
   } else if (lod < 2) {
     // 3x4 numeric membrane keypad buttons
@@ -557,6 +674,27 @@ export function generateMicrowaveAsset(
   const doorT = 0.022;
   const hingePos: VectorTuple = [-halfW + wallT * 0.45, cavityBotY - 0.006, halfD];
   const doorAngleRad = degreesToRadians(params.doorOpenDegrees);
+
+  if (lod === 0) {
+    for (const hy of [cavityBotY + 0.01, cavityBotY + doorH - 0.02] as const) {
+      hardwareParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.005 },
+              { y: 0.014, radius: 0.005 },
+            ],
+            radialSegments: 8,
+            capBottom: true,
+            capTop: true,
+          }),
+          hingePos[0],
+          hy,
+          halfD + 0.004,
+        ),
+      );
+    }
+  }
 
   const localDoorParts: MeshData[] = [];
   const localDoorHardware: MeshData[] = [];
@@ -955,16 +1093,17 @@ export function generateMicrowaveAsset(
     elevationMeters: 0,
   });
 
+  const topSurfaceY = params.hasTopVentHood && !isBuiltIn ? h + 0.026 : h;
   builder.addSupportSurface({
     id: 'top',
     polygon: [
-      [-halfW * 0.9, h, -halfD * 0.9],
-      [halfW * 0.9, h, -halfD * 0.9],
-      [halfW * 0.9, h, halfD * 0.9],
-      [-halfW * 0.9, h, halfD * 0.9],
+      [-halfW * 0.9, topSurfaceY, -halfD * 0.9],
+      [halfW * 0.9, topSurfaceY, -halfD * 0.9],
+      [halfW * 0.9, topSurfaceY, halfD * 0.9],
+      [-halfW * 0.9, topSurfaceY, halfD * 0.9],
     ],
     normal: [0, 1, 0],
-    elevationMeters: h,
+    elevationMeters: topSurfaceY,
   });
 
   builder.addConnector({
@@ -979,7 +1118,7 @@ export function generateMicrowaveAsset(
   builder.addConnector({
     id: 'top-surface',
     type: 'surface',
-    position: [0, h, 0],
+    position: [0, topSurfaceY, 0],
     rotation: [0, 0, 0],
     normal: [0, 1, 0],
     compatibleTags: ['kitchen-prop', 'container', 'spice-jar'],

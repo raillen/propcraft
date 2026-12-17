@@ -36,6 +36,8 @@ export interface RouterParameters extends ParameterRecord {
   readonly antennaCount: number;
   readonly antennaAngleDegrees: number;
   readonly portCount: number;
+  readonly hasDisplayScreen: boolean;
+  readonly hasHeatSinkFins: boolean;
   readonly isPoweredLit: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -188,6 +190,37 @@ export const ROUTER_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasDisplayScreen',
+    type: 'bool',
+    label: 'Front OLED Status Screen',
+    description: 'Adds a framed front OLED telemetry display panel (not used on classic retro ADSL modems).',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['routerStyle'] !== 'retro-modem',
+    dependencies: ['routerStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasHeatSinkFins',
+    type: 'bool',
+    label: 'Anodized Heatsink Fins',
+    description: 'Replaces flat top cooling louvers with tall CNC extruded aluminum heatsink fins (desktop and gaming routers).',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['routerStyle'] !== 'mesh-cylinder' &&
+      p['routerStyle'] !== 'rackmount-1u' &&
+      p['routerStyle'] !== 'retro-modem',
+    dependencies: ['routerStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'isPoweredLit',
     type: 'bool',
     label: 'Active Status LEDs',
@@ -325,6 +358,8 @@ export const ROUTER_DEFAULT_PARAMETERS: RouterParameters = {
   antennaCount: 4,
   antennaAngleDegrees: 15,
   portCount: 5,
+  hasDisplayScreen: false,
+  hasHeatSinkFins: false,
   isPoweredLit: true,
   bodyMaterial: 'plastic-molded',
   bodyColor: '#1f242c',
@@ -413,6 +448,34 @@ export function validateRouterSemantics(parameters: ParameterRecord): readonly D
       relatedPaths: ['parameters.depthMeters', 'parameters.routerStyle'],
       message: `O nó "mesh-cylinder" exige altura mínima de ${ROUTER_MIN_MESH_HEIGHT_METERS.toFixed(2)} m e base circular (diferença entre largura e profundidade <= ${ROUTER_MAX_MESH_FOOTPRINT_DIFF_METERS.toFixed(2)} m).`,
       hint: 'Defina altura >= 0,12 m e mantenha largura e profundidade próximas.',
+    });
+  }
+
+  if (routerStyle === 'retro-modem' && p.hasDisplayScreen === true) {
+    diagnostics.push({
+      code: 'ROUTER_RETRO_NO_DISPLAY',
+      severity: 'error',
+      path: 'parameters.hasDisplayScreen',
+      relatedPaths: ['parameters.routerStyle'],
+      message:
+        'Modems ADSL verticais clássicos ("retro-modem") utilizam apenas LEDs discretos e não suportam visor OLED frontal.',
+      hint: 'Desative "hasDisplayScreen" ou alterne para "Consumer Desktop", "Mesh Cylinder Node" ou "Gaming Spider".',
+    });
+  }
+
+  if (
+    (routerStyle === 'mesh-cylinder' ||
+      routerStyle === 'rackmount-1u' ||
+      routerStyle === 'retro-modem') &&
+    p.hasHeatSinkFins === true
+  ) {
+    diagnostics.push({
+      code: 'ROUTER_STYLE_NO_HEATSINK_FINS',
+      severity: 'error',
+      path: 'parameters.hasHeatSinkFins',
+      relatedPaths: ['parameters.routerStyle'],
+      message: `A arquitetura "${routerStyle}" possui perfil fechado/rack e não comporta aletas externas de dissipador no topo.`,
+      hint: 'Desative "hasHeatSinkFins" ou escolha "Consumer Desktop" ou "Gaming Spider".',
     });
   }
 
@@ -636,6 +699,62 @@ export const ROUTER_PRESETS: readonly RouterPresetDefinition[] = [
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'wifi7-oled-heatsink',
+    name: 'Roteador Tri-Band Wi-Fi 7 OLED',
+    description:
+      'Flagship brushed-titanium Wi-Fi 7 studio router with anodized top heatsink fins, 6 flared antennas, brass SMA collars, and live front OLED diagnostics screen.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'router-wifi7-oled-09',
+    parameters: {
+      routerStyle: 'consumer-desktop',
+      widthMeters: 0.28,
+      depthMeters: 0.17,
+      heightMeters: 0.052,
+      antennaCount: 6,
+      antennaAngleDegrees: 20,
+      portCount: 6,
+      hasDisplayScreen: true,
+      hasHeatSinkFins: true,
+      isPoweredLit: true,
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#2c333d',
+      accentMaterial: 'metal-painted',
+      accentColor: '#c49844',
+      roughness: 0.3,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'mesh-tower-oled',
+    name: 'Nó Mesh Cilíndrico com Visor',
+    description:
+      'Matte-charcoal cylindrical Wi-Fi mesh tower featuring a brushed steel top cooling cap, wraparound LED collar, and front OLED network readout.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'router-mesh-oled-10',
+    parameters: {
+      routerStyle: 'mesh-cylinder',
+      widthMeters: 0.13,
+      depthMeters: 0.13,
+      heightMeters: 0.22,
+      antennaCount: 0,
+      antennaAngleDegrees: 0,
+      portCount: 4,
+      hasDisplayScreen: true,
+      hasHeatSinkFins: false,
+      isPoweredLit: true,
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#222730',
+      accentMaterial: 'metal-steel',
+      accentColor: '#98a1ad',
+      roughness: 0.28,
+      finish: 'satin',
+      wearRatio: 0.02,
     },
   },
 ] as const;

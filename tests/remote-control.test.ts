@@ -141,10 +141,23 @@ describe('Prop Family: electronics.remote-control', () => {
       cradle.metadata.bounds.max[1] > flat.metadata.bounds.max[1] + 0.08,
       'Cradle stand must elevate remote upright significantly higher than laying flat',
     );
+
+    const solarRemote = assertHealthyRemoteControl({
+      remoteStyle: 'streaming-minimal',
+      lengthMeters: 0.16,
+      widthMeters: 0.042,
+      buttonRows: 2,
+      hasSolarStrip: true,
+      hasShuttleWheel: true,
+    });
+    assert.ok(
+      solarRemote.parts.some((p) => p.partId === 'remote-solar-panel'),
+      'Remote with hasSolarStrip=true must emit photovoltaic solar panel part',
+    );
   });
 
-  it('validates and generates all 8 official remote control presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(REMOTE_CONTROL_PRESETS.length, 8);
+  it('validates and generates all 10 official remote control presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(REMOTE_CONTROL_PRESETS.length, 10);
     assert.equal(REMOTE_CONTROL_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of REMOTE_CONTROL_PRESETS) {
@@ -205,6 +218,29 @@ describe('Prop Family: electronics.remote-control', () => {
       buttonRows: 6,
     });
     assert.ok(stubbyRemote.some((d) => d.code === 'REMOTE_DIMENSIONS_RATIO'));
+
+    const acShuttle = validateRemoteControlSemantics({
+      ...REMOTE_CONTROL_DEFAULT_PARAMETERS,
+      remoteStyle: 'ac-climate',
+      hasScreen: true,
+      hasShuttleWheel: true,
+      lengthMeters: 0.17,
+      widthMeters: 0.056,
+    });
+    const dShuttle = acShuttle.find((d) => d.code === 'REMOTE_SHUTTLE_INCOMPATIBLE');
+    assert.ok(dShuttle);
+    assert.ok(dShuttle.hint && dShuttle.hint.length > 5);
+
+    const retroSolar = validateRemoteControlSemantics({
+      ...REMOTE_CONTROL_DEFAULT_PARAMETERS,
+      remoteStyle: 'retro-clicker',
+      hasScreen: false,
+      buttonRows: 1,
+      hasSolarStrip: true,
+      lengthMeters: 0.16,
+      widthMeters: 0.056,
+    });
+    assert.ok(retroSolar.some((d) => d.code === 'REMOTE_SOLAR_RETRO_INCOMPATIBLE'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

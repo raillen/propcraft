@@ -24,6 +24,8 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 | `thicknessMeters` | float | `0.016` | `m`, `0.012..0.030`, passo `0.002` | `remoteStyle` | triangular |
 | `buttonRows` | int | `2` | `1..7`, passo `1` | `remoteStyle !== 'retro-clicker'` | uniform |
 | `hasScreen` | bool | `false` | boolean | `remoteStyle !== 'retro-clicker'` | weighted |
+| `hasShuttleWheel` | bool | `false` | boolean | `remoteStyle !== 'retro-clicker' && remoteStyle !== 'ac-climate'` | weighted |
+| `hasSolarStrip` | bool | `false` | boolean | `remoteStyle !== 'retro-clicker'` | weighted |
 | `isLit` | bool | `true` | boolean | Sempre | weighted |
 | `bodyMaterial` / `bodyColor` | material/color | `plastic-molded` / `#1d222a` | polímero, metais, madeira | Sempre | weighted/uniform |
 | `accentMaterial` / `accentColor` | material/color | `metal-iron` / `#49525e` | polímero, metais | Sempre | weighted/uniform |
@@ -34,9 +36,11 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 - `REMOTE_STREAMING_BUTTON_LIMIT`: controles `streaming-minimal` não usam teclado numérico extenso e limitam `buttonRows <= 3`.
 - `REMOTE_AC_REQUIRES_SCREEN`: controles `ac-climate` exigem tela de telemetria ativa (`hasScreen = true`) para exibir temperatura e modo.
 - `REMOTE_RETRO_NO_SCREEN`: o modelo clássico `retro-clicker` não possui display digital (`hasScreen = false`) e limita `buttonRows <= 2`.
-- `REMOTE_DIMENSIONS_RATIO`: o comprimento do controle precisa ser pelo menos `2,2 × largura` e comportar o número de fileiras de botões sem ultrapassar o casco.
+- `REMOTE_SHUTTLE_INCOMPATIBLE`: `retro-clicker` e `ac-climate` não comportam seletor rotativo jog-shuttle (`hasShuttleWheel = false`).
+- `REMOTE_SOLAR_RETRO_INCOMPATIBLE`: `retro-clicker` é puramente mecânico e rejeita painel solar fotovoltaico (`hasSolarStrip = false`).
+- `REMOTE_DIMENSIONS_RATIO`: o comprimento do controle precisa ser pelo menos `2,2 × largura` e comportar tela, fileiras de botões e eventual faixa solar inferior sem ultrapassar o casco.
 
-### Presets oficiais (8)
+### Presets oficiais (10)
 
 1. `base-neutral` (Modelo Base Neutro — Streaming Stick)
 2. `smart-tv-standard` (Controle Smart TV Padrão)
@@ -46,19 +50,21 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 6. `slim-cinema-wand` (Controle Minimalista Cinema)
 7. `atompunk-raygun-clicker` (Comando Orbital Atompunk)
 8. `steampunk-brass-telegraph` (Comando Telegráfico Steampunk)
+9. `eco-solar-streaming` (Controle Eco Solar Streaming)
+10. `studio-jog-av-controller` (Controlador AV Estúdio com Jog-Wheel)
 
 ## Construção
 
 Motores: `Panel Engine`, `Bevel Engine`, `Revolution Engine`, `Assembly Engine`.
 
-- Casco principal ergonômico com dorso chanfrado ou curvado, janela frontal emissora IR escurecida em `-Z` e compartimento opcional de suporte `cradle` inclinado em `Y = 0`.
-- Aro direcional D-pad em anel + botão central, rockers de volume/canal, teclas numéricas 3×N (`buttonRows`) e botões coloridos assentados sobre o topo do casco sem flutuar.
-- Tela LCD opcional embutida com moldura elevada e brilho emissivo suave quando `isLit = true`.
+- Casco principal ergonômico com dorso chanfrado ou curvado, domo emissor IR frontal em `-Z` (`LOD0`) e compartimento opcional de suporte `cradle` inclinado em `Y = 0`.
+- Aro direcional D-pad em anel (ou dial rotativo jog-shuttle serrilhado quando `hasShuttleWheel = true`), rockers duplos dedicados de volume/canal, botão de microfone, teclas numéricas 3×N (`buttonRows`) e botões coloridos assentados sobre o topo do casco sem flutuar.
+- Tela LCD opcional embutida com moldura elevada e brilho emissivo suave quando `isLit = true`, além de faixa fotovoltaica inferior (`remote-solar-panel`) com divisórias de células em LOD0 quando `hasSolarStrip = true`.
 - Componentes V2: `perimeter-trim` e `status-lights` em `atompunk`; `side-gears` e `pressure-gauge` em `steampunk`.
 
 ## Metadados, materiais e LOD
 
-- Slots: `body`, `accent`, `led`.
+- Slots: `body`, `accent`, `led`, `screen` (quando `hasScreen = true`), `solar` (quando `hasSolarStrip = true`).
 - Support surfaces: `bottom` (`Y = 0`).
 - Connectors: `floor-mount` (`Y = 0`).
 - Sockets internos: `front-panel`, `housing-side`.

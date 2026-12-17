@@ -36,6 +36,8 @@ export interface RemoteControlParameters extends ParameterRecord {
   readonly thicknessMeters: number;
   readonly buttonRows: number;
   readonly hasScreen: boolean;
+  readonly hasShuttleWheel: boolean;
+  readonly hasSolarStrip: boolean;
   readonly isLit: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -184,6 +186,35 @@ export const REMOTE_CONTROL_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasShuttleWheel',
+    type: 'bool',
+    label: 'Knurled Jog / Shuttle Wheel',
+    description: 'Upgrades the directional hub into a precision knurled rotary jog-shuttle dial (streaming, TV, and universal controllers).',
+    defaultValue: false,
+    trueWeight: 0.3,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['remoteStyle'] !== 'retro-clicker' && p['remoteStyle'] !== 'ac-climate',
+    dependencies: ['remoteStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasSolarStrip',
+    type: 'bool',
+    label: 'Photovoltaic Solar Strip',
+    description: 'Inlays a recessed photovoltaic charging strip along the lower chin bezel.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['remoteStyle'] !== 'retro-clicker',
+    dependencies: ['remoteStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'isLit',
     type: 'bool',
     label: 'Backlight & Status LED',
@@ -321,6 +352,8 @@ export const REMOTE_CONTROL_DEFAULT_PARAMETERS: RemoteControlParameters = {
   thicknessMeters: 0.016,
   buttonRows: 2,
   hasScreen: false,
+  hasShuttleWheel: false,
+  hasSolarStrip: false,
   isLit: true,
   bodyMaterial: 'plastic-molded',
   bodyColor: '#1d222a',
@@ -381,14 +414,42 @@ export function validateRemoteControlSemantics(parameters: ParameterRecord): rea
     });
   }
 
+  const hasShuttleWheel = p.hasShuttleWheel === true;
+  const hasSolarStrip = p.hasSolarStrip === true;
+
+  if (
+    hasShuttleWheel &&
+    (remoteStyle === 'retro-clicker' || remoteStyle === 'ac-climate')
+  ) {
+    diagnostics.push({
+      code: 'REMOTE_SHUTTLE_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasShuttleWheel',
+      relatedPaths: ['parameters.remoteStyle'],
+      message: `O estilo "${remoteStyle}" não utiliza anel direcional rotativo jog-shuttle.`,
+      hint: 'Desative "hasShuttleWheel" ou alterne para "streaming-minimal", "tv-standard" ou "universal-pro".',
+    });
+  }
+
+  if (hasSolarStrip && remoteStyle === 'retro-clicker') {
+    diagnostics.push({
+      code: 'REMOTE_SOLAR_RETRO_INCOMPATIBLE',
+      severity: 'error',
+      path: 'parameters.hasSolarStrip',
+      relatedPaths: ['parameters.remoteStyle'],
+      message: 'O clicker clássico dos anos 1970 é totalmente mecânico e não possui painel solar fotovoltaico.',
+      hint: 'Desative "hasSolarStrip" ou selecione um controle remoto moderno.',
+    });
+  }
+
   const minLengthForRows =
-    0.075 + (hasScreen ? 0.036 : 0) + buttonRows * 0.013;
+    0.075 + (hasScreen ? 0.036 : 0) + (hasSolarStrip ? 0.016 : 0) + buttonRows * 0.013;
   if (lengthMeters < widthMeters * REMOTE_MIN_LENGTH_TO_WIDTH_RATIO || lengthMeters < minLengthForRows) {
     diagnostics.push({
       code: 'REMOTE_DIMENSIONS_RATIO',
       severity: 'error',
       path: 'parameters.lengthMeters',
-      relatedPaths: ['parameters.widthMeters', 'parameters.buttonRows', 'parameters.hasScreen'],
+      relatedPaths: ['parameters.widthMeters', 'parameters.buttonRows', 'parameters.hasScreen', 'parameters.hasSolarStrip'],
       message: `O comprimento (${lengthMeters.toFixed(3)} m) precisa manter proporção ergonômica (>= 2,2× largura) e comportar as ${buttonRows} fileiras de botões (mínimo ${Math.max(widthMeters * REMOTE_MIN_LENGTH_TO_WIDTH_RATIO, minLengthForRows).toFixed(3)} m).`,
       hint: 'Aumente "lengthMeters" ou reduza largura/quantidade de fileiras de botões.',
     });
@@ -615,6 +676,62 @@ export const REMOTE_CONTROL_PRESETS: readonly RemoteControlPresetDefinition[] = 
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'eco-solar-streaming',
+    name: 'Controle Eco Solar Streaming',
+    description:
+      'Recycled matte-ivory streaming wand with recessed lower photovoltaic solar charging cell strip, tactile circular D-pad, and dual volume/channel rockers.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'remote-eco-solar-09',
+    parameters: {
+      remoteStyle: 'streaming-minimal',
+      standStyle: 'flat',
+      lengthMeters: 0.16,
+      widthMeters: 0.042,
+      thicknessMeters: 0.015,
+      buttonRows: 2,
+      hasScreen: false,
+      hasShuttleWheel: false,
+      hasSolarStrip: true,
+      isLit: true,
+      bodyMaterial: 'plastic-molded',
+      bodyColor: '#eaecef',
+      accentMaterial: 'plastic-molded',
+      accentColor: '#363d48',
+      roughness: 0.34,
+      finish: 'matte',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'studio-jog-av-controller',
+    name: 'Controlador AV Estúdio com Jog-Wheel',
+    description:
+      'Brushed-titanium home-theater deck controller docked in angled charging cradle with upper OLED screen and knurled chrome shuttle wheel.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'remote-studio-jog-10',
+    parameters: {
+      remoteStyle: 'universal-pro',
+      standStyle: 'cradle',
+      lengthMeters: 0.22,
+      widthMeters: 0.056,
+      thicknessMeters: 0.02,
+      buttonRows: 4,
+      hasScreen: true,
+      hasShuttleWheel: true,
+      hasSolarStrip: false,
+      isLit: true,
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#2b313b',
+      accentMaterial: 'metal-chrome',
+      accentColor: '#ccd3da',
+      roughness: 0.26,
+      finish: 'satin',
+      wearRatio: 0.02,
     },
   },
 ] as const;

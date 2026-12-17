@@ -25,6 +25,8 @@ export type MicrowaveStyle =
 export const MICROWAVE_MIN_WIDTH_METERS = 0.4;
 export const MICROWAVE_MIN_DEPTH_METERS = 0.3;
 export const MICROWAVE_MIN_BUILTIN_WIDTH_METERS = 0.54;
+export const MICROWAVE_MIN_GRILL_HEIGHT_METERS = 0.28;
+export const MICROWAVE_MIN_GRILL_WIDTH_METERS = 0.46;
 export const MICROWAVE_MAX_DOOR_ANGLE_DEGREES = 95;
 
 export interface MicrowaveParameters extends ParameterRecord {
@@ -34,6 +36,8 @@ export interface MicrowaveParameters extends ParameterRecord {
   readonly heightMeters: number;
   readonly doorOpenDegrees: number;
   readonly hasTurnTable: boolean;
+  readonly hasGrillRack: boolean;
+  readonly hasTopVentHood: boolean;
   readonly isPoweredLit: boolean;
   readonly bodyMaterial: MaterialPresetId;
   readonly bodyColor: string;
@@ -160,6 +164,33 @@ export const MICROWAVE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasGrillRack',
+    type: 'bool',
+    label: 'Elevated Grill / Convection Rack',
+    description: 'Places a stainless wire convection/grill rack inside the cavity above the turntable.',
+    defaultValue: false,
+    trueWeight: 0.4,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    dependencies: ['heightMeters', 'widthMeters'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasTopVentHood',
+    type: 'bool',
+    label: 'Over-the-Range Exhaust Vent',
+    description: 'Adds a full-width top front exhaust louver brow for over-the-range installation (not compatible with built-in niche trim).',
+    defaultValue: false,
+    trueWeight: 0.3,
+    group: 'structure',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['microwaveStyle'] !== 'built-in-trim',
+    dependencies: ['microwaveStyle'],
     subSeedComponent: 'details',
   },
   {
@@ -299,6 +330,8 @@ export const MICROWAVE_DEFAULT_PARAMETERS: MicrowaveParameters = {
   heightMeters: 0.3,
   doorOpenDegrees: 0,
   hasTurnTable: true,
+  hasGrillRack: false,
+  hasTopVentHood: false,
   isPoweredLit: true,
   bodyMaterial: 'metal-steel',
   bodyColor: '#cfd4dc',
@@ -356,6 +389,35 @@ export function validateMicrowaveSemantics(parameters: ParameterRecord): readonl
       relatedPaths: ['parameters.microwaveStyle'],
       message: `Micro-ondas de embutir ("built-in-trim") exigem largura mínima de ${MICROWAVE_MIN_BUILTIN_WIDTH_METERS.toFixed(2)} m com moldura de nicho (atual ${widthMeters.toFixed(2)} m).`,
       hint: 'Aumente a largura para >= 0,54 m ou alterne para "countertop-handle".',
+    });
+  }
+
+  const heightMeters = readNumber(p.heightMeters, MICROWAVE_DEFAULT_PARAMETERS.heightMeters);
+
+  if (
+    p.hasGrillRack === true &&
+    (heightMeters < MICROWAVE_MIN_GRILL_HEIGHT_METERS ||
+      widthMeters < MICROWAVE_MIN_GRILL_WIDTH_METERS)
+  ) {
+    diagnostics.push({
+      code: 'MICROWAVE_GRILL_RACK_CLEARANCE',
+      severity: 'error',
+      path: heightMeters < MICROWAVE_MIN_GRILL_HEIGHT_METERS ? 'parameters.heightMeters' : 'parameters.widthMeters',
+      relatedPaths: ['parameters.hasGrillRack'],
+      message: `A grelha elevada de convecção exige altura interna mínima (${heightMeters.toFixed(2)} m >= ${MICROWAVE_MIN_GRILL_HEIGHT_METERS.toFixed(2)} m) e largura >= ${MICROWAVE_MIN_GRILL_WIDTH_METERS.toFixed(2)} m.`,
+      hint: 'Aumente altura (>= 0,28 m) e largura (>= 0,46 m) ou desative "hasGrillRack".',
+    });
+  }
+
+  if (p.hasTopVentHood === true && microwaveStyle === 'built-in-trim') {
+    diagnostics.push({
+      code: 'MICROWAVE_VENT_BUILTIN_CONFLICT',
+      severity: 'error',
+      path: 'parameters.hasTopVentHood',
+      relatedPaths: ['parameters.microwaveStyle'],
+      message:
+        'Modelos de embutir ("built-in-trim") fecham rente ao nicho do armário e não permitem exaustor frontal superior externo.',
+      hint: 'Desative "hasTopVentHood" ou alterne para "countertop-handle" ou "push-button-latch".',
     });
   }
 
@@ -583,6 +645,60 @@ export const MICROWAVE_PRESETS: readonly MicrowavePresetDefinition[] = [
       roughness: 0.44,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'convection-grill-stainless',
+    name: 'Micro-ondas Convecção & Grill 34L',
+    description:
+      'Brushed-stainless 34L convection microwave with hinged door open 55°, interior glass turntable, and elevated stainless wire grill rack.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'microwave-convection-grill-09',
+    parameters: {
+      microwaveStyle: 'countertop-handle',
+      widthMeters: 0.54,
+      depthMeters: 0.42,
+      heightMeters: 0.32,
+      doorOpenDegrees: 55,
+      hasTurnTable: true,
+      hasGrillRack: true,
+      hasTopVentHood: false,
+      isPoweredLit: true,
+      bodyMaterial: 'metal-steel',
+      bodyColor: '#bcc4cf',
+      hardwareMaterial: 'metal-iron',
+      hardwareColor: '#252a33',
+      roughness: 0.28,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'over-range-exhaust-pro',
+    name: 'Micro-ondas Exaustor Over-the-Range',
+    description:
+      'Wide matte-obsidian over-the-range kitchen exhaust microwave with brushed stainless top vent louver brow and tubular vertical pull bar.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'microwave-over-range-10',
+    parameters: {
+      microwaveStyle: 'countertop-handle',
+      widthMeters: 0.62,
+      depthMeters: 0.4,
+      heightMeters: 0.36,
+      doorOpenDegrees: 0,
+      hasTurnTable: true,
+      hasGrillRack: false,
+      hasTopVentHood: true,
+      isPoweredLit: true,
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#1c2128',
+      hardwareMaterial: 'metal-steel',
+      hardwareColor: '#aeb6c2',
+      roughness: 0.34,
+      finish: 'satin',
+      wearRatio: 0.04,
     },
   },
 ] as const;

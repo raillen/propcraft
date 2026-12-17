@@ -92,10 +92,28 @@ describe('Prop Family: appliances.microwave', () => {
       open.metadata.bounds.max[2] > closed.metadata.bounds.max[2] + 0.18,
       'Swinging the left-hinged door open must project forward in +Z beyond closed depth',
     );
+
+    const withVentAndGrill = assertHealthyMicrowave({
+      microwaveStyle: 'countertop-handle',
+      widthMeters: 0.56,
+      depthMeters: 0.4,
+      heightMeters: 0.32,
+      doorOpenDegrees: 55,
+      hasGrillRack: true,
+      hasTopVentHood: true,
+    });
+    assert.ok(
+      withVentAndGrill.metadata.bounds.max[1] > closed.metadata.bounds.max[1] + 0.035,
+      'Over-the-range exhaust brow must rise above the base cabinet roof height',
+    );
+    assert.ok(
+      withVentAndGrill.metrics.triangleCount > closed.metrics.triangleCount,
+      'Grill rack and exhaust brow should add geometric detail cleanly',
+    );
   });
 
-  it('validates and generates all 8 official microwave presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(MICROWAVE_PRESETS.length, 8);
+  it('validates and generates all 10 official microwave presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(MICROWAVE_PRESETS.length, 10);
     assert.equal(MICROWAVE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of MICROWAVE_PRESETS) {
@@ -146,6 +164,24 @@ describe('Prop Family: appliances.microwave', () => {
       doorOpenDegrees: 140,
     });
     assert.ok(badDoorAngle.some((d) => d.code === 'MICROWAVE_DOOR_CLEARANCE'));
+
+    const crampedGrill = validateMicrowaveSemantics({
+      ...MICROWAVE_DEFAULT_PARAMETERS,
+      widthMeters: 0.44,
+      heightMeters: 0.24,
+      hasGrillRack: true,
+    });
+    const dGrill = crampedGrill.find((d) => d.code === 'MICROWAVE_GRILL_RACK_CLEARANCE');
+    assert.ok(dGrill);
+    assert.ok(dGrill.hint && dGrill.hint.length > 5);
+
+    const builtInVent = validateMicrowaveSemantics({
+      ...MICROWAVE_DEFAULT_PARAMETERS,
+      microwaveStyle: 'built-in-trim',
+      widthMeters: 0.6,
+      hasTopVentHood: true,
+    });
+    assert.ok(builtInVent.some((d) => d.code === 'MICROWAVE_VENT_BUILTIN_CONFLICT'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

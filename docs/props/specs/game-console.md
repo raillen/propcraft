@@ -24,6 +24,8 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 | `orientation` | enum | `vertical` | `vertical`, `horizontal` | `consoleStyle === 'modern-tower' || consoleStyle === 'slim-horizontal'` | weighted |
 | `portCount` | int | `2` | `2..4`, passo `1` | Sempre | uniform |
 | `hasStand` | bool | `true` | boolean | `consoleStyle !== 'handheld-docked'` | weighted |
+| `isDigitalEdition` | bool | `false` | boolean | `consoleStyle === 'modern-tower' \|\| consoleStyle === 'slim-horizontal'` | weighted |
+| `hasGamepad` | bool | `false` | boolean | Sempre | weighted |
 | `isPoweredLit` | bool | `true` | boolean | Sempre | weighted |
 | `bodyMaterial` / `bodyColor` | material/color | `plastic-molded` / `#eceff3` | polímero, metais, madeira | Sempre | weighted/uniform |
 | `accentMaterial` / `accentColor` | material/color | `metal-iron` / `#1d222b` | polímero, metais, madeira | Sempre | weighted/uniform |
@@ -31,12 +33,13 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 
 ### Relações semânticas e diagnósticos (PT-BR)
 
-- `CONSOLE_RETRO_HORIZONTAL_ONLY`: consoles `retro-cartridge`, `retro-box` e `handheld-docked` não operam em orientação vertical sem base dedicada.
+- `CONSOLE_RETRO_HORIZONTAL_ONLY`: consoles `retro-cartridge` e `retro-box` não operam em orientação vertical.
 - `CONSOLE_TOWER_VERTICAL_DIMENSIONS`: arquitetura `modern-tower` na vertical exige altura `>= 0,26 m` e largura máxima de `0,18 m`.
 - `CONSOLE_HORIZONTAL_HEIGHT`: consoles horizontais (`slim-horizontal`, `retro-cartridge`, `retro-box`) exigem altura máxima de `0,14 m` e largura mínima de `0,22 m`.
 - `CONSOLE_HANDHELD_PROPORTIONS`: `handheld-docked` exige altura entre `0,10 m` e `0,18 m`, largura `>= 0,20 m` e profundidade `<= 0,14 m`.
+- `CONSOLE_DIGITAL_EDITION_INCOMPATIBLE`: apenas arquiteturas modernas (`modern-tower` e `slim-horizontal`) suportam a variação `isDigitalEdition = true` sem leitor físico.
 
-### Presets oficiais (8)
+### Presets oficiais (10)
 
 1. `base-neutral` (Modelo Base Neutro — Torre Vertical)
 2. `modern-slim-horizontal` (Console Slim Horizontal)
@@ -46,14 +49,16 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 6. `compact-digital-tower` (Torre Digital Preta Fosca)
 7. `atompunk-nucleonic-deck` (Console Nucleônico Atompunk)
 8. `steampunk-babbage-engine` (Caixa de Jogos Babbage Steampunk)
+9. `pro-tower-with-gamepad` (Torre Pro com Controle Sem Fio)
+10. `retro-arcade-bundle-90s` (Console 16-Bit Retrô com Controle)
 
 ## Construção
 
 Motores: `Panel Engine`, `Bevel Engine`, `Revolution Engine`, `Assembly Engine`.
 
 - Base/pés ancorados estritamente em `Y = 0` (disco pedestal para torre vertical/dock ou 4 sapatas de borracha para horizontais).
-- Corpo estrutural principal dividido em núcleo/saia e abas/tampa com fendas de ventilação e slot de mídia ou cartucho embutido.
-- Portas frontais de controle/USB (`portCount`), botões físicos de energia/ejeção e detalhes de portátil (tela + analógicos + D-pad + botões).
+- Corpo estrutural principal dividido em núcleo/saia e abas/tampa com fendas de ventilação e slot de mídia ou cartucho com ranhuras laterais (`retro-cartridge`); opção `isDigitalEdition = true` remove a fenda e a saliência do drive óptico em consoles modernos.
+- Portas frontais de controle/USB (`portCount`), botões físicos de energia/ejeção, módulo traseiro HDMI/energia em LOD0 e controle sem fio ergonômico opcional (`hasGamepad = true`) apoiado em `Y = 0` à frente do console.
 - Iluminação emissiva de status (`led`) quando `isPoweredLit = true`.
 - Componentes V2: `perimeter-trim` e `status-lights` em `atompunk`; cantoneiras rebitadas, `side-gears`, `pressure-gauge` e válvula Edison em `steampunk`.
 

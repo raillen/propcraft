@@ -136,10 +136,27 @@ describe('Prop Family: electronics.game-console', () => {
       }
     }
     assert.equal(seenStyles.size, 5);
+
+    const standardTower = assertHealthyGameConsole({
+      consoleStyle: 'modern-tower',
+      orientation: 'vertical',
+      isDigitalEdition: false,
+      hasGamepad: false,
+    });
+    const digitalWithGamepad = assertHealthyGameConsole({
+      consoleStyle: 'modern-tower',
+      orientation: 'vertical',
+      isDigitalEdition: true,
+      hasGamepad: true,
+    });
+    assert.ok(
+      digitalWithGamepad.metadata.bounds.max[2] > standardTower.metadata.bounds.max[2] + 0.08,
+      'Companion gamepad in front must project forward cleanly in +Z while staying grounded',
+    );
   });
 
-  it('validates and generates all 8 official game console presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(GAME_CONSOLE_PRESETS.length, 8);
+  it('validates and generates all 10 official game console presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(GAME_CONSOLE_PRESETS.length, 10);
     assert.equal(GAME_CONSOLE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of GAME_CONSOLE_PRESETS) {
@@ -201,6 +218,19 @@ describe('Prop Family: electronics.game-console', () => {
       heightMeters: 0.3,
     });
     assert.ok(wideHandheld.some((d) => d.code === 'CONSOLE_HANDHELD_PROPORTIONS'));
+
+    const retroDigital = validateGameConsoleSemantics({
+      ...GAME_CONSOLE_DEFAULT_PARAMETERS,
+      consoleStyle: 'retro-cartridge',
+      orientation: 'horizontal',
+      widthMeters: 0.26,
+      heightMeters: 0.068,
+      isDigitalEdition: true,
+    });
+    const dDig = retroDigital.find((d) => d.code === 'CONSOLE_DIGITAL_EDITION_INCOMPATIBLE');
+    assert.ok(dDig);
+    assert.ok(dDig.hint && dDig.hint.length > 5);
+    assert.ok((dDig.relatedPaths ?? []).includes('parameters.consoleStyle'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

@@ -25,6 +25,8 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 | `heightMeters` | float | `0.30` | `m`, `0.24..0.40`, passo `0.02` | Sempre | triangular |
 | `doorOpenDegrees` | int | `0` | `deg`, `0..95`, passo `5` | Sempre | triangular |
 | `hasTurnTable` | bool | `true` | boolean | Sempre | weighted |
+| `hasGrillRack` | bool | `false` | boolean | `heightMeters >= 0.28 && widthMeters >= 0.46` | weighted |
+| `hasTopVentHood` | bool | `false` | boolean | `microwaveStyle !== 'built-in-trim'` | weighted |
 | `isPoweredLit` | bool | `true` | boolean | Sempre | weighted |
 | `bodyMaterial` / `bodyColor` | material/color | `metal-steel` / `#cfd4dc` | metais pintados, aço, polímero | Sempre | weighted/uniform |
 | `hardwareMaterial` / `hardwareColor` | material/color | `metal-iron` / `#222730` | metais escuros, cromo, latão | Sempre | weighted/uniform |
@@ -35,9 +37,11 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 - `MICROWAVE_CAVITY_WIDTH_TOO_NARROW`: largura útil não comporta cavidade + painel lateral de controle (`widthMeters >= 0,40 m`).
 - `MICROWAVE_CAVITY_DEPTH_TOO_SHALLOW`: profundidade insuficiente para alojar cavidade interna e prato giratório (`depthMeters >= 0,30 m`).
 - `MICROWAVE_BUILTIN_MIN_WIDTH`: arquitetura `built-in-trim` exige moldura mínima de `0,54 m` de largura externa para fechamento de nicho.
+- `MICROWAVE_GRILL_RACK_CLEARANCE`: a grelha elevada exige altura mínima de `0,28 m` e largura mínima de `0,46 m` para acomodação livre acima do prato giratório.
+- `MICROWAVE_VENT_BUILTIN_CONFLICT`: modelos `built-in-trim` fecham rente ao nicho do armário e não permitem exaustor frontal superior externo (`hasTopVentHood = false`).
 - `MICROWAVE_DOOR_CLEARANCE`: o ângulo de abertura precisa ficar entre `0°` e `95°` para não colidir com a parede esquerda do gabinete.
 
-### Presets oficiais (8)
+### Presets oficiais (10)
 
 1. `base-neutral` (Modelo Base Neutro — Inox com Puxador)
 2. `family-stainless-handle` (Micro-ondas Inox 30L)
@@ -47,23 +51,26 @@ Compatível ortogonalmente com `neutral`, `atompunk` e `steampunk` × 4 estilos 
 6. `compact-dorm-open` (Compacto Porta Aberta com Prato)
 7. `atompunk-radarange` (Forno Radarange Atompunk)
 8. `steampunk-copper-heater` (Aquecedor de Cobre Steampunk)
+9. `convection-grill-stainless` (Micro-ondas Convecção & Grill 34L)
+10. `over-range-exhaust-pro` (Micro-ondas Exaustor Over-the-Range)
 
 ## Construção
 
 Motores: `Panel Engine`, `Bevel Engine`, `Revolution Engine`, `Assembly Engine`, `Motion Engine`.
 
 - Pés emborrachados ou torneados (Steampunk) ancorados estritamente em `Y = 0`.
-- Carcaça oca real formando cavidade interna (teto, piso, fundo, parede esquerda e divisória direita separando a câmara de aquecimento do compartimento do painel de controle), além de grade de ventilação traseira/lateral.
-- Prato giratório circular translúcido/cerâmico e anel central dentro da cavidade quando `hasTurnTable = true`.
-- Porta frontal articulada no eixo vertical esquerdo (`[-halfW + 0.016, bodyBotY + bodyH * 0.5, halfD]`) girando por `-doorOpenDegrees`, com moldura de abertura, vidro translúcido (`glass-clear`), puxador ou trava e dobradiças.
-- Painel lateral direito com display LED emissivo (`isPoweredLit`), teclado de botões táteis e/ou seletores rotativos (`retro-dial` / `compact-solo`).
+- Carcaça oca real formando cavidade interna (teto, piso, fundo, parede esquerda e divisória direita separando a câmara de aquecimento do compartimento do painel de controle), cobertura mica guia de onda interna em LOD0 e grade de ventilação traseira/lateral.
+- Coifa frontal superior opcional (`hasTopVentHood = true`) montada estritamente acima de `y = heightMeters` com lâminas exaustoras sem interferir no giro da porta de `0°` a `95°`.
+- Prato giratório circular translúcido/cerâmico, anel de rolamento e eixo central dentro da cavidade quando `hasTurnTable = true`, além de grelha elevada de aço aramado (`hasGrillRack = true` em LOD0/1).
+- Porta frontal articulada no eixo vertical esquerdo (`[-halfW + 0.016, bodyBotY + bodyH * 0.5, halfD]`) girando por `-doorOpenDegrees`, com moldura de abertura, vidro translúcido (`glass-clear`), puxador ou trava e pinos de dobradiça em LOD0.
+- Painel lateral direito com display LED emissivo (`isPoweredLit`), teclado de botões táteis e/ou seletores rotativos com ponteiro indicador (`retro-dial` / `compact-solo`).
 - Componentes V2: `perimeter-trim` e `status-lights` em `atompunk`; cantoneiras rebitadas, `pressure-gauge`, `steam-valve` lateral e `steam-conduit` em `steampunk`.
 
 ## Metadados, materiais e LOD
 
 - Slots: `body`, `hardware`, `interior`, `glass`, `led`.
-- Support surfaces: `bottom` (`Y = 0`), `top` (`Y = heightMeters`).
-- Connectors: `floor-mount` (`Y = 0`), `top-surface` (`Y = heightMeters`).
+- Support surfaces: `bottom` (`Y = 0`), `top` (`topSurfaceY` considerando coifa quando `hasTopVentHood = true`).
+- Connectors: `floor-mount` (`Y = 0`), `top-surface` (`topSurfaceY`).
 - Sockets internos: `front-panel`, `housing-side`.
 - Orçamento: `LOD0 <= 4.000`, `LOD1 <= 1.800`, `LOD2 <= 500` triângulos.
 

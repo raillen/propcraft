@@ -214,6 +214,106 @@ function buildPortCluster(
   return parts;
 }
 
+function buildCompanionGamepad(
+  centerX: number,
+  centerZ: number,
+  lod: AssetLod,
+  style: ArtisticStyleId,
+): {
+  readonly bodyMesh: MeshData;
+  readonly accentMesh: MeshData;
+  readonly ledMesh: MeshData | null;
+} {
+  const padBody: MeshData[] = [];
+  const padAccent: MeshData[] = [];
+  const padLed: MeshData[] = [];
+  const bevel = lod === 2 || style === 'retro-ps1' ? 0 : 0.0022;
+
+  // Central bridge shell (grounded resting on underside belly + grip heels at Y = 0)
+  const bellyBottomY = 0.002;
+  const deckH = 0.022;
+  padBody.push(
+    buildExtrudedPanelMesh({
+      shape: lod === 2 ? 'rectangle' : 'rounded-rectangle',
+      widthMeters: 0.114,
+      depthMeters: 0.068,
+      thicknessMeters: deckH,
+      cornerRadiusMeters: 0.012,
+      bevelMeters: bevel,
+      lod,
+      style,
+      yBottomMeters: bellyBottomY,
+    }),
+  );
+
+  // Left & right angled ergonomic grip horns extending down to Y = 0
+  for (const sx of [-1, 1] as const) {
+    const grip = buildExtrudedPanelMesh({
+      shape: lod === 2 ? 'rectangle' : 'rounded-rectangle',
+      widthMeters: 0.036,
+      depthMeters: 0.072,
+      thicknessMeters: 0.023,
+      cornerRadiusMeters: 0.014,
+      bevelMeters: bevel,
+      lod,
+      style,
+      yBottomMeters: 0,
+    });
+    padBody.push(
+      translateMesh(rotateMeshEulerXYZ(grip, 0.12, -sx * 0.34, 0), sx * 0.056, 0.002, 0.022),
+    );
+  }
+
+  const faceTopY = bellyBottomY + deckH;
+
+  if (lod < 2) {
+    const stickSegs = lod === 0 ? 10 : 6;
+    const thumbStick = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0, radius: 0.0072 },
+        { y: 0.0045, radius: 0.0052 },
+        { y: 0.0072, radius: 0.0094 },
+      ],
+      radialSegments: stickSegs,
+      capBottom: true,
+      capTop: true,
+    });
+    // Offset twin sticks + L1/R1 shoulder bumpers + cross D-pad + 4 face buttons
+    padAccent.push(
+      translateMesh(thumbStick, -0.036, faceTopY - 0.001, -0.008),
+      translateMesh(thumbStick, 0.022, faceTopY - 0.001, 0.012),
+      // Cross D-pad
+      buildBoxPanel(0.018, 0.0035, 0.006, -0.02, faceTopY + 0.001, 0.012, 0, 2, style),
+      buildBoxPanel(0.006, 0.0035, 0.018, -0.02, faceTopY + 0.001, 0.012, 0, 2, style),
+      // Shoulder bumpers
+      buildBoxPanel(0.034, 0.007, 0.01, -0.038, faceTopY - 0.004, -0.033, 0, 2, style),
+      buildBoxPanel(0.034, 0.007, 0.01, 0.038, faceTopY - 0.004, -0.033, 0, 2, style),
+    );
+
+    const btnOffset = 0.01;
+    for (const [dx, dz] of [
+      [0, -btnOffset],
+      [0, btnOffset],
+      [-btnOffset, 0],
+      [btnOffset, 0],
+    ] as const) {
+      padAccent.push(
+        buildBoxPanel(0.0062, 0.0038, 0.0062, 0.038 + dx, faceTopY + 0.001, -0.008 + dz, 0, 2, style),
+      );
+    }
+
+    padLed.push(buildBoxPanel(0.01, 0.003, 0.01, 0, faceTopY + 0.0012, -0.005, 0, 2, style));
+  } else {
+    padAccent.push(buildBoxPanel(0.08, 0.003, 0.022, 0, faceTopY + 0.001, 0, 0, 2, style));
+  }
+
+  return {
+    bodyMesh: translateMesh(mergeMeshes(padBody), centerX, 0, centerZ),
+    accentMesh: translateMesh(mergeMeshes(padAccent), centerX, 0, centerZ),
+    ledMesh: padLed.length > 0 ? translateMesh(mergeMeshes(padLed), centerX, 0, centerZ) : null,
+  };
+}
+
 export function generateGameConsoleAsset(
   recipe: AssetRecipe<GameConsoleParameters>,
 ): AssetResult<GameConsoleParameters> {
@@ -439,10 +539,35 @@ export function generateGameConsoleAsset(
       );
     }
 
-    // 4. Front Optical Slot + USB Ports + Vertical LED Strip
-    accentParts.push(
-      buildBoxPanel(0.005, h * 0.36, 0.005, coreW * 0.5 + 0.001, standH + h * 0.35, halfD * 0.82, 0, 2, style),
-    );
+    // 4. Front Optical Slot (omitted when isDigitalEdition = true) + USB Ports + Vertical LED Strip
+    if (!params.isDigitalEdition) {
+      accentParts.push(
+        buildBoxPanel(0.005, h * 0.36, 0.005, coreW * 0.5 + 0.001, standH + h * 0.35, halfD * 0.82, 0, 2, style),
+      );
+      if (lod < 2) {
+        // Subtle lower-right optical drive bulge + tiny eject bar
+        bodyParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              shape: 'rectangle',
+              widthMeters: plateW * 0.55,
+              depthMeters: d * 0.62,
+              thicknessMeters: h * 0.52,
+              bevelMeters: bevel * 0.6,
+              lod: 1,
+              style,
+              yBottomMeters: standH + 0.008,
+            }),
+            coreW * 0.5 + plateW * 0.72,
+            0,
+            0.014,
+          ),
+        );
+        accentParts.push(
+          buildBoxPanel(0.004, 0.012, 0.004, coreW * 0.5 + 0.002, standH + h * 0.14, halfD * 0.84, 0, 2, style),
+        );
+      }
+    }
     if (lod < 2) {
       accentParts.push(
         ...buildPortCluster(params.portCount, 0, standH + h * 0.22, coreD * 0.5 + 0.002, coreW * 0.7, 0.009, 0.005, lod, style),
@@ -452,6 +577,12 @@ export function generateGameConsoleAsset(
       for (let f = 0; f < finCount; f += 1) {
         const fz = -coreD * 0.35 + (f / Math.max(1, finCount - 1)) * (coreD * 0.7);
         accentParts.push(buildBoxPanel(coreW * 0.82, 0.006, 0.004, 0, standH + coreH + 0.001, fz, 0, 2, style));
+      }
+      if (lod === 0) {
+        // Rear HDMI / Power I/O cluster
+        accentParts.push(
+          ...buildPortCluster(3, 0, standH + h * 0.18, -coreD * 0.5 - 0.002, coreW * 0.7, 0.012, 0.007, 1, style),
+        );
       }
     }
     for (const sx of [-1, 1] as const) {
@@ -540,6 +671,15 @@ export function generateGameConsoleAsset(
         ),
       );
       effectiveTopY = bodyBotY + h + cartH;
+
+      // Cartridge finger grip grooves & label plaque on LOD0
+      if (lod === 0) {
+        for (let r = 0; r < 3; r += 1) {
+          accentParts.push(
+            buildBoxPanel(cartW * 0.82, 0.0025, 0.003, 0, bodyBotY + h + cartH - 0.006 - r * 0.005, cartZ + cartD * 0.5 + 0.001, 0, 2, style),
+          );
+        }
+      }
 
       // Front recessed controller port bay + Power / Reset switches
       accentParts.push(
@@ -646,10 +786,12 @@ export function generateGameConsoleAsset(
         }),
       );
 
-      // Front optical disc slot + USB ports + status bar
-      accentParts.push(
-        buildBoxPanel(w * 0.38, 0.005, 0.006, -w * 0.2, bodyBotY + lowerH * 0.65, halfD * 0.94, 0, 2, style),
-      );
+      // Front optical disc slot (hidden on All-Digital editions) + USB ports + status bar
+      if (!params.isDigitalEdition) {
+        accentParts.push(
+          buildBoxPanel(w * 0.38, 0.005, 0.006, -w * 0.2, bodyBotY + lowerH * 0.65, halfD * 0.94, 0, 2, style),
+        );
+      }
       if (lod < 2) {
         accentParts.push(
           ...buildPortCluster(params.portCount, w * 0.22, bodyBotY + lowerH * 0.6, halfD * 0.94, w * 0.28, 0.012, 0.006, lod, style),
@@ -662,10 +804,25 @@ export function generateGameConsoleAsset(
             buildBoxPanel(0.004, 0.005, 0.012, halfW + 0.0005, bodyBotY + lowerH + upperH * 0.5, lz, 0, 2, style),
           );
         }
+        if (lod === 0) {
+          accentParts.push(
+            ...buildPortCluster(3, 0, bodyBotY + lowerH * 0.6, -halfD * 0.94, w * 0.42, 0.014, 0.007, 1, style),
+          );
+        }
       }
       ledParts.push(
         buildBoxPanel(w * 0.28, 0.004, 0.004, 0, bodyBotY + lowerH + 0.001, halfD + 0.001, 0, 2, style),
       );
+    }
+  }
+
+  // Optional grounded Companion Gamepad Controller placed neatly in front of console (+Z)
+  if (params.hasGamepad) {
+    const pad = buildCompanionGamepad(0, halfD + 0.092, lod, style);
+    bodyParts.push(pad.bodyMesh);
+    accentParts.push(pad.accentMesh);
+    if (pad.ledMesh) {
+      ledParts.push(pad.ledMesh);
     }
   }
 

@@ -128,10 +128,26 @@ describe('Prop Family: electronics.router', () => {
       fourAntennas.metadata.bounds.max[1] > noAntennas.metadata.bounds.max[1] + 0.08,
       'External whip antennas must increase overall router height visibly',
     );
+
+    const withOledAndFins = assertHealthyRouter({
+      routerStyle: 'consumer-desktop',
+      hasDisplayScreen: true,
+      hasHeatSinkFins: true,
+    });
+    assert.ok(
+      withOledAndFins.parts.some(
+        (p) => p.partId === 'router-oled-screen' && p.material.screenPattern === 'generic-ui',
+      ),
+      'Router with hasDisplayScreen=true must emit luminous generic-ui OLED display mesh',
+    );
+    assert.ok(
+      withOledAndFins.metrics.triangleCount > fourAntennas.metrics.triangleCount,
+      'Anodized heatsink fins and OLED bezel should add geometric detail cleanly within budget',
+    );
   });
 
-  it('validates and generates all 8 official router presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(ROUTER_PRESETS.length, 8);
+  it('validates and generates all 10 official router presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(ROUTER_PRESETS.length, 10);
     assert.equal(ROUTER_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of ROUTER_PRESETS) {
@@ -193,6 +209,30 @@ describe('Prop Family: electronics.router', () => {
       antennaCount: 0,
     });
     assert.ok(flatMesh.some((d) => d.code === 'ROUTER_MESH_PROPORTIONS'));
+
+    const retroOled = validateRouterSemantics({
+      ...ROUTER_DEFAULT_PARAMETERS,
+      routerStyle: 'retro-modem',
+      widthMeters: 0.08,
+      depthMeters: 0.16,
+      heightMeters: 0.19,
+      antennaCount: 1,
+      hasDisplayScreen: true,
+    });
+    const dRetro = retroOled.find((d) => d.code === 'ROUTER_RETRO_NO_DISPLAY');
+    assert.ok(dRetro);
+    assert.ok(dRetro.hint && dRetro.hint.length > 5);
+    assert.ok((dRetro.relatedPaths ?? []).includes('parameters.routerStyle'));
+
+    const rackFins = validateRouterSemantics({
+      ...ROUTER_DEFAULT_PARAMETERS,
+      routerStyle: 'rackmount-1u',
+      widthMeters: 0.45,
+      heightMeters: 0.044,
+      antennaCount: 2,
+      hasHeatSinkFins: true,
+    });
+    assert.ok(rackFins.some((d) => d.code === 'ROUTER_STYLE_NO_HEATSINK_FINS'));
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

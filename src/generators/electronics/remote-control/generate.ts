@@ -214,6 +214,7 @@ export function generateRemoteControlAsset(
   const localBodyParts: MeshData[] = [];
   const localAccentParts: MeshData[] = [];
   const localLedParts: MeshData[] = [];
+  const localSolarParts: MeshData[] = [];
 
   const cornerR = isPs1 || lod === 2 ? 0 : isRetro ? 0.004 : Math.min(halfW * 0.45, 0.012);
   const hullShape = cornerR > 0 ? 'rounded-rectangle' : 'rectangle';
@@ -282,8 +283,31 @@ export function generateRemoteControlAsset(
       }),
     );
 
-    // Front IR transmitter lens on -Z tip
+    // Front IR transmitter window + lens dome on -Z tip
     localLedParts.push(buildBoxPanel(w * 0.36, 0.005, 0.004, 0, t * 0.6, -halfL - 0.0004, 0, 2, style));
+    if (lod === 0) {
+      localLedParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: 0.0038 },
+                { y: 0.0032, radius: 0.0022 },
+              ],
+              radialSegments: 8,
+              capBottom: true,
+              capTop: true,
+            }),
+            -Math.PI * 0.5,
+            0,
+            0,
+          ),
+          0,
+          t * 0.6,
+          -halfL - 0.001,
+        ),
+      );
+    }
 
     // Top cursor / LCD zone layout along Z (front=-halfL to back=+halfL)
     let cursorZ = -halfL + 0.014;
@@ -302,59 +326,116 @@ export function generateRemoteControlAsset(
       );
       cursorZ += scrL + 0.012;
     } else if (!isStreaming) {
-      // Top power pill button + microphone pin
+      // Top power pill button + microphone pinhole boss
       localAccentParts.push(
         buildBoxPanel(0.01, 0.003, 0.007, -halfW * 0.45, t + 0.001, cursorZ, 0, 2, style),
       );
+      if (lod === 0) {
+        localAccentParts.push(
+          buildBoxPanel(0.006, 0.002, 0.006, halfW * 0.42, t + 0.0008, cursorZ, 0, 2, style),
+        );
+      }
       cursorZ += 0.012;
     }
 
-    // D-pad ring + center OK cap (omitted on simple AC units at LOD2)
+    // D-pad ring + center OK cap OR Knurled Jog/Shuttle Wheel (omitted on simple AC units)
     if (!isAc) {
       const dpadR = Math.min(halfW * 0.68, 0.015);
       const dpadZ = cursorZ + dpadR + 0.004;
       const segs = lod === 2 ? 6 : lod === 1 ? 10 : 16;
-      localAccentParts.push(
-        translateMesh(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: dpadR },
-              { y: 0.0028, radius: dpadR * 0.92 },
-            ],
-            radialSegments: segs,
-            capBottom: true,
-            capTop: true,
-          }),
-          0,
-          t - 0.0002,
-          dpadZ,
-        ),
-      );
-      if (lod < 2) {
-        // Inner center OK puck
-        localBodyParts.push(
+
+      if (params.hasShuttleWheel && lod < 2) {
+        localAccentParts.push(
           translateMesh(
             buildRevolutionSurfaceMesh({
               profile: [
-                { y: 0, radius: dpadR * 0.44 },
-                { y: 0.0035, radius: dpadR * 0.4 },
+                { y: 0, radius: dpadR * 1.05 },
+                { y: 0.0042, radius: dpadR * 1.02 },
+                { y: 0.0048, radius: dpadR * 0.72 },
+                { y: 0.0032, radius: dpadR * 0.56 },
+              ],
+              radialSegments: lod === 0 ? 18 : 10,
+              capBottom: true,
+              capTop: true,
+            }),
+            0,
+            t - 0.0002,
+            dpadZ,
+          ),
+        );
+        if (lod === 0) {
+          // 8 radial knurl/grip ticks around shuttle rim
+          for (let n = 0; n < 8; n += 1) {
+            const ang = (n / 8) * Math.PI * 2;
+            localBodyParts.push(
+              translateMesh(
+                rotateMeshEulerXYZ(buildBoxPanel(0.0025, 0.0035, 0.0045, 0, 0, 0, 0, 2, style), 0, -ang, 0),
+                Math.sin(ang) * dpadR * 0.9,
+                t + 0.0034,
+                dpadZ + Math.cos(ang) * dpadR * 0.9,
+              ),
+            );
+          }
+        }
+      } else {
+        localAccentParts.push(
+          translateMesh(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: dpadR },
+                { y: 0.0028, radius: dpadR * 0.92 },
               ],
               radialSegments: segs,
               capBottom: true,
               capTop: true,
             }),
             0,
-            t,
+            t - 0.0002,
             dpadZ,
           ),
         );
+        if (lod < 2) {
+          // Inner center OK puck
+          localBodyParts.push(
+            translateMesh(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: dpadR * 0.44 },
+                  { y: 0.0035, radius: dpadR * 0.4 },
+                ],
+                radialSegments: segs,
+                capBottom: true,
+                capTop: true,
+              }),
+              0,
+              t,
+              dpadZ,
+            ),
+          );
+        }
       }
       cursorZ = dpadZ + dpadR + 0.011;
+
+      // Dedicated Volume (+/-) and Channel (^/v) rocker bars on tv-standard & universal-pro
+      if (!isStreaming && lod < 2) {
+        const rockerLen = Math.min(0.024, Math.max(0.016, l * 0.11));
+        const rockerZ = cursorZ + rockerLen * 0.45;
+        for (const sx of [-1, 1] as const) {
+          localAccentParts.push(
+            buildBoxPanel(w * 0.2, 0.0036, rockerLen, sx * halfW * 0.56, t + 0.0012, rockerZ, 0, 2, style),
+          );
+        }
+        localAccentParts.push(
+          buildBoxPanel(w * 0.18, 0.003, 0.008, 0, t + 0.001, rockerZ, 0, 2, style),
+        );
+        cursorZ = rockerZ + rockerLen * 0.5 + 0.01;
+      }
     }
 
-    // Keypad rows below D-pad / screen
+    // Keypad rows below D-pad / rockers / screen
+    const bottomReserve = params.hasSolarStrip ? 0.032 : 0.014;
     const rows = lod === 2 ? Math.min(2, params.buttonRows) : params.buttonRows;
-    const availZ = Math.max(0.016, halfL - 0.014 - cursorZ);
+    const availZ = Math.max(0.016, halfL - bottomReserve - cursorZ);
     const rowStep = Math.min(0.014, availZ / Math.max(1, rows));
     const cols = isStreaming || isAc ? 2 : 3;
     const colW = cols === 2 ? w * 0.28 : w * 0.21;
@@ -362,12 +443,34 @@ export function generateRemoteControlAsset(
 
     for (let r = 0; r < rows; r += 1) {
       const rz = cursorZ + r * rowStep;
-      if (rz > halfL - 0.01) break;
+      if (rz > halfL - bottomReserve + 0.003) break;
       for (let c = 0; c < cols; c += 1) {
         const cx = ((c / (cols - 1)) - 0.5) * colSpan;
         localAccentParts.push(
           buildBoxPanel(colW, 0.0026, 0.006, cx, t + 0.0008, rz, 0, 2, style),
         );
+      }
+    }
+
+    // Optional photovoltaic solar charging strip at bottom chin
+    if (params.hasSolarStrip) {
+      const solarW = w * 0.72;
+      const solarD = 0.016;
+      const solarZ = halfL - 0.014;
+      if (lod < 2) {
+        localAccentParts.push(
+          buildBoxPanel(solarW + 0.004, 0.0025, solarD + 0.004, 0, t + 0.0004, solarZ, 0, 2, style),
+        );
+      }
+      localSolarParts.push(
+        buildBoxPanel(solarW, 0.0022, solarD, 0, t + 0.001, solarZ, 0, 2, style),
+      );
+      if (lod === 0) {
+        for (const bx of [-solarW * 0.25, 0, solarW * 0.25] as const) {
+          localAccentParts.push(
+            buildBoxPanel(0.0012, 0.0025, solarD, bx, t + 0.0012, solarZ, 0, 2, style),
+          );
+        }
       }
     }
   }
@@ -378,6 +481,7 @@ export function generateRemoteControlAsset(
   let bodyMesh: MeshData;
   let accentMesh: MeshData | null;
   let ledMesh: MeshData | null;
+  let solarMesh: MeshData | null;
   let effectiveHeight = t + padH;
   let socketPos: readonly [number, number, number] = [0, t * 0.5, 0];
   let sideSocketPos: readonly [number, number, number] = [halfW, t * 0.5, 0];
@@ -448,6 +552,7 @@ export function generateRemoteControlAsset(
       orient(mergeMeshes(localAccentParts)),
     ]);
     ledMesh = localLedParts.length > 0 ? orient(mergeMeshes(localLedParts)) : null;
+    solarMesh = localSolarParts.length > 0 ? orient(mergeMeshes(localSolarParts)) : null;
     effectiveHeight = liftY + halfL * Math.sin(tiltRad) + t * Math.cos(tiltRad);
     socketPos = [0, liftY, shiftZ + t];
     sideSocketPos = [halfW, liftY, shiftZ];
@@ -467,6 +572,7 @@ export function generateRemoteControlAsset(
       lift(mergeMeshes(localAccentParts)),
     ]);
     ledMesh = localLedParts.length > 0 ? lift(mergeMeshes(localLedParts)) : null;
+    solarMesh = localSolarParts.length > 0 ? lift(mergeMeshes(localSolarParts)) : null;
   }
 
   // V2 Design Style Components (Atompunk & Steampunk)
@@ -617,6 +723,29 @@ export function generateRemoteControlAsset(
       materialSlot: 'led',
       material: materials.led,
       mesh: ledMesh,
+    });
+  }
+
+  if (solarMesh) {
+    builder.addPart({
+      partId: 'remote-solar-panel',
+      parentId: 'remote-body',
+      label: 'Photovoltaic Solar Charging Cell Strip',
+      materialSlot: 'accent',
+      material: {
+        preset: 'display-glass',
+        baseColor: '#132138',
+        roughness: 0.14,
+        metalness: 0.25,
+        textureScale: 1.0,
+        wear: 0,
+        rust: 0,
+        colorVariation: 0.01,
+        finish: 'gloss',
+        grainDirection: 'horizontal',
+        tintSeed: accentSeed + 7,
+      },
+      mesh: solarMesh,
     });
   }
 

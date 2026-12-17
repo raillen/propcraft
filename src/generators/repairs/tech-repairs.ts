@@ -120,6 +120,8 @@ import {
   MICROWAVE_MAX_DOOR_ANGLE_DEGREES,
   MICROWAVE_MIN_BUILTIN_WIDTH_METERS,
   MICROWAVE_MIN_DEPTH_METERS,
+  MICROWAVE_MIN_GRILL_HEIGHT_METERS,
+  MICROWAVE_MIN_GRILL_WIDTH_METERS,
   MICROWAVE_MIN_WIDTH_METERS,
   type MicrowaveStyle,
 } from '../../model/families/appliances/microwave';
@@ -1507,6 +1509,29 @@ export function repairRouterCandidate(
       candidate['antennaCount'] = antennas;
     }
   }
+
+  if (routerStyle === 'retro-modem' && candidate['hasDisplayScreen'] === true) {
+    if (!lockedSet.has('hasDisplayScreen')) {
+      candidate['hasDisplayScreen'] = false;
+    } else if (!lockedSet.has('routerStyle')) {
+      routerStyle = 'consumer-desktop';
+      candidate['routerStyle'] = routerStyle;
+    }
+  }
+
+  if (
+    (routerStyle === 'mesh-cylinder' ||
+      routerStyle === 'rackmount-1u' ||
+      routerStyle === 'retro-modem') &&
+    candidate['hasHeatSinkFins'] === true
+  ) {
+    if (!lockedSet.has('hasHeatSinkFins')) {
+      candidate['hasHeatSinkFins'] = false;
+    } else if (!lockedSet.has('routerStyle')) {
+      routerStyle = 'consumer-desktop';
+      candidate['routerStyle'] = routerStyle;
+    }
+  }
 }
 
 export function repairGameConsoleCandidate(
@@ -1621,6 +1646,19 @@ export function repairGameConsoleCandidate(
       }
     }
   }
+
+  if (
+    candidate['isDigitalEdition'] === true &&
+    consoleStyle !== 'modern-tower' &&
+    consoleStyle !== 'slim-horizontal'
+  ) {
+    if (!lockedSet.has('isDigitalEdition')) {
+      candidate['isDigitalEdition'] = false;
+    } else if (!lockedSet.has('consoleStyle')) {
+      consoleStyle = 'slim-horizontal';
+      candidate['consoleStyle'] = consoleStyle;
+    }
+  }
 }
 
 export function repairRemoteControlCandidate(
@@ -1638,6 +1676,7 @@ export function repairRemoteControlCandidate(
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.042;
   let rows = typeof candidate['buttonRows'] === 'number' ? Math.round(candidate['buttonRows']) : 2;
   let hasScreen = candidate['hasScreen'] === true;
+  let hasSolarStrip = candidate['hasSolarStrip'] === true;
 
   if (remoteStyle === 'streaming-minimal' && rows > REMOTE_MAX_STREAMING_ROWS) {
     if (!lockedSet.has('buttonRows')) {
@@ -1669,6 +1708,15 @@ export function repairRemoteControlCandidate(
         candidate['remoteStyle'] = remoteStyle;
       }
     }
+    if (remoteStyle === 'retro-clicker' && hasSolarStrip) {
+      if (!lockedSet.has('hasSolarStrip')) {
+        hasSolarStrip = false;
+        candidate['hasSolarStrip'] = false;
+      } else if (!lockedSet.has('remoteStyle')) {
+        remoteStyle = 'tv-standard';
+        candidate['remoteStyle'] = remoteStyle;
+      }
+    }
     if (remoteStyle === 'retro-clicker' && rows > REMOTE_MAX_RETRO_ROWS) {
       if (!lockedSet.has('buttonRows')) {
         rows = 1;
@@ -1680,9 +1728,21 @@ export function repairRemoteControlCandidate(
     }
   }
 
+  if (
+    candidate['hasShuttleWheel'] === true &&
+    (remoteStyle === 'retro-clicker' || remoteStyle === 'ac-climate')
+  ) {
+    if (!lockedSet.has('hasShuttleWheel')) {
+      candidate['hasShuttleWheel'] = false;
+    } else if (!lockedSet.has('remoteStyle')) {
+      remoteStyle = 'universal-pro';
+      candidate['remoteStyle'] = remoteStyle;
+    }
+  }
+
   const minLength = Math.max(
     width * REMOTE_MIN_LENGTH_TO_WIDTH_RATIO,
-    0.075 + (hasScreen ? 0.036 : 0) + rows * 0.013,
+    0.075 + (hasScreen ? 0.036 : 0) + (hasSolarStrip ? 0.016 : 0) + rows * 0.013,
   );
   if (length < minLength) {
     if (!lockedSet.has('lengthMeters')) {
@@ -1690,8 +1750,17 @@ export function repairRemoteControlCandidate(
       candidate['lengthMeters'] = length;
     }
     if (length < minLength && !lockedSet.has('buttonRows')) {
-      rows = Math.max(1, Math.floor((length - 0.075 - (hasScreen ? 0.036 : 0)) / 0.013));
+      rows = Math.max(
+        1,
+        Math.floor(
+          (length - 0.075 - (hasScreen ? 0.036 : 0) - (hasSolarStrip ? 0.016 : 0)) / 0.013,
+        ),
+      );
       candidate['buttonRows'] = rows;
+    }
+    if (length < minLength && hasSolarStrip && !lockedSet.has('hasSolarStrip')) {
+      hasSolarStrip = false;
+      candidate['hasSolarStrip'] = false;
     }
     if (length < width * REMOTE_MIN_LENGTH_TO_WIDTH_RATIO && !lockedSet.has('widthMeters')) {
       width = Math.max(0.036, Math.floor((length / REMOTE_MIN_LENGTH_TO_WIDTH_RATIO) * 500) / 500);
@@ -1713,6 +1782,7 @@ export function repairMicrowaveCandidate(
       : 'countertop-handle';
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.5;
   let depth = typeof candidate['depthMeters'] === 'number' ? candidate['depthMeters'] : 0.38;
+  let height = typeof candidate['heightMeters'] === 'number' ? candidate['heightMeters'] : 0.3;
   const doorAngle =
     typeof candidate['doorOpenDegrees'] === 'number' ? candidate['doorOpenDegrees'] : 0;
 
@@ -1730,6 +1800,35 @@ export function repairMicrowaveCandidate(
     if (!lockedSet.has('widthMeters')) {
       width = 0.58;
       candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('microwaveStyle')) {
+      microwaveStyle = 'countertop-handle';
+      candidate['microwaveStyle'] = microwaveStyle;
+    }
+  }
+
+  if (
+    candidate['hasGrillRack'] === true &&
+    (height < MICROWAVE_MIN_GRILL_HEIGHT_METERS || width < MICROWAVE_MIN_GRILL_WIDTH_METERS)
+  ) {
+    if (height < MICROWAVE_MIN_GRILL_HEIGHT_METERS && !lockedSet.has('heightMeters')) {
+      height = 0.3;
+      candidate['heightMeters'] = height;
+    }
+    if (width < MICROWAVE_MIN_GRILL_WIDTH_METERS && !lockedSet.has('widthMeters')) {
+      width = 0.5;
+      candidate['widthMeters'] = width;
+    }
+    if (
+      (height < MICROWAVE_MIN_GRILL_HEIGHT_METERS || width < MICROWAVE_MIN_GRILL_WIDTH_METERS) &&
+      !lockedSet.has('hasGrillRack')
+    ) {
+      candidate['hasGrillRack'] = false;
+    }
+  }
+
+  if (candidate['hasTopVentHood'] === true && microwaveStyle === 'built-in-trim') {
+    if (!lockedSet.has('hasTopVentHood')) {
+      candidate['hasTopVentHood'] = false;
     } else if (!lockedSet.has('microwaveStyle')) {
       microwaveStyle = 'countertop-handle';
       candidate['microwaveStyle'] = microwaveStyle;

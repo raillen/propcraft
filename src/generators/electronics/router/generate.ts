@@ -298,6 +298,7 @@ export function generateRouterAsset(
   const bodyParts: MeshData[] = [];
   const accentParts: MeshData[] = [];
   const ledParts: MeshData[] = [];
+  const oledParts: MeshData[] = [];
 
   const footH = isMesh || isRack ? 0.002 : 0.004;
   const bodyBotY = footH;
@@ -346,15 +347,51 @@ export function generateRouterAsset(
           capTop: false,
         }),
       );
-      // Rear vertical RJ45/WAN cluster
+      // Rear vertical RJ45/WAN cluster + DC power jack at LOD0
       for (let i = 0; i < Math.min(4, params.portCount); i += 1) {
         accentParts.push(
           buildBoxPanel(0.011, 0.009, 0.004, 0, 0.02 + i * 0.016, -rx * 0.98, 0, 2, style),
         );
       }
+      if (lod === 0) {
+        accentParts.push(
+          translateMesh(
+            rotateMeshEulerXYZ(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: 0.005 },
+                  { y: 0.004, radius: 0.0045 },
+                ],
+                radialSegments: 8,
+                capBottom: true,
+                capTop: true,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
+            0,
+            0.02 + Math.min(4, params.portCount) * 0.016 + 0.004,
+            -rx * 0.99,
+          ),
+        );
+      }
     } else {
       ledParts.push(
         buildBoxPanel(rx * 1.2, 0.004, 0.004, 0, h * 0.92, rx * 0.86, 0, 2, style),
+      );
+    }
+
+    if (params.hasDisplayScreen) {
+      const oledW = Math.min(0.046, rx * 0.72);
+      const oledH = Math.min(0.028, h * 0.16);
+      const oledY = h * 0.56;
+      const oledZ = rx * 0.95;
+      accentParts.push(
+        buildBoxPanel(oledW + 0.006, oledH + 0.006, 0.008, 0, oledY, oledZ, 0, 2, style),
+      );
+      oledParts.push(
+        buildBoxPanel(oledW, oledH, 0.004, 0, oledY, oledZ + 0.0035, 0, 2, style),
       );
     }
   } else if (isRack) {
@@ -379,14 +416,40 @@ export function generateRouterAsset(
         buildBoxPanel(earW, h * 0.96, 0.004, sx * earX, bodyBotY + h * 0.48, halfD - 0.003, 0, 2, style),
       );
     }
-    // Front RJ45/SFP port row + status LED strip
+    // Front RJ45/SFP port row + optional OLED management display + status LED strip
     if (lod < 2) {
-      const span = Math.min(w - 0.08, params.portCount * 0.018);
-      accentParts.push(...buildPortRow(params.portCount, -w * 0.04, bodyBotY + h * 0.48, halfD + 0.001, span, 2, style));
+      const span = Math.min(w - (params.hasDisplayScreen ? 0.14 : 0.08), params.portCount * 0.018);
+      accentParts.push(
+        ...buildPortRow(
+          params.portCount,
+          params.hasDisplayScreen ? -w * 0.09 : -w * 0.04,
+          bodyBotY + h * 0.48,
+          halfD + 0.001,
+          span,
+          2,
+          style,
+        ),
+      );
     }
-    ledParts.push(
-      buildBoxPanel(0.042, 0.004, 0.003, w * 0.32, bodyBotY + h * 0.58, halfD + 0.001, 0, 2, style),
-    );
+    if (params.hasDisplayScreen) {
+      const oledW = 0.056;
+      const oledH = Math.min(0.022, h * 0.54);
+      const oledX = w * 0.25;
+      const oledY = bodyBotY + h * 0.5;
+      accentParts.push(
+        buildBoxPanel(oledW + 0.006, oledH + 0.006, 0.004, oledX, oledY, halfD + 0.001, 0, 2, style),
+      );
+      oledParts.push(
+        buildBoxPanel(oledW, oledH, 0.004, oledX, oledY, halfD + 0.0024, 0, 2, style),
+      );
+      ledParts.push(
+        buildBoxPanel(0.022, 0.004, 0.003, w * 0.39, bodyBotY + h * 0.54, halfD + 0.001, 0, 2, style),
+      );
+    } else {
+      ledParts.push(
+        buildBoxPanel(0.042, 0.004, 0.003, w * 0.32, bodyBotY + h * 0.58, halfD + 0.001, 0, 2, style),
+      );
+    }
   } else if (isRetroModem) {
     // Upright narrow DSL vertical tower on flared desk cradle pedestal
     const cradleW = Math.max(w * 1.45, 0.11);
@@ -487,20 +550,80 @@ export function generateRouterAsset(
       }
     }
 
-    // Top ventilation cooling louver ribs (LOD0/1)
+    // Top ventilation louvers or CNC anodized heatsink fin array (LOD0/1)
     if (lod < 2) {
-      const ribCount = lod === 0 ? (isGaming ? 6 : 5) : 2;
-      const ribSpan = d * 0.52;
-      for (let r = 0; r < ribCount; r += 1) {
-        const rz = -ribSpan * 0.5 + (r / Math.max(1, ribCount - 1)) * ribSpan;
+      if (params.hasHeatSinkFins) {
+        const finCount = lod === 0 ? 7 : 3;
+        const finSpan = d * 0.46;
+        const finStartZ = -d * 0.34;
+        for (let r = 0; r < finCount; r += 1) {
+          const rz = finStartZ + (r / Math.max(1, finCount - 1)) * finSpan;
+          accentParts.push(
+            buildBoxPanel(w * 0.68, 0.0085, 0.0035, 0, bodyTopY + 0.0032, rz, 0, 2, style),
+          );
+        }
+        if (lod === 0) {
+          accentParts.push(
+            buildBoxPanel(w * 0.72, 0.0022, finSpan + 0.012, 0, bodyTopY + 0.0004, finStartZ + finSpan * 0.5, 0, 2, style),
+          );
+        }
+      } else {
+        const ribCount = lod === 0 ? (isGaming ? 6 : 5) : 2;
+        const ribSpan = d * 0.52;
+        for (let r = 0; r < ribCount; r += 1) {
+          const rz = -ribSpan * 0.5 + (r / Math.max(1, ribCount - 1)) * ribSpan;
+          accentParts.push(
+            buildBoxPanel(w * 0.64, 0.0025, 0.004, 0, bodyTopY + 0.0006, rz, 0, 2, style),
+          );
+        }
+      }
+      // Rear RJ45 port row + DC barrel jack in LOD0
+      const portSpan = Math.min(w * 0.64, params.portCount * 0.02);
+      accentParts.push(
+        ...buildPortRow(
+          params.portCount,
+          lod === 0 ? -0.012 : 0,
+          bodyBotY + lowerT * 0.65,
+          -halfD * 0.93,
+          portSpan,
+          2,
+          style,
+        ),
+      );
+      if (lod === 0) {
         accentParts.push(
-          buildBoxPanel(w * 0.64, 0.0025, 0.004, 0, bodyTopY + 0.0006, rz, 0, 2, style),
+          translateMesh(
+            rotateMeshEulerXYZ(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: 0.0052 },
+                  { y: 0.005, radius: 0.0046 },
+                ],
+                radialSegments: 8,
+                capBottom: true,
+                capTop: true,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
+            halfW * 0.68,
+            bodyBotY + lowerT * 0.65,
+            -halfD * 0.94,
+          ),
         );
       }
-      // Rear RJ45 port row
-      const portSpan = Math.min(w * 0.7, params.portCount * 0.02);
+    }
+
+    if (params.hasDisplayScreen) {
+      const oledW = Math.min(0.068, w * 0.34);
+      const oledD = Math.min(0.032, d * 0.22);
+      const oledZ = halfD * 0.58;
       accentParts.push(
-        ...buildPortRow(params.portCount, 0, bodyBotY + lowerT * 0.65, -halfD * 0.93, portSpan, 2, style),
+        buildBoxPanel(oledW + 0.006, 0.005, oledD + 0.006, 0, bodyTopY + 0.0016, oledZ, 0, 2, style),
+      );
+      oledParts.push(
+        buildBoxPanel(oledW, 0.003, oledD, 0, bodyTopY + 0.0032, oledZ, 0, 2, style),
       );
     }
 
@@ -768,6 +891,20 @@ export function generateRouterAsset(
       materialSlot: 'led',
       material: materials.led,
       mesh: mergeMeshes(ledParts),
+    });
+  }
+
+  if (oledParts.length > 0) {
+    builder.addPart({
+      partId: 'router-oled-screen',
+      parentId: 'router-body',
+      label: 'Front OLED Telemetry Display',
+      materialSlot: 'led',
+      material: {
+        ...materials.led,
+        screenPattern: params.isPoweredLit ? 'generic-ui' : 'off',
+      },
+      mesh: mergeMeshes(oledParts),
     });
   }
 
