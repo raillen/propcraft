@@ -2,6 +2,26 @@
 
 Alterações relevantes entregues; roadmap mantém planos, e fichas mantêm contratos. Adotar categorias Added, Changed, Fixed, Deprecated, Removed e Security; usar versões SemVer quando houver releases.
 
+## [0.2.18-wave6-catalog-revisit] — 2026-12-17
+
+### Added
+- **Onda 6 da revisão completa de modelagem, modularidade e presets do catálogo (4 famílias de eletrônicos e periféricos: `electronics.keyboard`, `electronics.mouse`, `electronics.smartphone` e `electronics.tablet`; 28/32 famílias concluídas; catálogo ampliado de `392 → 400` presets oficiais)**:
+  - **Teclados (`electronics.keyboard`, `src/model/families/electronics/keyboard.ts`, `src/generators/electronics/keyboard/generate.ts`)**: knob rotativo CNC recartilhado com colarinho usinado no quadrante superior direito (`hasRotaryEncoder`, incompatível com `retro-ibm`), barra traseira chanfrada de peso acústico com frisos laterais (`hasWeightBar`), alas anguladas bipartidas no apoio de punhos para `ergo-split` (`±0,13 rad`), ajuste automático dos indicadores `atompunk` quando o knob está ativo, diagnóstico PT-BR (`KEYBOARD_RETRO_NO_ENCODER`) e +2 presets (`custom-75-knob-olive`, `wireless-slim-aluminum` — total `10`).
+  - **Mouses (`electronics.mouse`, `src/model/families/electronics/mouse.ts`, `src/generators/electronics/mouse/generate.ts`)**: carcaça dorsal perfurada em magnésio (`hasHoneycombShell`) com nervuras contornadas à cúpula sobre núcleo interno rebaixado, base de carregamento magnética angular opcional com pinos pogo e faixa luminosa (`hasChargingDock`), nervuras táteis na roda de rolagem e anel de sensor ótico inferior em `LOD0`, diagnósticos PT-BR (`MOUSE_WIRED_NO_DOCK`, atualização de `MOUSE_RETRO_CONSTRAINTS`) e +2 presets (`ultralight-magnesium-docked`, `studio-flywheel-dock` — total `10`).
+  - **Smartphones (`electronics.smartphone`, `src/model/families/electronics/smartphone.ts`, `src/generators/electronics/smartphone/generate.ts`)**: novo platô circular centralizado de câmeras (`cameraLayout: 'circular-island'` com 3 lentes e flash), caneta stylus integrada no trilho esquerdo com realocação automática dos botões de volume para a borda direita (`hasStylus`), anel magnético traseiro Qi2/MagSafe (`hasMagRing`), diagnósticos PT-BR (`SMARTPHONE_STYLUS_UNSUPPORTED`, `SMARTPHONE_MAGRING_SLAB_ONLY`) e +2 presets (`ultra-note-stylus-pro`, `minimal-flat-midnight` — total `10`).
+  - **Tablets (`electronics.tablet`, `src/model/families/electronics/tablet.ts`, `src/generators/electronics/tablet/generate.ts`)**: capa magnética destacável com dobradiça, matriz de teclas de 5 fileiras (individuais no `LOD0`, tiras no `LOD1`) e trackpad frontal estendido em `Y = 0` (`hasKeyboardCover`), câmera traseira dupla em ilha + ponto de flash e grades quádruplas de som + porta USB-C em `LOD0`, diagnóstico PT-BR (`TABLET_KEYBOARD_COVER_CONSTRAINTS`) e +2 presets (`pro-keyboard-workstation`, `artist-easel-14-studio` — total `10`).
+- **Reparos, catálogo, fichas e testes sincronizados**: atualizações em `src/generators/repairs/tech-repairs.ts`, `src/model/catalog.ts`, `docs/props/specs/{keyboard,mouse,smartphone,tablet}.md`, `README.md`, `ROADMAP.md` e `tests/{keyboard,mouse,smartphone,tablet,retro-futurist-style,steampunk-style}.test.ts`.
+
+### Fixed
+- **Ajustes geométricos e V2 após inspeção e revisão em Chromium WebGL**:
+  - `electronics.mouse`: substituição de hastes retas em `hasHoneycombShell` por segmentos contornados à curva dorsal da malha `Loft`, garantindo aderência sem pontas salientes; sincronização dos módulos V2 (`atompunk` e `steampunk`) à transformação de inclinação/elevação do berço `hasChargingDock` e ajuste do contato dos patins PTFE sobre o dock sem vão nem penetração abaixo de `Y = 0`.
+  - `electronics.tablet`: separação entre o suporte base (`baseFootD`) e o deck frontal de teclado (`keyboardFrontZ`) para alinhar friso `atompunk`, indicadores de status, manômetro/lâmpada `steampunk` e `supportSurface` quando `hasKeyboardCover` está ativo.
+
+### Evidências e Limitações
+- `npm run typecheck`: **0 erros**; `npm test`: **251/251 aprovados (48 suítes)**; `compile_applet` / `lint_applet`: **0 erros**.
+- Inspeção visual em Chromium WebGL (`http://localhost:3000`, `1440×900`) em duas rodadas com **0 erros e 0 warnings de console**, cobrindo `Custom CNC Oliva com Knob Rotativo`, `Compacto Alumínio Sem Fio`, `Gamer Magnésio Ultralight + Dock`, `Ultra Note Titânio com Stylus`, `Workstation Pro com Capa Teclado` e `Mesa Digitalizadora Estúdio 14"`.
+- Escopo entregue nesta etapa conclui a **Onda 6 (28 de 32 famílias)**; Onda 7 restante cobre `electronics.router`, `electronics.game-console`, `electronics.remote-control` e `appliances.microwave`.
+
 ## [0.2.17-wave5-catalog-revisit] — 2026-12-14
 
 ### Added

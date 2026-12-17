@@ -135,8 +135,8 @@ describe('Prop Family: electronics.smartphone', () => {
     );
   });
 
-  it('validates and generates all 8 official smartphone presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(SMARTPHONE_PRESETS.length, 8);
+  it('validates and generates all 10 official smartphone presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(SMARTPHONE_PRESETS.length, 10);
     assert.equal(SMARTPHONE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of SMARTPHONE_PRESETS) {
@@ -206,6 +206,32 @@ describe('Prop Family: electronics.smartphone', () => {
       cameraLayout: 'single-lens',
     });
     assert.ok(oversizedFeature.some((d) => d.code === 'SMARTPHONE_SCREEN_DIAGONAL_RANGE'));
+
+    const flipStylus = validateSmartphoneSemantics({
+      ...SMARTPHONE_DEFAULT_PARAMETERS,
+      phoneStyle: 'flip-foldable',
+      standStyle: 'flat',
+      hasStylus: true,
+    });
+    assert.ok(flipStylus.some((d) => d.code === 'SMARTPHONE_STYLUS_UNSUPPORTED'));
+
+    const ruggedMagRing = validateSmartphoneSemantics({
+      ...SMARTPHONE_DEFAULT_PARAMETERS,
+      phoneStyle: 'rugged-armor',
+      standStyle: 'kickstand',
+      thicknessMeters: 0.016,
+      hasMagRing: true,
+    });
+    assert.ok(ruggedMagRing.some((d) => d.code === 'SMARTPHONE_MAGRING_SLAB_ONLY'));
+
+    const circularNote = assertHealthySmartphone({
+      phoneStyle: 'modern-slab',
+      standStyle: 'kickstand',
+      cameraLayout: 'circular-island',
+      hasStylus: true,
+      hasMagRing: true,
+    });
+    assert.ok(circularNote.metrics.triangleCount <= 4000);
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

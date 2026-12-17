@@ -125,8 +125,8 @@ describe('Prop Family: electronics.tablet', () => {
     );
   });
 
-  it('validates and generates all 8 official tablet presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(TABLET_PRESETS.length, 8);
+  it('validates and generates all 10 official tablet presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(TABLET_PRESETS.length, 10);
     assert.equal(TABLET_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of TABLET_PRESETS) {
@@ -183,6 +183,31 @@ describe('Prop Family: electronics.tablet', () => {
       thicknessMeters: 0.007,
     });
     assert.ok(thinRugged.some((d) => d.code === 'TABLET_HEAVY_TOO_THIN'));
+
+    const portraitKb = validateTabletSemantics({
+      ...TABLET_DEFAULT_PARAMETERS,
+      orientation: 'portrait',
+      standStyle: 'folio-easel',
+      hasKeyboardCover: true,
+    });
+    assert.ok(portraitKb.some((d) => d.code === 'TABLET_KEYBOARD_COVER_CONSTRAINTS'));
+
+    const noKb = assertHealthyTablet({
+      tabletStyle: 'pro-slim',
+      standStyle: 'folio-easel',
+      orientation: 'landscape',
+      hasKeyboardCover: false,
+    });
+    const withKb = assertHealthyTablet({
+      tabletStyle: 'pro-slim',
+      standStyle: 'folio-easel',
+      orientation: 'landscape',
+      hasKeyboardCover: true,
+    });
+    assert.ok(
+      withKb.metadata.bounds.max[2] > noKb.metadata.bounds.max[2] + 0.08,
+      'Keyboard cover must extend forward cleanly along Z in front of the tilted slate',
+    );
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

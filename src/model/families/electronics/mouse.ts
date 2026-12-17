@@ -36,6 +36,8 @@ export interface MouseParameters extends ParameterRecord {
   readonly hasScrollWheel: boolean;
   readonly hasSideButtons: boolean;
   readonly isLit: boolean;
+  readonly hasChargingDock: boolean;
+  readonly hasHoneycombShell: boolean;
   readonly shellMaterial: MaterialPresetId;
   readonly shellColor: string;
   readonly accentMaterial: MaterialPresetId;
@@ -201,6 +203,34 @@ export const MOUSE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasChargingDock',
+    type: 'bool',
+    label: 'Magnetic Charging Dock',
+    description: 'Mounts the wireless mouse atop an angled magnetic pogo-pin desktop charging dock grounded at Y = 0.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['connectionMode'] === 'wireless' && p['mouseStyle'] !== 'retro-beige',
+    dependencies: ['connectionMode', 'mouseStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasHoneycombShell',
+    type: 'bool',
+    label: 'Ultralight Honeycomb Cage',
+    description: 'Replaces the solid rear palm cover with perforated ultralight magnesium exoskeleton ribs over an inner core.',
+    defaultValue: false,
+    trueWeight: 0.3,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['mouseStyle'] !== 'retro-beige',
+    dependencies: ['mouseStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'shellMaterial',
     type: 'material',
     label: 'Upper Shell Material',
@@ -355,6 +385,8 @@ export const MOUSE_DEFAULT_PARAMETERS: MouseParameters = {
   hasScrollWheel: true,
   hasSideButtons: true,
   isLit: true,
+  hasChargingDock: false,
+  hasHoneycombShell: false,
   shellMaterial: 'plastic-molded',
   shellColor: '#262b33',
   accentMaterial: 'plastic-molded',
@@ -414,14 +446,25 @@ export function validateMouseSemantics(parameters: ParameterRecord): readonly Di
     });
   }
 
-  if (params.mouseStyle === 'retro-beige' && (params.hasSideButtons || params.isLit)) {
+  if (params.mouseStyle === 'retro-beige' && (params.hasSideButtons || params.isLit || params.hasHoneycombShell)) {
     diagnostics.push({
       code: 'MOUSE_RETRO_CONSTRAINTS',
       severity: 'error',
-      message: 'O mouse retrô bege clássico de 3 botões não possui botões laterais de polegar nem iluminação LED RGB.',
-      hint: 'Desative botões laterais e iluminação LED ou escolha o estilo Ergonômico / Gamer.',
+      message: 'O mouse retrô bege clássico de 3 botões não possui botões laterais, iluminação LED nem carcaça perfurada ultralight.',
+      hint: 'Desative botões laterais, LED e carcaça honeycomb ou escolha o estilo Ergonômico / Gamer.',
       path: 'parameters.mouseStyle',
-      relatedPaths: ['parameters.mouseStyle', 'parameters.hasSideButtons', 'parameters.isLit'],
+      relatedPaths: ['parameters.mouseStyle', 'parameters.hasSideButtons', 'parameters.isLit', 'parameters.hasHoneycombShell'],
+    });
+  }
+
+  if (params.hasChargingDock && (params.connectionMode === 'wired' || params.mouseStyle === 'retro-beige')) {
+    diagnostics.push({
+      code: 'MOUSE_WIRED_NO_DOCK',
+      severity: 'error',
+      message: 'O dock magnético de carregamento requer modo sem fio ("wireless") e não é compatível com cabo fixo ou mouse retrô.',
+      hint: 'Altere a conexão para "Wireless" (e evite "Retro 90s Ball Mouse") ou desative o dock magnético.',
+      path: 'parameters.hasChargingDock',
+      relatedPaths: ['parameters.hasChargingDock', 'parameters.connectionMode', 'parameters.mouseStyle'],
     });
   }
 
@@ -653,6 +696,64 @@ export const MOUSE_PRESETS: readonly MousePresetDefinition[] = [
       roughness: 0.4,
       finish: 'satin',
       wearRatio: 0.15,
+    },
+  },
+  {
+    id: 'ultralight-magnesium-docked',
+    name: 'Gamer Magnésio Ultralight + Dock',
+    description: 'Ultralight perforated magnesium esports mouse perched atop an illuminated magnetic pogo-pin charging cradle.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'mouse-ultralight-dock-09',
+    parameters: {
+      mouseStyle: 'gaming-sculpted',
+      widthMeters: 0.064,
+      heightMeters: 0.038,
+      lengthMeters: 0.122,
+      connectionMode: 'wireless',
+      hasScrollWheel: true,
+      hasSideButtons: true,
+      isLit: true,
+      hasChargingDock: true,
+      hasHoneycombShell: true,
+      shellMaterial: 'metal-iron',
+      shellColor: '#222832',
+      accentMaterial: 'metal-iron',
+      accentColor: '#11161d',
+      wheelMaterial: 'metal-steel',
+      wheelColor: '#2dd4bf',
+      roughness: 0.28,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'studio-flywheel-dock',
+    name: 'Estúdio Sem Fio com Base Magnética',
+    description: 'Precision sculpted wireless workstation mouse docked cleanly on a weighted satin aluminum magnetic desk stand.',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
+    seed: 'mouse-studio-dock-10',
+    parameters: {
+      mouseStyle: 'ergonomic',
+      widthMeters: 0.078,
+      heightMeters: 0.046,
+      lengthMeters: 0.124,
+      connectionMode: 'wireless',
+      hasScrollWheel: true,
+      hasSideButtons: true,
+      isLit: true,
+      hasChargingDock: true,
+      hasHoneycombShell: false,
+      shellMaterial: 'plastic-molded',
+      shellColor: '#d9dee5',
+      accentMaterial: 'metal-iron',
+      accentColor: '#697482',
+      wheelMaterial: 'metal-chrome',
+      wheelColor: '#cfd7e0',
+      roughness: 0.3,
+      finish: 'satin',
+      wearRatio: 0.01,
     },
   },
 ] as const;

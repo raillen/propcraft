@@ -114,8 +114,8 @@ describe('Prop Family: electronics.keyboard', () => {
     );
   });
 
-  it('validates and generates all 8 official keyboard presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(KEYBOARD_PRESETS.length, 8);
+  it('validates and generates all 10 official keyboard presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(KEYBOARD_PRESETS.length, 10);
     assert.equal(KEYBOARD_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of KEYBOARD_PRESETS) {
@@ -164,6 +164,21 @@ describe('Prop Family: electronics.keyboard', () => {
       depthMeters: 0.12,
     });
     assert.ok(tinyErgo.some((d) => d.code === 'KEYBOARD_ERGO_NEEDS_ENVELOPE'));
+
+    const retroEncoder = validateKeyboardSemantics({
+      ...KEYBOARD_DEFAULT_PARAMETERS,
+      keyboardLayout: 'retro-ibm',
+      widthMeters: 0.48,
+      hasRotaryEncoder: true,
+    });
+    assert.ok(retroEncoder.some((d) => d.code === 'KEYBOARD_RETRO_NO_ENCODER'));
+
+    const knobAndWeight = assertHealthyKeyboard({
+      keyboardLayout: 'tkl',
+      hasRotaryEncoder: true,
+      hasWeightBar: true,
+    });
+    assert.ok(knobAndWeight.metrics.triangleCount <= 4000);
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

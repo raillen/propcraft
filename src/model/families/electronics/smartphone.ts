@@ -28,7 +28,8 @@ export type SmartphoneCameraLayout =
   | 'single-lens'
   | 'dual-vertical'
   | 'triple-matrix'
-  | 'visor-bar';
+  | 'visor-bar'
+  | 'circular-island';
 
 export type SmartphoneScreenState =
   | 'off'
@@ -51,6 +52,8 @@ export interface SmartphoneParameters extends ParameterRecord {
   readonly cameraLayout: SmartphoneCameraLayout;
   readonly hasSideButtons: boolean;
   readonly hasProtectionCase: boolean;
+  readonly hasStylus: boolean;
+  readonly hasMagRing: boolean;
   readonly screenState: SmartphoneScreenState;
   readonly screenColor: string;
   readonly bodyMaterial: MaterialPresetId;
@@ -269,6 +272,7 @@ export const SMARTPHONE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
       { value: 'dual-vertical', label: 'Dual Vertical Island', weight: 2.4 },
       { value: 'triple-matrix', label: 'Triple Pro Matrix', weight: 2.8 },
       { value: 'visor-bar', label: 'Full-Width Visor Bar', weight: 1.8 },
+      { value: 'circular-island', label: 'Centered Circular Island', weight: 2.0 },
     ],
     group: 'details',
     affects: 'geometry',
@@ -298,6 +302,34 @@ export const SMARTPHONE_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     group: 'details',
     affects: 'geometry',
     randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasStylus',
+    type: 'bool',
+    label: 'Integrated Stylus Pen',
+    description: 'Extends a precision titanium stylus partly docked along the handset silo.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['phoneStyle'] === 'modern-slab' || p['phoneStyle'] === 'rugged-armor',
+    dependencies: ['phoneStyle'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasMagRing',
+    type: 'bool',
+    label: 'Magnetic Charging Coil Ring',
+    description: 'Embosses a flush Qi2/MagSafe alignment ring on the rear glass backplate.',
+    defaultValue: false,
+    trueWeight: 0.4,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['phoneStyle'] === 'modern-slab',
+    dependencies: ['phoneStyle'],
     subSeedComponent: 'details',
   },
   {
@@ -459,6 +491,8 @@ export const SMARTPHONE_DEFAULT_PARAMETERS: SmartphoneParameters = {
   cameraLayout: 'triple-matrix',
   hasSideButtons: true,
   hasProtectionCase: false,
+  hasStylus: false,
+  hasMagRing: false,
   screenState: 'generic-ui',
   screenColor: '#1b293b',
   bodyMaterial: 'metal-iron',
@@ -563,6 +597,28 @@ export function validateSmartphoneSemantics(parameters: ParameterRecord): readon
       relatedPaths: ['parameters.phoneStyle'],
       message: `Modelos "${phoneStyle}" exigem tela cheia de pelo menos ${SMARTPHONE_MIN_SMART_SCREEN_INCHES.toFixed(1)}" (atual ${screenInches.toFixed(1)}").`,
       hint: 'Aumente a diagonal da tela para >= 5,4" ou alterne para "Classic Feature Phone".',
+    });
+  }
+
+  if (p.hasStylus === true && phoneStyle !== 'modern-slab' && phoneStyle !== 'rugged-armor') {
+    diagnostics.push({
+      code: 'SMARTPHONE_STYLUS_UNSUPPORTED',
+      severity: 'error',
+      path: 'parameters.hasStylus',
+      relatedPaths: ['parameters.phoneStyle', 'parameters.hasStylus'],
+      message: `O compartimento de caneta stylus integrada é exclusivo de modelos "modern-slab" e "rugged-armor" (atual "${phoneStyle}").`,
+      hint: 'Desative a stylus integrada ou selecione "Modern Slab" / "Rugged Armor".',
+    });
+  }
+
+  if (p.hasMagRing === true && phoneStyle !== 'modern-slab') {
+    diagnostics.push({
+      code: 'SMARTPHONE_MAGRING_SLAB_ONLY',
+      severity: 'error',
+      path: 'parameters.hasMagRing',
+      relatedPaths: ['parameters.phoneStyle', 'parameters.hasMagRing'],
+      message: `O anel magnético traseiro de carregamento sem fio aplica-se apenas ao chassi plano "modern-slab" (atual "${phoneStyle}").`,
+      hint: 'Desative o anel magnético ou altere o formato para "Modern Slab".',
     });
   }
 
@@ -787,6 +843,60 @@ export const SMARTPHONE_PRESETS: readonly SmartphonePresetDefinition[] = [
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'ultra-note-stylus-pro',
+    name: 'Ultra Note Titânio com Stylus',
+    description: '6.9-inch flagship camera phone featuring centered circular optic plateau, magnetic charging ring, rear kickstand, and integrated stylus pen.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'smartphone-ultra-note-09',
+    parameters: {
+      phoneStyle: 'modern-slab',
+      standStyle: 'kickstand',
+      screenInches: 6.9,
+      thicknessMeters: 0.009,
+      cameraLayout: 'circular-island',
+      hasSideButtons: true,
+      hasProtectionCase: false,
+      hasStylus: true,
+      hasMagRing: true,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#363b42',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#b79558',
+      roughness: 0.22,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'minimal-flat-midnight',
+    name: 'Minimalista Plano Meia-Noite',
+    description: 'Slim 6.3-inch obsidian glass handset resting flat with dual-vertical cameras and magnetic rear charging alignment ring.',
+    artisticStyle: 'stylized-hq',
+    designStyle: 'neutral',
+    seed: 'smartphone-minimal-flat-10',
+    parameters: {
+      phoneStyle: 'modern-slab',
+      standStyle: 'flat',
+      screenInches: 6.3,
+      thicknessMeters: 0.008,
+      cameraLayout: 'dual-vertical',
+      hasSideButtons: true,
+      hasProtectionCase: false,
+      hasStylus: false,
+      hasMagRing: true,
+      screenState: 'off',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#1b222c',
+      accentMaterial: 'metal-steel',
+      accentColor: '#6f7d8f',
+      roughness: 0.2,
+      finish: 'gloss',
+      wearRatio: 0.01,
     },
   },
 ] as const;

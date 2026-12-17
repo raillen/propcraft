@@ -43,7 +43,7 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
-import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
+import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
   buildRivetedCornerBracketsMesh,
@@ -308,9 +308,20 @@ function buildRearCameraAssembly(
 ): { readonly island: MeshData | null; readonly lenses: MeshData | null } {
   if (lod === 2) {
     // Lightweight single rear bump at LOD2
-    const islandW = p.cameraLayout === 'visor-bar' ? phoneW * 0.82 : phoneW * 0.34;
-    const islandH = p.cameraLayout === 'visor-bar' ? 0.016 : phoneW * 0.32;
-    const islandX = p.cameraLayout === 'visor-bar' ? 0 : -phoneW * 0.22;
+    const islandW =
+      p.cameraLayout === 'visor-bar'
+        ? phoneW * 0.82
+        : p.cameraLayout === 'circular-island'
+          ? phoneW * 0.48
+          : phoneW * 0.34;
+    const islandH =
+      p.cameraLayout === 'visor-bar'
+        ? 0.016
+        : p.cameraLayout === 'circular-island'
+          ? phoneW * 0.48
+          : phoneW * 0.32;
+    const islandX =
+      p.cameraLayout === 'visor-bar' || p.cameraLayout === 'circular-island' ? 0 : -phoneW * 0.22;
     const islandY = phoneH * 0.32;
     return {
       island: buildBoxPanel(islandW, islandH, 0.0022, islandX, islandY, zBackFace - 0.001, 0, 2, style),
@@ -382,6 +393,27 @@ function buildRearCameraAssembly(
     lensParts.push(
       buildCameraLensCylinder(cx, cy + 0.0072, zBackFace - bumpDepth, 0.005, 0.0015, lod, style),
       buildCameraLensCylinder(cx, cy - 0.0072, zBackFace - bumpDepth, 0.005, 0.0015, lod, style),
+    );
+  } else if (p.cameraLayout === 'circular-island') {
+    const cy = phoneH * 0.28;
+    const plateR = Math.min(phoneW * 0.31, 0.022);
+    const radialSegs = style === 'retro-ps1' ? 8 : lod === 1 ? 12 : 16;
+    const rawPlateau = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0, radius: plateR },
+        { y: bumpDepth + 0.0008, radius: plateR * 0.94 },
+      ],
+      radialSegments: radialSegs,
+      capBottom: true,
+      capTop: true,
+    });
+    islandMesh = translateMesh(rotateMeshEulerXYZ(rawPlateau, -Math.PI * 0.5, 0, 0), 0, cy, zBackFace);
+    const ringZ = zBackFace - bumpDepth - 0.0008;
+    lensParts.push(
+      buildCameraLensCylinder(-plateR * 0.38, cy + plateR * 0.24, ringZ, 0.0052, 0.0014, lod, style),
+      buildCameraLensCylinder(plateR * 0.38, cy + plateR * 0.24, ringZ, 0.0052, 0.0014, lod, style),
+      buildCameraLensCylinder(0, cy - plateR * 0.36, ringZ, 0.0056, 0.0015, lod, style),
+      buildCameraLensCylinder(0, cy + plateR * 0.56, ringZ, 0.0022, 0.0006, lod, style),
     );
   } else {
     // triple-matrix pro square plateau
@@ -877,12 +909,22 @@ export function generateSmartphoneAsset(
       }
     }
 
-    // 5. Physical side buttons + USB-C bottom port
+    // 5. Physical side buttons + USB-C bottom port + optional Stylus Pen
     if (params.hasSideButtons && lod < 2) {
-      // Right power button & left volume rocker
+      // Right power button & left volume rocker (move volume rocker onto right rail if stylus docks on left rail)
       localAccent.push(
         buildBoxPanel(0.002, 0.015, 0.0032, phoneW * 0.5 + 0.0008, cy + 0.014, 0, 0, 2, style),
-        buildBoxPanel(0.002, 0.024, 0.0032, -phoneW * 0.5 - 0.0008, cy + 0.018, 0, 0, 2, style),
+        buildBoxPanel(
+          0.002,
+          0.024,
+          0.0032,
+          params.hasStylus ? phoneW * 0.5 + 0.0008 : -phoneW * 0.5 - 0.0008,
+          params.hasStylus ? cy - 0.014 : cy + 0.018,
+          0,
+          0,
+          2,
+          style,
+        ),
       );
       if (lod === 0) {
         // Bottom USB port slot & top speaker grille slot at LOD0
@@ -892,10 +934,53 @@ export function generateSmartphoneAsset(
       }
     }
 
-    // 6. Rear camera island & lenses
+    // 5b. Integrated Magnetic Stylus docked cleanly along the left rail
+    if (params.hasStylus && (params.phoneStyle === 'modern-slab' || isRugged) && lod < 2) {
+      const penLen = Math.min(0.118, phoneH * 0.72);
+      const penX = -phoneW * 0.5 - 0.0042 - (params.hasProtectionCase ? 0.002 : 0);
+      const penMesh = rotateMeshEulerXYZ(
+        buildRevolutionSurfaceMesh({
+          profile: [
+            { y: -penLen * 0.5, radius: 0.0008 },
+            { y: -penLen * 0.38, radius: 0.0032 },
+            { y: penLen * 0.45, radius: 0.0032 },
+            { y: penLen * 0.5, radius: 0.0028 },
+          ],
+          radialSegments: lod === 0 ? 10 : 6,
+          capBottom: true,
+          capTop: true,
+        }),
+        Math.PI,
+        0,
+        0,
+      );
+      localAccent.push(translateMesh(penMesh, penX, cy + 0.004, 0));
+    }
+
+    // 6. Rear camera island & lenses + optional flush Qi2/MagSafe magnetic charging ring
     const cams = buildRearCameraAssembly(params, phoneW, phoneH, -halfT, lod, style);
     if (cams.island) localBezel.push(cams.island);
     if (cams.lenses) localAccent.push(cams.lenses);
+
+    if (params.hasMagRing && params.phoneStyle === 'modern-slab' && lod < 2) {
+      const ringR = Math.min(phoneW * 0.31, 0.024);
+      const ringMesh = rotateMeshEulerXYZ(
+        buildTubularRingMesh({
+          yCenterMeters: 0,
+          majorRadiusMeters: ringR,
+          tubeRadiusMeters: 0.0011,
+          radialSegments: lod === 0 ? 16 : 10,
+          tubeSegments: lod === 0 ? 5 : 4,
+        }),
+        -Math.PI * 0.5,
+        0,
+        0,
+      );
+      localAccent.push(
+        translateMesh(ringMesh, 0, phoneH * 0.45, -halfT - 0.0005),
+        buildBoxPanel(0.003, 0.011, 0.001, 0, phoneH * 0.45 - ringR - 0.0085, -halfT - 0.0005, 0, 2, style),
+      );
+    }
   }
 
   // Now orient handset according to standStyle ('charging-dock' | 'kickstand' | 'flat') and seat strictly at Y = 0

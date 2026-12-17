@@ -437,23 +437,39 @@ export function generateTabletAsset(
       const camX = -outerW * 0.36;
       const camY = outerH * 0.84;
       localBezel.push(
-        buildUprightPanel(0.022, 0.022, 0.0022, camX, camY, -halfT - 0.002, 0, 2, style, 0.005),
+        buildUprightPanel(0.022, 0.028, 0.0022, camX, camY, -halfT - 0.002, 0, 2, style, 0.005),
       );
-      const lens = rotateMeshEulerXYZ(
-        buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: 0.005 },
-            { y: 0.0018, radius: 0.0044 },
-          ],
-          radialSegments: 10,
-          capBottom: true,
-          capTop: true,
-        }),
-        -Math.PI * 0.5,
-        0,
-        0,
-      );
-      localAccent.push(translateMesh(lens, camX, camY, -halfT - 0.002));
+      const makeLens = (ly: number, rad: number): MeshData =>
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: rad },
+                { y: 0.0018, radius: rad * 0.88 },
+              ],
+              radialSegments: lod === 0 ? 10 : 6,
+              capBottom: true,
+              capTop: true,
+            }),
+            -Math.PI * 0.5,
+            0,
+            0,
+          ),
+          camX,
+          ly,
+          -halfT - 0.002,
+        );
+      localAccent.push(makeLens(camY + 0.0055, 0.0046));
+      if (lod === 0) {
+        localAccent.push(
+          makeLens(camY - 0.0055, 0.0042),
+          buildBoxPanel(0.003, 0.003, 0.0012, camX + 0.006, camY, -halfT - 0.002, 0, 2, style),
+          // Quad-speaker perimeter grilles + USB-C port bezel
+          buildBoxPanel(0.0018, 0.022, 0.0022, -outerW * 0.5 - 0.0002, cy + 0.04, 0, 0, 2, style),
+          buildBoxPanel(0.0018, 0.022, 0.0022, -outerW * 0.5 - 0.0002, cy - 0.04, 0, 0, 2, style),
+          buildBoxPanel(0.0018, 0.012, 0.0024, outerW * 0.5 + 0.0002, cy, 0, 0, 2, style),
+        );
+      }
     }
 
     // Edge volume/power buttons on upper-right bezel edge
@@ -526,7 +542,7 @@ export function generateTabletAsset(
       const rearFootZ = attachZ - Math.max(0.075, attachH * 0.42);
       const folioW = outerW * 0.98;
 
-      const folioFrontZ = 0.018;
+      const folioFrontZ = params.hasKeyboardCover ? 0.016 : 0.018;
       const folioDepth = Math.max(0.08, folioFrontZ - rearFootZ);
       const folioCenterZ = (folioFrontZ + rearFootZ) * 0.5;
 
@@ -613,6 +629,84 @@ export function generateTabletAsset(
         }),
       );
     }
+
+    // 5b. Detachable Magnetic Keyboard Folio Cover extending forward along Y = 0
+    if (
+      params.hasKeyboardCover &&
+      params.orientation === 'landscape' &&
+      !isEreader &&
+      (params.standStyle === 'folio-easel' || params.standStyle === 'kickstand')
+    ) {
+      const deckW = outerW * 0.99;
+      const deckD = Math.max(0.118, outerH * 0.64);
+      const deckH = 0.006;
+      const deckBackZ = 0.016;
+      const deckCenterZ = deckBackZ + deckD * 0.5;
+      accentParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            shape: lod === 2 ? 'rectangle' : 'rounded-rectangle',
+            widthMeters: deckW,
+            depthMeters: deckD,
+            thicknessMeters: deckH,
+            cornerRadiusMeters: 0.006,
+            bevelMeters: bevel * 0.5,
+            lod: lod === 2 ? 2 : 1,
+            style,
+            yBottomMeters: 0,
+          }),
+          0,
+          0,
+          deckCenterZ,
+        ),
+      );
+      if (lod < 2) {
+        // Magnetic pogo hinge bar + scissor key matrix + wide trackpad island
+        bezelParts.push(
+          buildBoxPanel(deckW * 0.88, 0.004, 0.007, 0, deckH, deckBackZ + 0.003, 0, 2, style),
+        );
+        const keyZoneW = deckW * 0.88;
+        const keyZoneD = deckD * 0.52;
+        const keyStartZ = deckBackZ + 0.014;
+        const rows = 5;
+        const rowGap = 0.0018;
+        const keyDepth = (keyZoneD - rowGap * (rows + 1)) / rows;
+        if (lod === 0) {
+          const cols = 13;
+          const colGap = 0.0018;
+          const keyW = (keyZoneW - colGap * (cols - 1)) / cols;
+          for (let r = 0; r < rows; r += 1) {
+            const kz = keyStartZ + rowGap + (r + 0.5) * (keyDepth + rowGap);
+            for (let c = 0; c < cols; c += 1) {
+              if (r === 4 && c >= 4 && c <= 8) {
+                if (c !== 6) continue;
+                bezelParts.push(
+                  buildBoxPanel(keyW * 5 + colGap * 4, 0.0018, keyDepth, 0, deckH + 0.0009, kz, 0, 2, style),
+                );
+                continue;
+              }
+              const kx = -keyZoneW * 0.5 + (c + 0.5) * keyW + c * colGap;
+              bezelParts.push(
+                buildBoxPanel(keyW, 0.0018, keyDepth, kx, deckH + 0.0009, kz, 0, 2, style),
+              );
+            }
+          }
+        } else {
+          for (let r = 0; r < rows; r += 1) {
+            const kz = keyStartZ + rowGap + (r + 0.5) * (keyDepth + rowGap);
+            bezelParts.push(
+              buildBoxPanel(keyZoneW, 0.0016, keyDepth, 0, deckH + 0.0008, kz, 0, 2, style),
+            );
+          }
+        }
+        // Wide satin trackpad island at front palm deck
+        const tpD = deckD * 0.27;
+        const tpZ = deckBackZ + deckD - tpD * 0.5 - 0.007;
+        bezelParts.push(
+          buildBoxPanel(deckW * 0.36, 0.001, tpD, 0, deckH + 0.0005, tpZ, 0, 2, style),
+        );
+      }
+    }
   }
 
   // Grounding correction so minimum Y sits strictly at Y = 0
@@ -639,7 +733,17 @@ export function generateTabletAsset(
 
   // 6. V2 Design Style Components (Atompunk & Steampunk)
   const footW = outerW;
-  const footD = params.standStyle === 'flat' ? outerH : Math.max(0.11, outerH * 0.48);
+  const hasKeyboardDeck =
+    params.hasKeyboardCover &&
+    params.orientation === 'landscape' &&
+    !isEreader &&
+    (params.standStyle === 'folio-easel' || params.standStyle === 'kickstand');
+  const keyboardDeckD = hasKeyboardDeck ? Math.max(0.118, outerH * 0.64) : 0;
+  const keyboardFrontZ = hasKeyboardDeck ? 0.016 + keyboardDeckD : 0;
+  const baseFootD = params.standStyle === 'flat' ? outerH : Math.max(0.11, outerH * 0.48);
+  const v2SpanD = hasKeyboardDeck ? keyboardDeckD : baseFootD;
+  const v2CenterZ = hasKeyboardDeck ? 0.016 + keyboardDeckD * 0.5 : 0;
+  const v2FrontZ = hasKeyboardDeck ? keyboardFrontZ : baseFootD * 0.5;
 
   const trimEnabled = isComponentInstanceEnabled(recipe, 'perimeter-trim', designStyle === 'atompunk');
   if (designStyle === 'atompunk' && trimEnabled && lod < 2) {
@@ -647,18 +751,18 @@ export function generateTabletAsset(
     accentParts.push(
       translateMesh(
         buildPerimeterTrimComponent({
-          widthMeters: footW * 0.8 + 0.004,
-          spanMeters: footD + 0.004,
+          widthMeters: footW * (hasKeyboardDeck ? 0.99 : 0.8) + 0.004,
+          spanMeters: v2SpanD + 0.004,
           trimThicknessMeters: trimW,
-          trimDepthMeters: 0.007,
-          cornerRadiusMeters: 0.01,
+          trimDepthMeters: 0.006,
+          cornerRadiusMeters: 0.008,
           orientation: 'xz',
           lod,
           style,
         }),
         0,
-        0.007,
-        0,
+        0.005,
+        v2CenterZ,
       ),
     );
   }
@@ -676,8 +780,8 @@ export function generateTabletAsset(
       lod: 1,
       style,
     });
-    const stripY = 0.008;
-    const stripZ = footD * 0.5 + 0.001;
+    const stripY = hasKeyboardDeck ? 0.005 : 0.008;
+    const stripZ = v2FrontZ + 0.001;
     builder.addPart({
       partId: 'atompunk-tablet-pocket',
       parentId: 'tablet-body',
@@ -703,8 +807,10 @@ export function generateTabletAsset(
     const isCradle = params.standStyle === 'desk-cradle';
     const isFlat = params.standStyle === 'flat';
     const spW = isCradle ? Math.max(0.11, outerW * 0.56) : footW;
-    const spD = isCradle ? Math.max(0.095, outerH * 0.48) : footD;
-    const spTopY = isCradle ? 0.01 : isFlat ? chassisT + 0.002 : 0.01;
+    const spD = isCradle ? Math.max(0.095, outerH * 0.48) : v2SpanD;
+    const spCenterZ = isCradle ? 0 : v2CenterZ;
+    const spFrontZ = isCradle ? spD * 0.5 : v2FrontZ;
+    const spTopY = isCradle ? 0.01 : isFlat ? chassisT + 0.002 : hasKeyboardDeck ? 0.006 : 0.01;
 
     if (lod === 0 && (isCradle || isFlat)) {
       accentParts.push(
@@ -743,7 +849,7 @@ export function generateTabletAsset(
         Math.PI * 0.5,
         0,
       );
-      accentParts.push(translateMesh(gear, spW * 0.5 + 0.001, gearR + 0.004, 0));
+      accentParts.push(translateMesh(gear, spW * 0.5 + 0.001, gearR + 0.004, spCenterZ));
     }
 
     const gaugeEnabled = isComponentInstanceEnabled(recipe, 'pressure-gauge', true);
@@ -758,7 +864,7 @@ export function generateTabletAsset(
       });
       const gx = -spW * 0.32;
       const gy = dialR + 0.003;
-      const gz = spD * 0.5 + 0.001;
+      const gz = spFrontZ + 0.001;
       accentParts.push(translateMesh(dial.housingMesh, gx, gy, gz));
       builder.addPart({
         partId: 'steampunk-tablet-gauge-dial',
@@ -778,7 +884,7 @@ export function generateTabletAsset(
     });
     const bulbX = spW * 0.34;
     const bulbY = spTopY - 0.001;
-    const bulbZ = spD * 0.5 - 0.016;
+    const bulbZ = spFrontZ - 0.016;
     accentParts.push(translateMesh(edisonBulb.hardwareMesh, bulbX, bulbY, bulbZ));
     builder.addPart({
       partId: 'steampunk-tablet-edison-bulb',
@@ -836,7 +942,7 @@ export function generateTabletAsset(
     id: 'front-panel',
     ownerPartId: 'tablet-body',
     socketType: 'surface',
-    position: [0, 0.012, footD * 0.5],
+    position: [0, 0.012, v2FrontZ],
     normal: [0, 0, 1],
     compatibleTags: ['perimeter-trim', 'light-strip', 'analog-dial'],
     isRequired: false,
@@ -845,19 +951,21 @@ export function generateTabletAsset(
     id: 'housing-side',
     ownerPartId: 'tablet-body',
     socketType: 'socket',
-    position: [footW * 0.4, 0.025, 0],
+    position: [footW * 0.4, 0.025, v2CenterZ],
     normal: [1, 0, 0],
     compatibleTags: ['gear'],
     isRequired: false,
   });
 
+  const supportMinZ = -baseFootD * 0.5;
+  const supportMaxZ = hasKeyboardDeck ? keyboardFrontZ : baseFootD * 0.5;
   builder.addSupportSurface({
     id: 'bottom',
     polygon: [
-      [-footW * 0.5, 0, -footD * 0.5],
-      [footW * 0.5, 0, -footD * 0.5],
-      [footW * 0.5, 0, footD * 0.5],
-      [-footW * 0.5, 0, footD * 0.5],
+      [-footW * 0.5, 0, supportMinZ],
+      [footW * 0.5, 0, supportMinZ],
+      [footW * 0.5, 0, supportMaxZ],
+      [-footW * 0.5, 0, supportMaxZ],
     ],
     normal: [0, -1, 0],
     elevationMeters: 0,

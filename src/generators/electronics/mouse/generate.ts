@@ -217,6 +217,7 @@ function evaluateMouseSurfacePoint(
   yBottom: number,
   u: number,
   v: number,
+  recessHoneycomb: boolean = false,
 ): { readonly x: number; readonly y: number; readonly z: number } {
   const isErgo = mouseStyle === 'ergonomic';
   const isGaming = mouseStyle === 'gaming-sculpted';
@@ -258,6 +259,12 @@ function evaluateMouseSurfacePoint(
     localY = yBottom + Math.pow(Math.sin(theta), 0.72) * bodyH * hFactor * (u < 0.45 ? 0.92 : 1.04);
   }
 
+  if (recessHoneycomb && u > 0.22 && u < 0.78 && v > 0.09 && v < 0.46) {
+    const uBlend = Math.sin(((u - 0.22) / 0.56) * Math.PI);
+    const vBlend = Math.sin(((v - 0.09) / 0.37) * Math.PI);
+    localY = Math.max(yBottom + 0.004, localY - 0.0038 * uBlend * vBlend);
+  }
+
   return { x: localX, y: localY, z };
 }
 
@@ -272,6 +279,7 @@ function buildMouseLoftHull(
   length: number,
   yBottom: number,
   lod: AssetLod,
+  recessHoneycomb: boolean = false,
 ): MeshData {
   const b = createMeshBuilder();
   const zSegs = lod === 2 ? 4 : lod === 1 ? 8 : 14;
@@ -293,7 +301,7 @@ function buildMouseLoftHull(
     const row: SamplePt[] = [];
     for (let iu = 0; iu <= uSegs; iu += 1) {
       const u = iu / uSegs;
-      const pt = evaluateMouseSurfacePoint(mouseStyle, width, height, length, yBottom, u, v);
+      const pt = evaluateMouseSurfacePoint(mouseStyle, width, height, length, yBottom, u, v, recessHoneycomb);
       row.push({ x: pt.x, y: pt.y, z: pt.z, u, v });
     }
     grid.push(row);
@@ -430,14 +438,94 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
   const materials = createMouseMaterials(recipe);
   const accentSeed = deriveSubSeedInt(recipe.seed, MOUSE_GENERATOR_ID, MOUSE_GENERATOR_VERSION, 'accent');
 
+  const useHoneycomb = params.hasHoneycombShell && !isRetro && lod < 2;
+  const useDock = params.hasChargingDock && params.connectionMode === 'wireless' && !isRetro;
+
   // 1. Grounded PTFE Skates / Glides at Y = 0
   accentParts.push(
     buildBoxPanel(width * 0.54, skateH, 0.012, 0, skateH * 0.5, hl * 0.58, 0, 2, 'retro-ps1'),
     buildBoxPanel(width * 0.62, skateH, 0.014, 0, skateH * 0.5, -hl * 0.55, 0, 2, 'retro-ps1'),
   );
+  if (lod === 0) {
+    accentParts.push(
+      translateMesh(
+        buildTubularRingMesh({
+          yCenterMeters: 0,
+          majorRadiusMeters: Math.min(0.009, hw * 0.28),
+          tubeRadiusMeters: 0.001,
+          radialSegments: 10,
+          tubeSegments: 4,
+        }),
+        0,
+        skateH * 0.5,
+        hl * 0.06,
+      ),
+    );
+  }
 
-  // 2. Sculpted Loft Main Hull
-  shellParts.push(buildMouseLoftHull(mouseStyle, width, height, length, skateH, lod));
+  // 2. Sculpted Loft Main Hull (+ optional ultralight dorsal honeycomb exoskeleton cage)
+  shellParts.push(buildMouseLoftHull(mouseStyle, width, height, length, skateH, lod, useHoneycomb));
+
+  if (useHoneycomb) {
+    const bayMinU = 0.25;
+    const bayMaxU = 0.75;
+    const ribVStations = lod === 0 ? [0.15, 0.24, 0.33, 0.41] : [0.19, 0.36];
+    const uSubSamples = lod === 0 ? [0.25, 0.375, 0.5, 0.625, 0.75] : [0.25, 0.5, 0.75];
+    for (const rv of ribVStations) {
+      for (let i = 0; i < uSubSamples.length - 1; i += 1) {
+        const ua = uSubSamples[i];
+        const ub = uSubSamples[i + 1];
+        if (ua === undefined || ub === undefined) continue;
+        const pA = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, ua, rv, false);
+        const pB = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, ub, rv, false);
+        const segLen = Math.hypot(pB.x - pA.x, pB.y - pA.y);
+        const roll = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+        shellParts.push(
+          translateMesh(
+            rotateMeshEulerXYZ(buildBoxPanel(segLen + 0.001, 0.002, 0.0024, 0, 0, 0, 0, 2, 'retro-ps1'), 0, 0, roll),
+            (pA.x + pB.x) * 0.5,
+            (pA.y + pB.y) * 0.5 - 0.0005,
+            (pA.z + pB.z) * 0.5,
+          ),
+        );
+      }
+    }
+    const ribUStations = lod === 0 ? [0.34, 0.5, 0.66] : [0.5];
+    const vSubSamples = lod === 0 ? [0.10, 0.19, 0.28, 0.37, 0.45] : [0.11, 0.28, 0.45];
+    for (const ru of ribUStations) {
+      for (let i = 0; i < vSubSamples.length - 1; i += 1) {
+        const va = vSubSamples[i];
+        const vb = vSubSamples[i + 1];
+        if (va === undefined || vb === undefined) continue;
+        const pA = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, ru, va, false);
+        const pB = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, ru, vb, false);
+        const segLen = Math.hypot(pB.z - pA.z, pB.y - pA.y);
+        const segPitch = -Math.atan2(pB.y - pA.y, Math.max(0.001, pB.z - pA.z));
+        shellParts.push(
+          translateMesh(
+            rotateMeshEulerXYZ(buildBoxPanel(0.0024, 0.002, segLen + 0.001, 0, 0, 0, 0, 2, 'retro-ps1'), segPitch, 0, 0),
+            (pA.x + pB.x) * 0.5,
+            (pA.y + pB.y) * 0.5 - 0.0005,
+            (pA.z + pB.z) * 0.5,
+          ),
+        );
+      }
+    }
+    const coreSurf = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, 0.5, 0.28, true);
+    accentParts.push(
+      buildBoxPanel(
+        (bayMaxU - bayMinU) * width * 0.55,
+        0.002,
+        length * 0.22,
+        coreSurf.x,
+        coreSurf.y - 0.0004,
+        coreSurf.z,
+        0,
+        2,
+        'retro-ps1',
+      ),
+    );
+  }
 
   // Shared surface sample points along dorsal / click channel
   const wheelU = isVertical ? 0.68 : 0.5;
@@ -446,7 +534,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
   const grooveRear = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, wheelU, 0.58);
   const grooveFront = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, wheelU, 0.88);
   const slopePitch = -Math.atan2(grooveFront.y - grooveRear.y, Math.max(0.004, grooveFront.z - grooveRear.z));
-  const palmCrown = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, 0.5, 0.4);
+  const palmCrown = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, 0.5, 0.4, useHoneycomb);
 
   // 3. Split Button Seam / Trigger Paddles & Grips
   if (lod < 2) {
@@ -521,6 +609,19 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
         wheelZ,
       ),
     );
+    if (lod === 0) {
+      const notchCount = 6;
+      for (let k = 0; k < notchCount; k += 1) {
+        const ang = (k / notchCount) * Math.PI * 2;
+        const rib = rotateMeshEulerXYZ(
+          buildBoxPanel(wheelW * 0.78, 0.0014, 0.0018, 0, Math.cos(ang) * wheelR, Math.sin(ang) * wheelR, 0, 2, 'retro-ps1'),
+          ang,
+          0,
+          0,
+        );
+        wheelParts.push(translateMesh(isVertical ? rotateMeshEulerXYZ(rib, 0, 0, -0.52) : rib, wheelX, wheelY, wheelZ));
+      }
+    }
 
     if (lod < 2) {
       const dpiSurf = evaluateMouseSurfacePoint(mouseStyle, width, height, length, skateH, wheelU, 0.58);
@@ -613,6 +714,13 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
     );
   }
 
+  // Shared dock transform (used for both mouse body parts and V2 mouse-mounted parts)
+  const dockPitch = -0.24; // nose up toward +Z
+  const dockLiftY = 0.0135 + hl * Math.sin(-dockPitch) * 0.44;
+  const dockShiftZ = -0.004;
+  const mountMouse = (m: MeshData): MeshData =>
+    useDock ? translateMesh(rotateMeshEulerXYZ(m, dockPitch, 0, 0), 0, dockLiftY, dockShiftZ) : m;
+
   // 8. V2 Design Style Components (Atompunk & Steampunk) seated flush onto palmCrown
   const lightsEnabled = isComponentInstanceEnabled(recipe, 'status-lights', designStyle === 'atompunk');
   if (designStyle === 'atompunk' && lightsEnabled && lod < 2) {
@@ -635,7 +743,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
       label: 'Atompunk Mouse Telemetry Pocket',
       materialSlot: 'accent',
       material: createRetroFuturistMaterial('dark-recess', { tintSeed: accentSeed }),
-      mesh: translateMesh(cluster.darkPocketMesh, palmCrown.x, sy, sz),
+      mesh: mountMouse(translateMesh(cluster.darkPocketMesh, palmCrown.x, sy, sz)),
     });
     builder.addPart({
       partId: 'atompunk-mouse-lenses',
@@ -643,7 +751,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
       label: 'Atompunk Mouse Amber Lenses',
       materialSlot: 'led',
       material: createRetroFuturistMaterial('amber-glow', { tintSeed: accentSeed }),
-      mesh: translateMesh(cluster.glowLensMesh, palmCrown.x, sy, sz),
+      mesh: mountMouse(translateMesh(cluster.glowLensMesh, palmCrown.x, sy, sz)),
     });
   }
 
@@ -686,7 +794,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
         label: 'Victorian Optical Pressure Dial',
         materialSlot: 'accent',
         material: createSteampunkMaterial('gauge-dial', { tintSeed: accentSeed }),
-        mesh: translateMesh(rotateMeshEulerXYZ(gauge.dialMesh, -Math.PI * 0.5, 0, 0), palmCrown.x, gy, gz),
+        mesh: mountMouse(translateMesh(rotateMeshEulerXYZ(gauge.dialMesh, -Math.PI * 0.5, 0, 0), palmCrown.x, gy, gz)),
       });
     }
 
@@ -709,6 +817,60 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
           style,
         }),
       );
+    }
+  }
+
+  // 9. Optional Angled Magnetic Wireless Charging Dock (lifts & tilts mouse at ~14 deg on grounded dock cradle)
+  if (useDock) {
+    for (let i = 0; i < shellParts.length; i += 1) {
+      const m = shellParts[i];
+      if (m) shellParts[i] = mountMouse(m);
+    }
+    for (let i = 0; i < accentParts.length; i += 1) {
+      const m = accentParts[i];
+      if (m) accentParts[i] = mountMouse(m);
+    }
+    for (let i = 0; i < wheelParts.length; i += 1) {
+      const m = wheelParts[i];
+      if (m) wheelParts[i] = mountMouse(m);
+    }
+    for (let i = 0; i < ledParts.length; i += 1) {
+      const m = ledParts[i];
+      if (m) ledParts[i] = mountMouse(m);
+    }
+
+    const dockW = Math.max(0.068, width * 0.96);
+    const dockD = Math.max(0.072, length * 0.62);
+    const dockH = 0.01;
+    const dockX = 0;
+    const dockZ = dockShiftZ - hl * 0.14;
+    const cradlePitch = dockPitch * 0.8;
+    const cradleDrop = dockH * 0.5 * Math.cos(cradlePitch) + dockD * 0.5 * Math.sin(Math.abs(cradlePitch));
+    accentParts.push(
+      translateMesh(
+        rotateMeshEulerXYZ(
+          buildBoxPanel(dockW, dockH, dockD, 0, 0, 0, 0, 2, style),
+          cradlePitch,
+          0,
+          0,
+        ),
+        dockX,
+        0.001 + cradleDrop,
+        dockZ,
+      ),
+      buildBoxPanel(dockW * 0.94, 0.005, dockD * 0.88, dockX, 0.0025, dockZ, 0, 2, style),
+    );
+    if (lod < 2) {
+      // Gold/metal pogo contact pins + dock underglow bar
+      wheelParts.push(
+        buildBoxPanel(0.003, 0.004, 0.003, -0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
+        buildBoxPanel(0.003, 0.004, 0.003, 0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
+      );
+      if (params.isLit) {
+        ledParts.push(
+          buildBoxPanel(dockW * 0.72, 0.0025, 0.003, dockX, 0.0035, dockZ + dockD * 0.44, 0, 2, 'retro-ps1'),
+        );
+      }
     }
   }
 

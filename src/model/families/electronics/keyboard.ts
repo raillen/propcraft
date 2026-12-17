@@ -37,6 +37,8 @@ export interface KeyboardParameters extends ParameterRecord {
   readonly hasInclineFeet: boolean;
   readonly hasCable: boolean;
   readonly isBacklit: boolean;
+  readonly hasRotaryEncoder: boolean;
+  readonly hasWeightBar: boolean;
   readonly caseMaterial: MaterialPresetId;
   readonly caseColor: string;
   readonly keycapMaterial: MaterialPresetId;
@@ -195,6 +197,32 @@ export const KEYBOARD_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasRotaryEncoder',
+    type: 'bool',
+    label: 'Rotary Volume Knob',
+    description: 'Adds a knurled CNC rotary media encoder and machined collar bezel in the upper-right deck.',
+    defaultValue: false,
+    trueWeight: 0.45,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) => p['keyboardLayout'] !== 'retro-ibm',
+    dependencies: ['keyboardLayout'],
+    subSeedComponent: 'details',
+  },
+  {
+    key: 'hasWeightBar',
+    type: 'bool',
+    label: 'Chamfered Acoustic Weight Bar',
+    description: 'Mounts a contrasting metallic acoustic weight bar and side accent strip along the rear underside.',
+    defaultValue: false,
+    trueWeight: 0.5,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    subSeedComponent: 'details',
+  },
+  {
     key: 'caseMaterial',
     type: 'material',
     label: 'Chassis Material',
@@ -349,6 +377,8 @@ export const KEYBOARD_DEFAULT_PARAMETERS: KeyboardParameters = {
   hasInclineFeet: true,
   hasCable: true,
   isBacklit: true,
+  hasRotaryEncoder: false,
+  hasWeightBar: false,
   caseMaterial: 'metal-iron',
   caseColor: '#262b33',
   keycapMaterial: 'plastic-molded',
@@ -410,6 +440,17 @@ export function validateKeyboardSemantics(parameters: ParameterRecord): readonly
       hint: 'Ajuste a largura para >= 0,36 m e a profundidade para >= 0,15 m para acomodar as alas anguladas.',
       path: 'parameters.depthMeters',
       relatedPaths: ['parameters.keyboardLayout', 'parameters.widthMeters', 'parameters.depthMeters'],
+    });
+  }
+
+  if (params.keyboardLayout === 'retro-ibm' && params.hasRotaryEncoder) {
+    diagnostics.push({
+      code: 'KEYBOARD_RETRO_NO_ENCODER',
+      severity: 'error',
+      message: 'O terminal clássico dos anos 80 ("retro-ibm") não comporta knob rotativo de mídia no chassi escalonado.',
+      hint: 'Desative o knob rotativo ou troque para TKL, Compact 60%, Full-Size ou Ergonomic Split.',
+      path: 'parameters.hasRotaryEncoder',
+      relatedPaths: ['parameters.keyboardLayout', 'parameters.hasRotaryEncoder'],
     });
   }
 
@@ -641,6 +682,64 @@ export const KEYBOARD_PRESETS: readonly KeyboardPresetDefinition[] = [
       roughness: 0.4,
       finish: 'satin',
       wearRatio: 0.16,
+    },
+  },
+  {
+    id: 'custom-75-knob-olive',
+    name: 'Custom CNC Oliva com Knob Rotativo',
+    description: 'Anodized forest-olive enthusiast mechanical TKL with knurled brass rotary encoder, rear acoustic weight bar, and warm cream keycaps.',
+    designStyle: 'neutral',
+    artisticStyle: 'realistic-pbr',
+    seed: 'keyboard-custom-olive-09',
+    parameters: {
+      keyboardLayout: 'tkl',
+      widthMeters: 0.36,
+      depthMeters: 0.14,
+      heightMeters: 0.034,
+      hasWristRest: true,
+      hasInclineFeet: true,
+      hasCable: true,
+      isBacklit: true,
+      hasRotaryEncoder: true,
+      hasWeightBar: true,
+      caseMaterial: 'metal-iron',
+      caseColor: '#253d34',
+      keycapMaterial: 'plastic-molded',
+      keycapColor: '#e2dac7',
+      accentMaterial: 'fantasy-ornate',
+      accentColor: '#c49642',
+      roughness: 0.32,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'wireless-slim-aluminum',
+    name: 'Compacto Alumínio Sem Fio',
+    description: 'Clean brushed silver wireless 60% deck with rear steel weight bar, tactile rotary dial, and crisp slate keycaps.',
+    designStyle: 'neutral',
+    artisticStyle: 'stylized-hq',
+    seed: 'keyboard-wireless-silver-10',
+    parameters: {
+      keyboardLayout: 'compact-60',
+      widthMeters: 0.31,
+      depthMeters: 0.11,
+      heightMeters: 0.026,
+      hasWristRest: false,
+      hasInclineFeet: false,
+      hasCable: false,
+      isBacklit: true,
+      hasRotaryEncoder: true,
+      hasWeightBar: true,
+      caseMaterial: 'metal-steel',
+      caseColor: '#c7cfd8',
+      keycapMaterial: 'plastic-molded',
+      keycapColor: '#f0f2f5',
+      accentMaterial: 'metal-steel',
+      accentColor: '#374151',
+      roughness: 0.28,
+      finish: 'satin',
+      wearRatio: 0.01,
     },
   },
 ] as const;

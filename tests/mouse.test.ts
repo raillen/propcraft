@@ -104,8 +104,8 @@ describe('Prop Family: electronics.mouse', () => {
     );
   });
 
-  it('validates and generates all 8 official mouse presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(MOUSE_PRESETS.length, 8);
+  it('validates and generates all 10 official mouse presets within simple LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(MOUSE_PRESETS.length, 10);
     assert.equal(MOUSE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of MOUSE_PRESETS) {
@@ -160,6 +160,27 @@ describe('Prop Family: electronics.mouse', () => {
       isLit: true,
     });
     assert.ok(litRetro.some((d) => d.code === 'MOUSE_RETRO_CONSTRAINTS'));
+
+    const wiredDock = validateMouseSemantics({
+      ...MOUSE_DEFAULT_PARAMETERS,
+      connectionMode: 'wired',
+      hasChargingDock: true,
+    });
+    assert.ok(wiredDock.some((d) => d.code === 'MOUSE_WIRED_NO_DOCK'));
+
+    const dockedHoneycomb = assertHealthyMouse({
+      mouseStyle: 'gaming-sculpted',
+      connectionMode: 'wireless',
+      hasChargingDock: true,
+      hasHoneycombShell: true,
+    });
+    const flatMouse = assertHealthyMouse({
+      mouseStyle: 'gaming-sculpted',
+      connectionMode: 'wireless',
+      hasChargingDock: false,
+      hasHoneycombShell: false,
+    });
+    assert.ok(dockedHoneycomb.metadata.bounds.max[1] > flatMouse.metadata.bounds.max[1] + 0.01);
   });
 
   it('differentiates all 4 artistic styles and reduces triangles across LOD0 -> LOD1 -> LOD2 within simple budgets', () => {

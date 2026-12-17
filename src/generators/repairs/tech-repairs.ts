@@ -86,6 +86,8 @@ import {
   TABLET_MAX_SLIM_THICKNESS_METERS,
   TABLET_MIN_DRAWING_DIAGONAL_INCHES,
   TABLET_MIN_HEAVY_THICKNESS_METERS,
+  type TabletOrientation,
+  type TabletStandStyle,
   type TabletStyle,
 } from '../../model/families/electronics/tablet';
 import {
@@ -1022,6 +1024,15 @@ export function repairKeyboardCandidate(
       }
     }
   }
+
+  if (layout === 'retro-ibm' && candidate['hasRotaryEncoder'] === true) {
+    if (!lockedSet.has('hasRotaryEncoder')) {
+      candidate['hasRotaryEncoder'] = false;
+    } else if (!lockedSet.has('keyboardLayout')) {
+      layout = 'full-size';
+      candidate['keyboardLayout'] = layout;
+    }
+  }
 }
 
 export function repairMouseCandidate(
@@ -1076,6 +1087,20 @@ export function repairMouseCandidate(
     }
     if (!lockedSet.has('isLit')) {
       candidate['isLit'] = false;
+    }
+    if (!lockedSet.has('hasHoneycombShell')) {
+      candidate['hasHoneycombShell'] = false;
+    }
+    if (!lockedSet.has('hasChargingDock')) {
+      candidate['hasChargingDock'] = false;
+    }
+  }
+
+  if (candidate['hasChargingDock'] === true && candidate['connectionMode'] === 'wired') {
+    if (!lockedSet.has('hasChargingDock')) {
+      candidate['hasChargingDock'] = false;
+    } else if (!lockedSet.has('connectionMode')) {
+      candidate['connectionMode'] = 'wireless';
     }
   }
 }
@@ -1209,7 +1234,8 @@ export function repairSmartphoneCandidate(
   let camLayout: SmartphoneCameraLayout =
     candidate['cameraLayout'] === 'single-lens' ||
     candidate['cameraLayout'] === 'dual-vertical' ||
-    candidate['cameraLayout'] === 'visor-bar'
+    candidate['cameraLayout'] === 'visor-bar' ||
+    candidate['cameraLayout'] === 'circular-island'
       ? candidate['cameraLayout']
       : 'triple-matrix';
 
@@ -1281,6 +1307,28 @@ export function repairSmartphoneCandidate(
       candidate['phoneStyle'] = phoneStyle;
     }
   }
+
+  if (
+    candidate['hasStylus'] === true &&
+    phoneStyle !== 'modern-slab' &&
+    phoneStyle !== 'rugged-armor'
+  ) {
+    if (!lockedSet.has('hasStylus')) {
+      candidate['hasStylus'] = false;
+    } else if (!lockedSet.has('phoneStyle')) {
+      phoneStyle = 'modern-slab';
+      candidate['phoneStyle'] = phoneStyle;
+    }
+  }
+
+  if (candidate['hasMagRing'] === true && phoneStyle !== 'modern-slab') {
+    if (!lockedSet.has('hasMagRing')) {
+      candidate['hasMagRing'] = false;
+    } else if (!lockedSet.has('phoneStyle')) {
+      phoneStyle = 'modern-slab';
+      candidate['phoneStyle'] = phoneStyle;
+    }
+  }
 }
 
 export function repairTabletCandidate(
@@ -1334,6 +1382,37 @@ export function repairTabletCandidate(
     } else if (!lockedSet.has('tabletStyle')) {
       tabletStyle = 'pro-slim';
       candidate['tabletStyle'] = tabletStyle;
+    }
+  }
+
+  const orientation: TabletOrientation =
+    candidate['orientation'] === 'portrait' ? 'portrait' : 'landscape';
+  const standStyle: TabletStandStyle =
+    candidate['standStyle'] === 'desk-cradle' ||
+    candidate['standStyle'] === 'kickstand' ||
+    candidate['standStyle'] === 'flat'
+      ? candidate['standStyle']
+      : 'folio-easel';
+
+  if (
+    candidate['hasKeyboardCover'] === true &&
+    (orientation !== 'landscape' ||
+      (standStyle !== 'folio-easel' && standStyle !== 'kickstand') ||
+      tabletStyle === 'e-reader')
+  ) {
+    if (!lockedSet.has('hasKeyboardCover')) {
+      candidate['hasKeyboardCover'] = false;
+    } else {
+      if (orientation !== 'landscape' && !lockedSet.has('orientation')) {
+        candidate['orientation'] = 'landscape';
+      }
+      if (standStyle !== 'folio-easel' && standStyle !== 'kickstand' && !lockedSet.has('standStyle')) {
+        candidate['standStyle'] = 'folio-easel';
+      }
+      if (tabletStyle === 'e-reader' && !lockedSet.has('tabletStyle')) {
+        tabletStyle = 'pro-slim';
+        candidate['tabletStyle'] = tabletStyle;
+      }
     }
   }
 }

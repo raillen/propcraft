@@ -402,6 +402,63 @@ export function generateKeyboardAsset(
         buildBoxPanel(0.016, upperWallH * 0.85, innerD * 0.96, 0, lowerTrayH + upperWallH * 0.425, wellCenterZ + 0.002, 0, 2, 'retro-ps1'),
       );
     }
+
+    // CNC Rotary Volume Knob & machined collar bezel on upper-right bezel shelf
+    if (params.hasRotaryEncoder && !isRetroIbm) {
+      const knobX = hw - 0.018;
+      const knobZ = -hd + backWallExtra * 0.52;
+      const collarH = 0.0022;
+      const knobH = 0.0072;
+      const radialSegs = lod === 0 ? 12 : 8;
+      deckAccentParts.push(
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.0088 },
+              { y: collarH, radius: 0.0082 },
+            ],
+            radialSegments: radialSegs,
+            capBottom: true,
+            capTop: true,
+          }),
+          knobX,
+          baseBodyThick,
+          knobZ,
+        ),
+        translateMesh(
+          buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.0068 },
+              { y: knobH * 0.78, radius: 0.0068 },
+              { y: knobH, radius: 0.0056 },
+            ],
+            radialSegments: radialSegs,
+            capBottom: true,
+            capTop: true,
+          }),
+          knobX,
+          baseBodyThick + collarH,
+          knobZ,
+        ),
+      );
+      if (lod === 0) {
+        deckKeycapParts.push(
+          buildBoxPanel(0.0018, 0.001, 0.0032, knobX, baseBodyThick + collarH + knobH + 0.0004, knobZ - 0.0022, 0, 2, 'retro-ps1'),
+        );
+      }
+    }
+
+    // Exposed chamfered acoustic weight bar along rear skirt + slim side trim strips
+    if (params.hasWeightBar) {
+      const barW = width * 0.68;
+      const barH = Math.max(0.0065, lowerTrayH * 0.72);
+      const barD = 0.012;
+      deckAccentParts.push(
+        buildBoxPanel(barW, barH, barD, 0, barH * 0.5 + 0.0005, -hd - 0.0015, 0, 2, 'retro-ps1'),
+        buildBoxPanel(0.0022, lowerTrayH * 0.38, depth * 0.42, -hw - 0.0006, lowerTrayH * 0.42, -depth * 0.16, 0, 2, 'retro-ps1'),
+        buildBoxPanel(0.0022, lowerTrayH * 0.38, depth * 0.42, hw + 0.0006, lowerTrayH * 0.42, -depth * 0.16, 0, 2, 'retro-ps1'),
+      );
+    }
   } else {
     // LOD2 minimalist top housing block
     deckHousingParts.push(
@@ -693,25 +750,47 @@ export function generateKeyboardAsset(
     const wrDepth = 0.072;
     const wrZ = hd + 0.008 + wrDepth * 0.5;
     const wrH = Math.min(0.016, frontFootH + baseBodyThick * 0.65);
-    housingParts.push(
-      translateMesh(
-        buildExtrudedPanelMesh({
-          widthMeters: width,
-          depthMeters: wrDepth,
-          thicknessMeters: wrH,
-          shape: 'rounded-rectangle',
-          cornerRadiusMeters: lod === 2 ? 0 : 0.006,
-          bevelMeters: bevel,
-          lod: lod === 2 ? 2 : 1,
-          style: lod === 2 ? 'retro-ps1' : style,
-          designStyle,
-          yBottomMeters: 0,
-        }),
-        0,
-        0,
-        wrZ,
-      ),
-    );
+    if (isErgo && lod < 2) {
+      const wingW = width * 0.44;
+      const wingShiftX = wingW * 0.5 + 0.012;
+      const wingPanel = buildExtrudedPanelMesh({
+        widthMeters: wingW,
+        depthMeters: wrDepth * 0.96,
+        thicknessMeters: wrH,
+        shape: 'rounded-rectangle',
+        cornerRadiusMeters: 0.006,
+        bevelMeters: bevel,
+        lod: 1,
+        style,
+        designStyle,
+        yBottomMeters: 0,
+      });
+      housingParts.push(
+        translateMesh(rotateMeshEulerXYZ(wingPanel, 0, 0.13, 0), -wingShiftX, 0, wrZ),
+        translateMesh(rotateMeshEulerXYZ(wingPanel, 0, -0.13, 0), wingShiftX, 0, wrZ),
+        buildBoxPanel(0.04, wrH * 0.72, wrDepth * 0.55, 0, wrH * 0.36, wrZ - 0.004, 0, 2, 'retro-ps1'),
+      );
+    } else {
+      housingParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: width,
+            depthMeters: wrDepth,
+            thicknessMeters: wrH,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: lod === 2 ? 0 : 0.006,
+            bevelMeters: bevel,
+            lod: lod === 2 ? 2 : 1,
+            style: lod === 2 ? 'retro-ps1' : style,
+            designStyle,
+            yBottomMeters: 0,
+          }),
+          0,
+          0,
+          wrZ,
+        ),
+      );
+    }
   }
 
   // 6. Optional Rear Coiled Aviator Cable grounded cleanly on desk plane Y = 0
@@ -857,7 +936,7 @@ export function generateKeyboardAsset(
       lod: 1,
       style,
     });
-    const sx = hw - 0.045;
+    const sx = params.hasRotaryEncoder && !isRetroIbm ? hw - 0.068 : hw - 0.045;
     const sy = rearLiftY + baseBodyThick + 0.002;
     const sz = -hd + 0.016;
     builder.addPart({

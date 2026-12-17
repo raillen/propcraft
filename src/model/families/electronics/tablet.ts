@@ -44,6 +44,7 @@ export interface TabletParameters extends ParameterRecord {
   readonly thicknessMeters: number;
   readonly tiltAngleDegrees: number;
   readonly hasStylus: boolean;
+  readonly hasKeyboardCover: boolean;
   readonly screenState: TabletScreenState;
   readonly screenColor: string;
   readonly bodyMaterial: MaterialPresetId;
@@ -258,6 +259,23 @@ export const TABLET_PARAMETER_SCHEMA: readonly ParameterDefinition[] = [
     subSeedComponent: 'details',
   },
   {
+    key: 'hasKeyboardCover',
+    type: 'bool',
+    label: 'Detachable Keyboard Cover',
+    description: 'Extends a slim magnetic keyboard deck with scissor key matrix and wide glass trackpad flush in front of the tilted tablet.',
+    defaultValue: false,
+    trueWeight: 0.35,
+    group: 'details',
+    affects: 'geometry',
+    randomPolicy: 'weighted',
+    visibleWhen: (p) =>
+      p['orientation'] === 'landscape' &&
+      (p['standStyle'] === 'folio-easel' || p['standStyle'] === 'kickstand') &&
+      p['tabletStyle'] !== 'e-reader',
+    dependencies: ['orientation', 'standStyle', 'tabletStyle'],
+    subSeedComponent: 'details',
+  },
+  {
     key: 'screenState',
     type: 'enum',
     label: 'Display State',
@@ -415,6 +433,7 @@ export const TABLET_DEFAULT_PARAMETERS: TabletParameters = {
   thicknessMeters: 0.007,
   tiltAngleDegrees: 65,
   hasStylus: true,
+  hasKeyboardCover: false,
   screenState: 'generic-ui',
   screenColor: '#1a2838',
   bodyMaterial: 'metal-steel',
@@ -486,6 +505,31 @@ export function validateTabletSemantics(parameters: ParameterRecord): readonly D
       relatedPaths: ['parameters.tabletStyle'],
       message: `O chassi reforçado "${tabletStyle}" exige espessura mínima de ${TABLET_MIN_HEAVY_THICKNESS_METERS.toFixed(3)} m (atual ${thicknessMeters.toFixed(3)} m).`,
       hint: 'Aumente a espessura para >= 0,013 m ou troque para "Slim Pro Slate".',
+    });
+  }
+
+  const standStyle: TabletStandStyle = p.standStyle ?? 'folio-easel';
+  const orientation: TabletOrientation = p.orientation ?? 'landscape';
+
+  if (
+    p.hasKeyboardCover === true &&
+    (orientation !== 'landscape' ||
+      (standStyle !== 'folio-easel' && standStyle !== 'kickstand') ||
+      tabletStyle === 'e-reader')
+  ) {
+    diagnostics.push({
+      code: 'TABLET_KEYBOARD_COVER_CONSTRAINTS',
+      severity: 'error',
+      path: 'parameters.hasKeyboardCover',
+      relatedPaths: [
+        'parameters.hasKeyboardCover',
+        'parameters.orientation',
+        'parameters.standStyle',
+        'parameters.tabletStyle',
+      ],
+      message:
+        'A capa com teclado magnético requer orientação paisagem ("landscape"), apoio tipo folio/kickstand e chassi não E-Reader.',
+      hint: 'Use orientação Landscape com apoio Folio Easel ou Kickstand (fora do modo E-Reader), ou desative a capa teclado.',
     });
   }
 
@@ -708,6 +752,58 @@ export const TABLET_PRESETS: readonly TabletPresetDefinition[] = [
       roughness: 0.42,
       finish: 'satin',
       wearRatio: 0.18,
+    },
+  },
+  {
+    id: 'pro-keyboard-workstation',
+    name: 'Workstation Pro com Capa Teclado',
+    description: '12-inch aluminum pro slate docked in an articulated magnetic folio keyboard cover with scissor keys, glass trackpad, and top-mounted stylus.',
+    artisticStyle: 'realistic-pbr',
+    designStyle: 'neutral',
+    seed: 'tablet-pro-keyboard-09',
+    parameters: {
+      tabletStyle: 'pro-slim',
+      standStyle: 'folio-easel',
+      orientation: 'landscape',
+      diagonalInches: 12,
+      thicknessMeters: 0.007,
+      tiltAngleDegrees: 70,
+      hasStylus: true,
+      hasKeyboardCover: true,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#2d333d',
+      accentMaterial: 'fabric-woven',
+      accentColor: '#1e242d',
+      roughness: 0.28,
+      finish: 'satin',
+      wearRatio: 0.02,
+    },
+  },
+  {
+    id: 'artist-easel-14-studio',
+    name: 'Mesa Digitalizadora Estúdio 14"',
+    description: 'Flagship 14-inch artist pen display reclined at 50 deg on a brushed alloy cradle with express dial, shortcut bar, and stylus.',
+    artisticStyle: 'stylized-hq',
+    designStyle: 'neutral',
+    seed: 'tablet-artist-14-10',
+    parameters: {
+      tabletStyle: 'drawing-display',
+      standStyle: 'desk-cradle',
+      orientation: 'landscape',
+      diagonalInches: 14,
+      thicknessMeters: 0.015,
+      tiltAngleDegrees: 50,
+      hasStylus: true,
+      hasKeyboardCover: false,
+      screenState: 'generic-ui',
+      bodyMaterial: 'metal-iron',
+      bodyColor: '#1e242c',
+      accentMaterial: 'metal-steel',
+      accentColor: '#8d98a6',
+      roughness: 0.3,
+      finish: 'matte',
+      wearRatio: 0.01,
     },
   },
 ] as const;
