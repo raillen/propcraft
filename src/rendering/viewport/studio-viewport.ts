@@ -119,13 +119,13 @@ export function createStudioViewport(
   scene.environment = envTarget.texture;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 80);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.008, 80);
   camera.position.set(1.8, 1.35, 2.0);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 0.35;
+  controls.minDistance = 0.12;
   controls.maxDistance = 12;
   controls.maxPolarAngle = Math.PI * 0.94;
   controls.target.set(0, 0.4, 0);
@@ -406,8 +406,8 @@ export function createStudioViewport(
     }
 
     const { min, max } = currentAsset.metadata.bounds;
-    const footW = Math.max(0.45, (max[0] - min[0]) * 1.48);
-    const footD = Math.max(0.45, (max[2] - min[2]) * 1.48);
+    const footW = Math.max(0.08, (max[0] - min[0]) * 1.48);
+    const footD = Math.max(0.08, (max[2] - min[2]) * 1.48);
     contactShadowMesh.scale.set(footW, footD, 1);
     contactShadowMesh.position.set((min[0] + max[0]) * 0.5, 0.0015, (min[2] + max[2]) * 0.5);
 
@@ -422,10 +422,11 @@ export function createStudioViewport(
     const cy = (min[1] + max[1]) * 0.5;
     const cz = (min[2] + max[2]) * 0.5;
     const radius = Math.max(
-      0.32,
+      0.06,
       Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.5,
     );
     const dist = radius * 2.75;
+    controls.minDistance = Math.max(0.08, radius * 0.7);
 
     desiredTarget.set(cx, cy, cz);
     switch (preset) {
@@ -439,10 +440,10 @@ export function createStudioViewport(
         desiredCamPos.set(cx + dist, cy + radius * 0.16, cz);
         break;
       case 'top':
-        desiredCamPos.set(cx, cy + dist * 1.15, cz + 0.02);
+        desiredCamPos.set(cx, cy + dist * 1.15, cz + Math.max(0.004, radius * 0.04));
         break;
       case 'bottom':
-        desiredCamPos.set(cx, Math.max(0.08, cy - dist * 0.65), cz + dist * 0.72);
+        desiredCamPos.set(cx, Math.max(0.02, cy - dist * 0.65), cz + dist * 0.72);
         break;
       case 'three-quarter':
       default:

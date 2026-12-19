@@ -26,6 +26,10 @@ import {
   buildPerimeterTrimComponent,
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import {
+  buildDomedButtonMesh,
+  buildLegFerruleMesh,
+} from '../../shared/detail-primitives';
 import { buildCushionLoftMesh } from '../../shared/loft';
 import {
   isComponentInstanceEnabled,
@@ -379,11 +383,24 @@ export function generateOttomanAsset(
             bottomDepthMeters: 0.024,
             topWidthMeters: 0.04,
             topDepthMeters: 0.04,
-            isRound: false,
+            isRound: true,
             lod: lod === 0 ? 1 : lod,
             style,
           }),
         );
+        if (lod === 0 && legH >= 0.05) {
+          accentParts.push(
+            buildLegFerruleMesh({
+              radiusMeters: 0.0135,
+              heightMeters: Math.min(0.028, legH * 0.32),
+              x: fx,
+              z: fz,
+              yBottomMeters: 0,
+              lod: 1,
+              style,
+            }),
+          );
+        }
       }
     }
     if (isBench && legH >= 0.09 && lod < 2) {
@@ -512,7 +529,7 @@ export function generateOttomanAsset(
             end: [cx, localTopBaseY + crownLift * 0.6 - ribDiam * 0.14, halfRibZ],
             widthMeters: ribDiam,
             isRound: true,
-            lod: 2,
+            lod: lod === 0 ? 1 : 2,
             style,
           }),
         );
@@ -530,7 +547,7 @@ export function generateOttomanAsset(
               end: [bx, localTopBaseY + maxCrown * 0.78, zLimit],
               widthMeters: 0.012,
               isRound: lod === 0,
-              lod: 2,
+              lod: lod === 0 ? 1 : 2,
               style,
             }),
           );
@@ -546,7 +563,7 @@ export function generateOttomanAsset(
               end: [xLimit, localTopBaseY + maxCrown * 0.78, bz],
               widthMeters: 0.012,
               isRound: lod === 0,
-              lod: 2,
+              lod: lod === 0 ? 1 : 2,
               style,
             }),
           );
@@ -560,21 +577,12 @@ export function generateOttomanAsset(
     if (!params.hasTufting || lod === 2) {
       return [];
     }
-    const button = buildRevolutionSurfaceMesh({
-      profile:
-        lod === 0
-          ? [
-              { y: 0, radius: 0.011 },
-              { y: 0.006, radius: 0.012 },
-              { y: 0.011, radius: 0.005 },
-            ]
-          : [
-              { y: 0, radius: 0.011 },
-              { y: 0.009, radius: 0.009 },
-            ],
-      radialSegments: lod === 0 ? 8 : 5,
-      capBottom: lod === 0,
-      capTop: true,
+    const button = buildDomedButtonMesh({
+      radiusMeters: 0.012,
+      thicknessMeters: 0.01,
+      axis: 'y',
+      lod: lod === 0 ? 1 : 2,
+      style,
     });
     const rawCols = Math.max(2, Math.round(totalW / 0.22));
     const rawRows = Math.max(2, Math.round(totalD / 0.22));
@@ -694,6 +702,41 @@ export function generateOttomanAsset(
     }
     for (const mesh of lidUpholstery) {
       upholsteryParts.push(pivot(mesh));
+    }
+    // Storage chest rear barrel hinges + front lift clasp tab at LOD0
+    if (lod === 0) {
+      const hingeSpanX = Math.max(0.12, halfW * 0.62);
+      for (const sx of [-1, 1] as const) {
+        accentParts.push(
+          buildStrutMesh({
+            start: [sx * hingeSpanX - 0.024, baseTopY, -halfD - 0.004],
+            end: [sx * hingeSpanX + 0.024, baseTopY, -halfD - 0.004],
+            widthMeters: 0.011,
+            isRound: true,
+            lod: 1,
+            style,
+          }),
+        );
+      }
+      // Subtle front brass lift-tab / keyhole escutcheon plate
+      accentParts.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: 0.064,
+            depthMeters: 0.006,
+            thicknessMeters: 0.022,
+            shape: 'rounded-rectangle',
+            cornerRadiusMeters: 0.006,
+            bevelMeters: 0.0015,
+            lod: 1,
+            style,
+            yBottomMeters: baseTopY - 0.026,
+          }),
+          0,
+          0,
+          halfD + 0.002,
+        ),
+      );
     }
   } else {
     upholsteryParts.push(

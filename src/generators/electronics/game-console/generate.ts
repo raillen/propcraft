@@ -37,6 +37,10 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -298,11 +302,39 @@ function buildCompanionGamepad(
       [btnOffset, 0],
     ] as const) {
       padAccent.push(
-        buildBoxPanel(0.0062, 0.0038, 0.0062, 0.038 + dx, faceTopY + 0.001, -0.008 + dz, 0, 2, style),
+        lod === 0 && style !== 'retro-ps1'
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0036,
+                thicknessMeters: 0.0034,
+                axis: 'y',
+                lod: 2,
+                style,
+              }),
+              0.038 + dx,
+              faceTopY - 0.0004,
+              -0.008 + dz,
+            )
+          : buildBoxPanel(0.0062, 0.0038, 0.0062, 0.038 + dx, faceTopY + 0.001, -0.008 + dz, 0, 2, style),
       );
     }
 
-    padLed.push(buildBoxPanel(0.01, 0.003, 0.01, 0, faceTopY + 0.0012, -0.005, 0, 2, style));
+    padLed.push(
+      lod === 0 && style !== 'retro-ps1'
+        ? translateMesh(
+            buildDomedButtonMesh({
+              radiusMeters: 0.0052,
+              thicknessMeters: 0.0028,
+              axis: 'y',
+              lod: 2,
+              style,
+            }),
+            0,
+            faceTopY - 0.0002,
+            -0.005,
+          )
+        : buildBoxPanel(0.01, 0.003, 0.01, 0, faceTopY + 0.0012, -0.005, 0, 2, style),
+    );
   } else {
     padAccent.push(buildBoxPanel(0.08, 0.003, 0.022, 0, faceTopY + 0.001, 0, 0, 2, style));
   }
@@ -471,10 +503,39 @@ export function generateGameConsoleAsset(
         [-btnOffset, 0],
         [btnOffset, 0],
       ] as const) {
-        accentParts.push(
-          buildBoxPanel(0.006, 0.006, 0.004, rx + dx, hhCenterY + hhH * 0.16 + dy, 0.011, 0, 2, style),
-          buildBoxPanel(0.006, 0.006, 0.004, lx + dx, hhCenterY - hhH * 0.14 + dy, 0.011, 0, 2, style),
-        );
+        if (lod === 0 && !isPs1) {
+          accentParts.push(
+            translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0034,
+                thicknessMeters: 0.0032,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              rx + dx,
+              hhCenterY + hhH * 0.16 + dy,
+              0.0096,
+            ),
+            translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0034,
+                thicknessMeters: 0.0032,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              lx + dx,
+              hhCenterY - hhH * 0.14 + dy,
+              0.0096,
+            ),
+          );
+        } else {
+          accentParts.push(
+            buildBoxPanel(0.006, 0.006, 0.004, rx + dx, hhCenterY + hhH * 0.16 + dy, 0.011, 0, 2, style),
+            buildBoxPanel(0.006, 0.006, 0.004, lx + dx, hhCenterY - hhH * 0.14 + dy, 0.011, 0, 2, style),
+          );
+        }
       }
       // Dock front indicator LED
       ledParts.push(buildBoxPanel(0.008, 0.004, 0.003, dockW * 0.35, 0.022, dockD * 0.36 + 0.007, 0, 2, style));
@@ -598,7 +659,21 @@ export function generateGameConsoleAsset(
       const fz = halfD * 0.72;
       for (const sx of [-1, 1] as const) {
         for (const sz of [-1, 1] as const) {
-          accentParts.push(buildBoxPanel(0.022, standH, 0.022, sx * fx, standH * 0.5, sz * fz, 0, 2, style));
+          accentParts.push(
+            lod < 2 && !isPs1
+              ? translateMesh(
+                  buildLevelingGlideMesh({
+                    radiusMeters: 0.012,
+                    heightMeters: standH,
+                    lod: 2,
+                    style,
+                  }),
+                  sx * fx,
+                  0,
+                  sz * fz,
+                )
+              : buildBoxPanel(0.022, standH, 0.022, sx * fx, standH * 0.5, sz * fz, 0, 2, style),
+          );
         }
       }
     }
@@ -754,7 +829,22 @@ export function generateGameConsoleAsset(
         buildBoxPanel(w * 0.36, 0.016, 0.006, -w * 0.24, bodyBotY + h * 0.68, halfD + 0.002, 0, 2, style),
         ...buildPortCluster(params.portCount, w * 0.14, bodyBotY + h * 0.3, halfD + 0.002, w * 0.56, 0.024, 0.016, lod, style),
       );
-      ledParts.push(buildBoxPanel(0.022, 0.022, 0.004, -w * 0.38, bodyBotY + h * 0.34, halfD + 0.002, 0, 2, style));
+      ledParts.push(
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.012,
+                thicknessMeters: 0.004,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              -w * 0.38,
+              bodyBotY + h * 0.34,
+              halfD + 0.001,
+            )
+          : buildBoxPanel(0.022, 0.022, 0.004, -w * 0.38, bodyBotY + h * 0.34, halfD + 0.002, 0, 2, style),
+      );
     } else {
       // slim-horizontal OR modern-tower laid horizontally
       const lowerH = h * 0.44;

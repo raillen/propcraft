@@ -14,6 +14,7 @@ import type { DesignStyleId } from '../../../model/design-styles/contract';
 import type { ChairParameters } from '../../../model/families/furniture/chair';
 import type { AssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildLevelingGlideMesh } from '../../shared/detail-primitives';
 import {
   buildExtrudedPanelMesh,
   buildHollowContourSkirtMesh,
@@ -54,6 +55,19 @@ function buildFootGlide(
   lod: AssetLod,
   style: ArtisticStyleId,
 ): MeshData {
+  if (isRound && lod === 0) {
+    return translateMesh(
+      buildLevelingGlideMesh({
+        radiusMeters: widthMeters * 0.52,
+        heightMeters,
+        lod: 1,
+        style,
+      }),
+      cx,
+      0,
+      cz,
+    );
+  }
   return buildTaperedPostMesh({
     bottomWidthMeters: widthMeters,
     bottomDepthMeters: widthMeters,
@@ -188,6 +202,32 @@ function buildFourLegsBase(builder: AssemblyBuilder, ctx: ChairBaseContext): voi
       style,
     }),
   );
+
+  // Under-seat corner mortise / angle tie gussets when hardware is enabled at LOD0
+  if (params.hasHardware && lod === 0) {
+    const gussetS = Math.min(0.036, Math.max(0.02, legW * 0.9));
+    for (const leg of legs) {
+      const gx = leg.sx * (topX - gussetS * 0.45);
+      const gz = leg.sz * (topZ - gussetS * 0.45);
+      glideMeshes.push(
+        translateMesh(
+          buildExtrudedPanelMesh({
+            widthMeters: gussetS,
+            depthMeters: gussetS,
+            thicknessMeters: 0.006,
+            shape: 'rectangle',
+            bevelMeters: 0,
+            lod: 2,
+            style,
+            yBottomMeters: seatBottomY - 0.006,
+          }),
+          gx,
+          0,
+          gz,
+        ),
+      );
+    }
+  }
 
   // Optional lower H-stretcher bracing rails
   if (params.hasStretcher) {

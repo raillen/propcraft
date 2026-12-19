@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  getMaterialPresetDescriptor,
   getStyleDescriptor,
   type ArtisticStyleId,
   type PartMaterialSpec,
@@ -29,6 +30,19 @@ export interface MaterialLibrary {
 
 const MAX_CACHE_SIZE = 96;
 
+function disposeTextureSet(set: ProceduralTextureSet): void {
+  set.albedoMap.dispose();
+  set.bumpMap.dispose();
+  set.normalMap?.dispose();
+  set.roughnessMap.dispose();
+}
+
+function buildFabricSheenColor(hex: string): THREE.Color {
+  const base = new THREE.Color(hex);
+  const white = new THREE.Color(0xffffff);
+  return base.lerp(white, 0.36);
+}
+
 export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
   const textureCache = new Map<string, ProceduralTextureSet>();
   const materialCache = new Map<string, THREE.Material>();
@@ -46,6 +60,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       spec.grainDirection,
       spec.tintSeed,
       spec.screenPattern ?? '',
+      spec.surfaceDetail ?? '',
       spec.labelStyle ?? '',
       Math.round((spec.emissiveIntensity ?? 0) * 20),
       Math.round((spec.opacity ?? 1) * 50),
@@ -64,9 +79,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       if (oldestKey !== undefined) {
         const old = textureCache.get(oldestKey);
         if (old) {
-          old.albedoMap.dispose();
-          old.bumpMap.dispose();
-          old.roughnessMap.dispose();
+          disposeTextureSet(old);
         }
         textureCache.delete(oldestKey);
       }
@@ -143,6 +156,8 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       const isCork = spec.preset === 'cork-natural';
       const isFabric = spec.preset === 'fabric-woven';
       const isLeather = spec.preset === 'leather-grain';
+      const presetDesc = getMaterialPresetDescriptor(spec.preset);
+      const isBrushedMetal = presetDesc.grainPattern === 'brushed-metal';
       const opacity = spec.opacity !== undefined ? Math.max(0.08, Math.min(1, spec.opacity)) : 1;
       const isTranslucent = opacity < 0.99;
 
@@ -153,105 +168,135 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
           : isCeramic
             ? spec.finish === 'matte'
               ? 0.15
-              : 0.82
+              : 0.84
             : isFabric || isCork
               ? 0.0
               : spec.finish === 'gloss'
-                ? 0.72
+                ? 0.74
                 : spec.finish === 'satin'
                   ? isPolymerOrStone
-                    ? 0.34
+                    ? 0.36
                     : isLeather
-                      ? 0.08
-                      : 0.18
+                      ? 0.12
+                      : 0.2
                   : isPolymerOrStone
-                    ? 0.1
+                    ? 0.12
                     : 0.0;
       const clearcoat =
         spec.clearcoat !== undefined
           ? Math.max(0, Math.min(1, spec.clearcoat))
           : defaultClearcoat;
 
-      const baseBump = style === 'cartoon-cozy' ? 0.005 : style === 'stylized-hq' ? 0.008 : 0.011;
-      const defaultBumpFactor =
-        isDisplayGlass || isClearGlass || spec.labelStyle
+      // Tangent-space normal map scale calibrated per material & artistic style
+      const styleNormalBase =
+        style === 'cartoon-cozy' ? 0.24 : style === 'stylized-hq' ? 0.42 : 0.56;
+      const defaultReliefFactor =
+        isDisplayGlass || isClearGlass
           ? 0.0
-          : isCork
-            ? 1.4
-            : isCeramic
-              ? 0.45
-              : spec.preset === 'plastic-molded'
-                ? 0.45
-                : spec.preset === 'stone-marble'
-                  ? 0.35
+          : spec.surfaceDetail === 'perforated-drum'
+            ? 1.15
+            : spec.surfaceDetail === 'rubber-gasket'
+              ? 0.68
+              : spec.labelStyle
+                ? 0.16
+                : isCork
+                  ? 1.0
                   : isFabric
-                    ? 1.15
+                    ? 0.92
                     : isLeather
-                      ? 0.8
-                      : 1.0;
-      const bumpScale =
-        isDisplayGlass || isClearGlass || spec.labelStyle
-          ? 0.0
-          : baseBump * (spec.bumpScaleFactor ?? defaultBumpFactor);
+                      ? 0.72
+                      : isCeramic
+                        ? 0.24
+                        : spec.preset === 'plastic-molded'
+                          ? 0.24
+                          : spec.preset === 'stone-marble'
+                            ? 0.18
+                            : isBrushedMetal
+                              ? 0.32
+                              : presetDesc.grainPattern === 'forged-metal'
+                                ? 0.38
+                                : 0.52;
+      const effectiveNormalStrength =
+        textures.normalMap && !isDisplayGlass && !isClearGlass
+          ? styleNormalBase * (spec.bumpScaleFactor ?? defaultReliefFactor)
+          : 0;
 
       const defaultClearcoatRoughness = isClearGlass
         ? 0.04
         : isDisplayGlass
           ? 0.08
           : isCeramic
-            ? 0.12
+            ? 0.11
             : spec.preset === 'stone-marble'
               ? 0.14
               : isLeather
-                ? 0.52
-                : 0.24;
+                ? 0.48
+                : 0.22;
       const clearcoatRoughness =
         spec.clearcoatRoughness !== undefined
           ? Math.max(0.02, Math.min(1, spec.clearcoatRoughness))
           : defaultClearcoatRoughness;
 
       const defaultEnvIntensity = isClearGlass
-        ? 1.45
-        : isFabric
-          ? 0.75
-          : 1.0;
-      const styleEnvScale = style === 'cartoon-cozy' ? 0.72 : 1.0;
+        ? 1.48
+        : isBrushedMetal
+          ? 1.14
+          : isFabric
+            ? 0.78
+            : 1.02;
+      const styleEnvScale = style === 'cartoon-cozy' ? 0.74 : 1.0;
       const envMapIntensity =
         (spec.envMapIntensity ?? defaultEnvIntensity) * (isClearGlass ? 1.0 : styleEnvScale);
 
       const selfGlow = (spec.emissiveIntensity ?? 0) > 0;
+      const brushedAnisotropy =
+        isBrushedMetal && style !== 'cartoon-cozy' && spec.metalness >= 0.55
+          ? spec.preset === 'metal-chrome'
+            ? 0.28
+            : 0.52
+          : 0;
+
+      const targetRoughness = isClearGlass
+        ? Math.max(0.04, Math.min(0.45, spec.roughness))
+        : isDisplayGlass
+          ? Math.max(0.08, Math.min(0.45, spec.roughness))
+          : isCork
+            ? Math.max(0.78, effectiveRoughness)
+            : isFabric
+              ? Math.max(0.76, effectiveRoughness)
+              : isLeather
+                ? Math.max(0.54, effectiveRoughness)
+                : effectiveRoughness;
+      // Compensate for the 0.88 neutral center of roughnessMap so final roughness matches targetRoughness
+      const calibratedRoughness = Math.max(0.04, Math.min(1.0, targetRoughness / 0.88));
 
       // Always keep material.color white when an albedo map is attached so textures are not double-darkened.
       const material = new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
         map: textures.albedoMap,
-        bumpMap: textures.bumpMap,
-        bumpScale,
+        normalMap: effectiveNormalStrength > 0 ? textures.normalMap : null,
+        normalScale: new THREE.Vector2(effectiveNormalStrength, effectiveNormalStrength),
+        bumpMap: null,
+        bumpScale: 0,
         roughnessMap: textures.roughnessMap,
-        roughness: isClearGlass
-          ? Math.max(0.04, Math.min(0.45, spec.roughness))
-          : isDisplayGlass
-            ? Math.max(0.08, Math.min(0.45, spec.roughness))
-            : isCork
-              ? Math.max(0.78, effectiveRoughness)
-              : isFabric
-                ? Math.max(0.76, effectiveRoughness)
-                : isLeather
-                  ? Math.max(0.54, effectiveRoughness)
-                  : effectiveRoughness,
+        roughness: calibratedRoughness,
         metalness:
           isFabric || isLeather || isDisplayGlass || isClearGlass || isCeramic || isCork
             ? 0
             : Math.max(0, Math.min(1, spec.metalness)),
         clearcoat,
         clearcoatRoughness,
+        anisotropy: brushedAnisotropy,
+        anisotropyRotation: spec.grainDirection === 'horizontal' ? 0 : Math.PI * 0.5,
         ior: isClearGlass ? 1.52 : 1.48,
-        reflectivity: isClearGlass ? 0.96 : 0.5,
+        reflectivity: isClearGlass ? 0.96 : 0.52,
         transparent: isTranslucent,
         opacity,
         depthWrite: !isTranslucent,
-        sheen: isFabric ? 0.42 : 0,
-        sheenRoughness: isFabric ? 0.78 : 1,
+        side: isClearGlass ? THREE.DoubleSide : THREE.FrontSide,
+        sheen: isFabric ? 0.48 : 0,
+        sheenRoughness: isFabric ? 0.72 : 1,
+        sheenColor: isFabric ? buildFabricSheenColor(spec.baseColor) : new THREE.Color(0x000000),
         envMapIntensity,
         wireframe,
         emissive: isHighlighted
@@ -288,9 +333,7 @@ export function createMaterialLibrary(maxAnisotropy: number): MaterialLibrary {
       }
       materialCache.clear();
       for (const tex of textureCache.values()) {
-        tex.albedoMap.dispose();
-        tex.bumpMap.dispose();
-        tex.roughnessMap.dispose();
+        disposeTextureSet(tex);
       }
       textureCache.clear();
     },

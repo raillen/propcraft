@@ -26,6 +26,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildLevelingGlideMesh, buildTurnedKnobMesh } from '../../shared/detail-primitives';
 import { buildLightBulbMesh, buildShadeSpiderFitterMesh } from '../../shared/lamp-hardware';
 import {
   isComponentInstanceEnabled,
@@ -167,14 +168,11 @@ function buildWeightedFloorBaseMeshes(options: {
       );
       hardwareParts.push(
         translateMesh(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.016 },
-              { y: 0.014, radius: 0.013 },
-            ],
-            radialSegments: lod === 2 ? 5 : 8,
-            capBottom: true,
-            capTop: true,
+          buildLevelingGlideMesh({
+            radiusMeters: 0.016,
+            heightMeters: 0.014,
+            lod: 2,
+            style,
           }),
           gx,
           0,
@@ -594,14 +592,11 @@ export function generateFloorLampAsset(
       if (lod < 2) {
         hardwareParts.push(
           translateMesh(
-            buildRevolutionSurfaceMesh({
-              profile: [
-                { y: 0, radius: 0.015 },
-                { y: 0.018, radius: 0.013 },
-              ],
-              radialSegments: 8,
-              capBottom: true,
-              capTop: true,
+            buildLevelingGlideMesh({
+              radiusMeters: 0.0155,
+              heightMeters: 0.018,
+              lod: 2,
+              style,
             }),
             bx,
             0,
@@ -732,6 +727,23 @@ export function generateFloorLampAsset(
         collarPos[1],
         baseCenterZ,
       ),
+      ...(lod === 0 && style !== 'retro-ps1'
+        ? [
+            translateMesh(
+              buildTurnedKnobMesh({
+                radiusMeters: 0.0085,
+                lengthMeters: 0.018,
+                axis: 'x',
+                fluted: true,
+                lod: 2,
+                style,
+              }),
+              0.017,
+              collarPos[1],
+              baseCenterZ,
+            ),
+          ]
+        : []),
       translateMesh(
         rotateMeshEulerXYZ(
           buildRevolutionSurfaceMesh({

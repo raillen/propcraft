@@ -38,6 +38,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildTurnedVictorianFootMesh,
@@ -309,7 +314,11 @@ export function generateBlenderAsset(
 
   // 1. Rubber Anti-Slip Feet strictly grounded at Y = 0
   const footH = 0.012;
-  const footSpread = baseRadius * 0.72;
+  // Keep diagonal corner feet strictly tucked inside circular motor housings while preserving wide stance on square pro plinths.
+  const footSpread =
+    isPro || isQuietShield
+      ? baseRadius * 0.72
+      : Math.max(0.018, (baseRadius - 0.015) * Math.SQRT1_2);
   if (lod === 2) {
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
@@ -329,15 +338,22 @@ export function generateBlenderAsset(
             lod,
             style,
           })
-        : buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.01 },
-              { y: footH + 0.002, radius: 0.009 },
-            ],
-            radialSegments: lod === 1 ? 6 : 10,
-            capBottom: true,
-            capTop: true,
-          });
+        : lod === 0 && !isPs1
+          ? buildLevelingGlideMesh({
+              radiusMeters: 0.011,
+              heightMeters: footH + 0.002,
+              lod: 2,
+              style,
+            })
+          : buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: 0.01 },
+                { y: footH + 0.002, radius: 0.009 },
+              ],
+              radialSegments: lod === 1 ? 6 : 10,
+              capBottom: true,
+              capTop: true,
+            });
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
         hardwareParts.push(translateMesh(footMesh, sx * footSpread, 0, sz * footSpread));
@@ -441,20 +457,28 @@ export function generateBlenderAsset(
     // Single LED push button
     hardwareParts.push(
       translateMesh(
-        rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.014 },
-              { y: 0.008, radius: 0.012 },
-            ],
-            radialSegments: lod === 2 ? 6 : 12,
-            capBottom: true,
-            capTop: true,
-          }),
-          Math.PI * 0.5,
-          0,
-          0,
-        ),
+        lod === 0 && !isPs1
+          ? buildDomedButtonMesh({
+              radiusMeters: 0.014,
+              thicknessMeters: 0.008,
+              axis: 'z',
+              lod: 2,
+              style,
+            })
+          : rotateMeshEulerXYZ(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: 0.014 },
+                  { y: 0.008, radius: 0.012 },
+                ],
+                radialSegments: lod === 2 ? 6 : 12,
+                capBottom: true,
+                capTop: true,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
         0,
         ctrlY,
         ctrlZ,
@@ -468,20 +492,29 @@ export function generateBlenderAsset(
     const knobR = Math.min(0.024, w * 0.13);
     hardwareParts.push(
       translateMesh(
-        rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: knobR },
-              { y: 0.015, radius: knobR * 0.86 },
-            ],
-            radialSegments: lod === 2 ? 6 : 14,
-            capBottom: true,
-            capTop: true,
-          }),
-          Math.PI * 0.5,
-          0,
-          0,
-        ),
+        lod === 0 && !isPs1
+          ? buildTurnedKnobMesh({
+              radiusMeters: knobR,
+              lengthMeters: 0.016,
+              axis: 'z',
+              fluted: true,
+              lod: 2,
+              style,
+            })
+          : rotateMeshEulerXYZ(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: knobR },
+                  { y: 0.015, radius: knobR * 0.86 },
+                ],
+                radialSegments: lod === 2 ? 6 : 14,
+                capBottom: true,
+                capTop: true,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
         0,
         ctrlY,
         ctrlZ,

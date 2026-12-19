@@ -39,6 +39,11 @@ import {
 } from '../monitor/screen-geometry';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   resolveDesignSlotOverride,
@@ -520,13 +525,23 @@ export function generateTelevisionAsset(
         ),
       );
       if (lod === 0) {
-        // 4 VESA M6 threaded mounting bosses on rear electronics pod
+        // 4 circular machined VESA M6 threaded mounting bosses on rear electronics pod
         const vesaSpan = Math.min(0.2, podW * 0.42, podH * 0.54);
+        const vesaBoss = rotateMeshEulerXYZ(
+          buildDomedButtonMesh({
+            radiusMeters: 0.0065,
+            thicknessMeters: 0.004,
+            axis: 'z',
+            lod: 2,
+            style,
+          }),
+          0,
+          Math.PI,
+          0,
+        );
         for (const vx of [-vesaSpan * 0.5, vesaSpan * 0.5] as const) {
           for (const vy of [-vesaSpan * 0.36, vesaSpan * 0.36] as const) {
-            accentParts.push(
-              buildUprightPanel(0.012, 0.012, 0.004, vx, podCenterY + vy, rearHousingZ - 0.002, 0, 2, style),
-            );
+            accentParts.push(translateMesh(vesaBoss, vx, podCenterY + vy, rearHousingZ + 0.0005));
           }
         }
       }
@@ -752,23 +767,16 @@ export function generateTelevisionAsset(
         ),
       );
       const chinY = chassisBotY + bottomBezel * 0.46;
+      const chinDial = buildTurnedKnobMesh({
+        radiusMeters: 0.015,
+        lengthMeters: 0.015,
+        axis: 'z',
+        fluted: true,
+        lod: 2,
+        style,
+      });
       for (const sx of [-1, 1] as const) {
-        const dial = rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.015 },
-              { y: 0.012, radius: 0.012 },
-              { y: 0.014, radius: 0.008 },
-            ],
-            radialSegments: 10,
-            capBottom: true,
-            capTop: true,
-          }),
-          Math.PI * 0.5,
-          0,
-          0,
-        );
-        accentParts.push(translateMesh(dial, sx * chassisOuterW * 0.24, chinY, frontBezelZ));
+        accentParts.push(translateMesh(chinDial, sx * chassisOuterW * 0.24, chinY, frontBezelZ));
       }
       // Sleek top chrome Space-Age crest fin
       if (!params.hasAntenna) {
@@ -1066,17 +1074,14 @@ export function generateTelevisionAsset(
           }),
         );
         if (lod < 2) {
-          // Brass ferrule floor collar at Y = 0 and top leg mounting flange plate
+          // Chamfered brass ferrule floor collar at Y = 0 and top leg mounting flange plate
           accentParts.push(
             translateMesh(
-              buildRevolutionSurfaceMesh({
-                profile: [
-                  { y: 0, radius: 0.013 },
-                  { y: 0.028, radius: 0.015 },
-                ],
-                radialSegments: 8,
-                capBottom: true,
-                capTop: true,
+              buildLevelingGlideMesh({
+                radiusMeters: 0.0145,
+                heightMeters: 0.028,
+                lod: 2,
+                style,
               }),
               sx * botX,
               0,
@@ -1227,17 +1232,14 @@ export function generateTelevisionAsset(
         }),
       );
       if (lod < 2) {
-        // Metallic non-slip ferrule tip seated at Y = 0
+        // Chamfered metallic non-slip ferrule tip seated at Y = 0
         bezelParts.push(
           translateMesh(
-            buildRevolutionSurfaceMesh({
-              profile: [
-                { y: 0, radius: legBotR * 0.58 },
-                { y: 0.032, radius: legBotR * 0.68 },
-              ],
-              radialSegments: 8,
-              capBottom: true,
-              capTop: true,
+            buildLevelingGlideMesh({
+              radiusMeters: legBotR * 0.66,
+              heightMeters: 0.032,
+              lod: 2,
+              style,
             }),
             bx,
             0,

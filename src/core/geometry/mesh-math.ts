@@ -275,3 +275,23 @@ export function roundToPrecision(value: number, step: number): number {
   const factor = Math.pow(10, Math.min(decimals, 6));
   return Math.round(Math.round(value / step) * step * factor) / factor;
 }
+
+export function flipMeshWinding(mesh: MeshData): MeshData {
+  const normals = new Float32Array(mesh.normals.length);
+  for (let i = 0; i < mesh.normals.length; i += 1) {
+    normals[i] = -(mesh.normals[i] ?? 0);
+  }
+  const indices = new Uint32Array(mesh.indices.length);
+  for (let i = 0; i + 2 < mesh.indices.length; i += 3) {
+    indices[i] = mesh.indices[i] ?? 0;
+    indices[i + 1] = mesh.indices[i + 2] ?? 0;
+    indices[i + 2] = mesh.indices[i + 1] ?? 0;
+  }
+  return {
+    positions: new Float32Array(mesh.positions),
+    normals,
+    uvs: new Float32Array(mesh.uvs),
+    indices,
+  };
+}
+

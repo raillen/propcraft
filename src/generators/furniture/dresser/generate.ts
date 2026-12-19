@@ -31,6 +31,11 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
+  buildArchPullHandleMesh,
+  buildLegFerruleMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   resolveDesignSlotOverride,
@@ -45,7 +50,6 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
-import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
   buildTurnedVictorianFootMesh,
@@ -346,6 +350,19 @@ export function generateDresserAsset(
             style,
           }),
         );
+        if (lod === 0 && carcassBotY >= 0.05) {
+          hardwareParts.push(
+            buildLegFerruleMesh({
+              radiusMeters: 0.0155,
+              heightMeters: Math.min(0.032, carcassBotY * 0.28),
+              x: botX,
+              z: botZ,
+              yBottomMeters: 0,
+              lod: 1,
+              style,
+            }),
+          );
+        }
       }
     }
 
@@ -511,8 +528,9 @@ export function generateDresserAsset(
     mirrorTopY = mirrorBotY + mirrorH;
     const stanchionH = mirrorBotY + mirrorH * 0.72 - (totalH - 0.004);
 
-    // Twin vertical stanchion posts anchored on rear tabletop
+    // Twin vertical stanchion posts anchored on rear tabletop (with finials & tilt swivel knobs at LOD0)
     for (const sx of [-1, 1] as const) {
+      const postX = sx * (mirrorW * 0.5 + 0.017);
       bodyParts.push(
         translateMesh(
           buildExtrudedPanelMesh({
@@ -525,11 +543,39 @@ export function generateDresserAsset(
             style,
             yBottomMeters: totalH - 0.004,
           }),
-          sx * (mirrorW * 0.5 + 0.017),
+          postX,
           0,
           mirrorZ,
         ),
       );
+      if (lod === 0) {
+        hardwareParts.push(
+          translateMesh(
+            buildTurnedKnobMesh({
+              radiusMeters: 0.016,
+              lengthMeters: 0.032,
+              axis: 'y',
+              lod: 1,
+              style,
+            }),
+            postX,
+            totalH - 0.004 + stanchionH,
+            mirrorZ,
+          ),
+          translateMesh(
+            buildTurnedKnobMesh({
+              radiusMeters: 0.013,
+              lengthMeters: 0.018,
+              axis: sx > 0 ? 'x' : '-x',
+              lod: 1,
+              style,
+            }),
+            postX + sx * 0.017,
+            mirrorBotY + mirrorH * 0.5,
+            mirrorZ,
+          ),
+        );
+      }
     }
 
     // Outer mitered wood mirror frame (top, bottom, left, right)
@@ -871,6 +917,29 @@ export function generateDresserAsset(
             boxCenterZ - boxD * 0.5 + boxWall * 0.5,
           ),
         );
+        if (lod === 0 && slideZ > 0.02) {
+          const railH = Math.min(0.016, boxH * 0.28);
+          const railY = faceBotY + boxH * 0.42;
+          for (const sx of [-1, 1] as const) {
+            hardwareParts.push(
+              translateMesh(
+                buildExtrudedPanelMesh({
+                  widthMeters: 0.005,
+                  depthMeters: boxD * 0.9,
+                  thicknessMeters: railH,
+                  shape: 'rectangle',
+                  bevelMeters: 0.001,
+                  lod: 2,
+                  style,
+                  yBottomMeters: railY,
+                }),
+                slot.centerX + sx * (boxW * 0.5 + 0.003),
+                0,
+                boxCenterZ,
+              ),
+            );
+          }
+        }
       }
 
       // Drawer pull hardware (skipped at LOD2 to respect the triangle budget)
@@ -883,52 +952,25 @@ export function generateDresserAsset(
               : 0;
         const pullZ = faceOuterZ + surfaceOffsetZ;
         if (params.handleStyle === 'knob') {
-          const knob = rotateMeshEulerXYZ(
-            buildRevolutionSurfaceMesh({
-              profile: [
-                { y: 0, radius: 0.006 },
-                { y: 0.01, radius: 0.0055 },
-                { y: 0.016, radius: 0.0135 },
-                { y: 0.022, radius: 0.011 },
-              ],
-              radialSegments: 10,
-              capBottom: true,
-              capTop: true,
-            }),
-            Math.PI * 0.5,
-            0,
-            0,
-          );
+          const knob = buildTurnedKnobMesh({
+            radiusMeters: 0.014,
+            lengthMeters: 0.023,
+            axis: 'z',
+            lod: lod === 0 ? 1 : 2,
+            style,
+          });
           hardwareParts.push(translateMesh(knob, slot.centerX, faceCenterY, pullZ - 0.001));
         } else if (params.handleStyle === 'bar') {
           const barW = Math.min(0.18, slot.faceWidthMeters * 0.36);
-          const standoffZ = 0.02;
-          hardwareParts.push(
-            buildStrutMesh({
-              start: [slot.centerX - barW * 0.5, faceCenterY, pullZ + standoffZ],
-              end: [slot.centerX + barW * 0.5, faceCenterY, pullZ + standoffZ],
-              widthMeters: 0.009,
-              isRound: true,
-              lod: 2,
-              style,
-            }),
-            buildStrutMesh({
-              start: [slot.centerX - barW * 0.4, faceCenterY, pullZ - 0.002],
-              end: [slot.centerX - barW * 0.4, faceCenterY, pullZ + standoffZ],
-              widthMeters: 0.008,
-              isRound: true,
-              lod: 2,
-              style,
-            }),
-            buildStrutMesh({
-              start: [slot.centerX + barW * 0.4, faceCenterY, pullZ - 0.002],
-              end: [slot.centerX + barW * 0.4, faceCenterY, pullZ + standoffZ],
-              widthMeters: 0.008,
-              isRound: true,
-              lod: 2,
-              style,
-            }),
-          );
+          const handle = buildArchPullHandleMesh({
+            spanMeters: barW,
+            projectionMeters: 0.021,
+            barRadiusMeters: 0.0048,
+            horizontal: true,
+            lod: lod === 0 ? 1 : 2,
+            style,
+          });
+          hardwareParts.push(translateMesh(handle, slot.centerX, faceCenterY, pullZ - 0.001));
         } else {
           const pullW = Math.min(0.14, slot.faceWidthMeters * 0.32);
           hardwareParts.push(

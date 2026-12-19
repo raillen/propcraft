@@ -28,6 +28,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -655,6 +656,28 @@ export function generateBarrelAsset(
           p.bandWidthMeters,
           rivetCount,
         ),
+      );
+    } else if (recipe.lod === 0 && !isPs1 && !isRetro) {
+      // Coopered hoop overlap lap-joint plate with twin forged rivets on alternating sides
+      const side = i % 2 === 0 ? 1 : -1;
+      const bandR = radiusAtY(yCenter) + effectiveThickness;
+      const rivetR = Math.min(0.0055, p.bandWidthMeters * 0.16);
+      const rivetBase = rotateMeshEulerXYZ(
+        buildDomedButtonMesh({
+          radiusMeters: rivetR,
+          thicknessMeters: Math.max(0.0025, effectiveThickness * 0.6),
+          axis: 'y',
+          lod: 2,
+          style,
+        }),
+        0,
+        0,
+        -side * Math.PI * 0.5,
+      );
+      const rivetOffsetY = p.bandWidthMeters * 0.24;
+      bandParts.push(
+        translateMesh(rivetBase, side * (bandR - 0.0005), yCenter - rivetOffsetY, 0),
+        translateMesh(rivetBase, side * (bandR - 0.0005), yCenter + rivetOffsetY, 0),
       );
     }
 

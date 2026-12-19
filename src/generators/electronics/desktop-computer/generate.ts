@@ -30,6 +30,11 @@ import {
 import { buildBoxPanel, buildUprightPanel } from '../monitor/screen-geometry';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   resolveDesignSlotOverride,
@@ -397,6 +402,20 @@ export function generateDesktopComputerAsset(
               fz,
             ),
           );
+        } else if (lod < 2 && !isPs1) {
+          accentParts.push(
+            translateMesh(
+              buildLevelingGlideMesh({
+                radiusMeters: footDiam * 0.5,
+                heightMeters: footH + 0.002,
+                lod: 1,
+                style,
+              }),
+              fx,
+              0,
+              fz,
+            ),
+          );
         } else {
           accentParts.push(
             translateMesh(
@@ -495,20 +514,25 @@ export function generateDesktopComputerAsset(
         );
       }
 
+      const thumbscrew =
+        lod === 0 && !isPs1
+          ? buildTurnedKnobMesh({
+              radiusMeters: 0.0065,
+              lengthMeters: 0.0085,
+              axis: '-x',
+              fluted: true,
+              lod: 2,
+              style,
+            })
+          : null;
       for (const sy of [-1, 1] as const) {
         for (const sz of [-1, 1] as const) {
+          const ty = caseCenterY + sy * (glassYSpan * 0.5 - 0.018);
+          const tz = mainBodyCenterZ + sz * (glassZSpan * 0.5 - 0.018);
           accentParts.push(
-            buildBoxPanel(
-              0.008,
-              0.012,
-              0.012,
-              -hw - 0.002,
-              caseCenterY + sy * (glassYSpan * 0.5 - 0.018),
-              mainBodyCenterZ + sz * (glassZSpan * 0.5 - 0.018),
-              0,
-              2,
-              style,
-            ),
+            thumbscrew
+              ? translateMesh(thumbscrew, -hw + 0.0005, ty, tz)
+              : buildBoxPanel(0.008, 0.012, 0.012, -hw - 0.002, ty, tz, 0, 2, style),
           );
         }
       }
@@ -1065,7 +1089,22 @@ export function generateDesktopComputerAsset(
       accentParts.push(buildBoxPanel(0.012, 0.012, 0.005, ioX + 0.032, ioY, ioZ, 0, 2, style));
     }
   } else {
-    ledParts.push(buildBoxPanel(0.016, 0.004, 0.016, ioX - 0.018, ioY, ioZ, 0, 2, style));
+    ledParts.push(
+      lod === 0 && !isPs1
+        ? translateMesh(
+            buildDomedButtonMesh({
+              radiusMeters: 0.0085,
+              thicknessMeters: 0.0038,
+              axis: 'y',
+              lod: 2,
+              style,
+            }),
+            ioX - 0.018,
+            ioY - 0.001,
+            ioZ,
+          )
+        : buildBoxPanel(0.016, 0.004, 0.016, ioX - 0.018, ioY, ioZ, 0, 2, style),
+    );
     if (lod < 2) {
       accentParts.push(
         buildBoxPanel(0.012, 0.003, 0.008, ioX + 0.012, ioY, ioZ, 0, 2, style),

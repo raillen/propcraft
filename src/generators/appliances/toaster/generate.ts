@@ -37,6 +37,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
@@ -313,15 +318,22 @@ export function generateToasterAsset(
             lod,
             style,
           })
-        : buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.011 },
-              { y: footH + 0.002, radius: 0.009 },
-            ],
-            radialSegments: lod === 1 ? 6 : 10,
-            capBottom: true,
-            capTop: true,
-          });
+        : lod === 0 && !isPs1
+          ? buildLevelingGlideMesh({
+              radiusMeters: 0.011,
+              heightMeters: footH + 0.002,
+              lod: 2,
+              style,
+            })
+          : buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: 0.011 },
+                { y: footH + 0.002, radius: 0.009 },
+              ],
+              radialSegments: lod === 1 ? 6 : 10,
+              capBottom: true,
+              capTop: true,
+            });
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
         hardwareParts.push(translateMesh(footMesh, sx * fx, 0, sz * fz));
@@ -655,6 +667,22 @@ export function generateToasterAsset(
         hardwareParts.push(
           buildBoxPanel(dialR * 1.6, dialR * 1.6, 0.012, cx, dialY, halfD + 0.006, 0, 2, panelStyle),
         );
+      } else if (lod === 0 && !isPs1) {
+        hardwareParts.push(
+          translateMesh(
+            buildTurnedKnobMesh({
+              radiusMeters: dialR,
+              lengthMeters: 0.014,
+              axis: 'z',
+              fluted: true,
+              lod: 2,
+              style,
+            }),
+            cx,
+            dialY,
+            halfD + 0.001,
+          ),
+        );
       } else {
         hardwareParts.push(
           translateMesh(
@@ -678,7 +706,19 @@ export function generateToasterAsset(
           ),
         );
       }
-      if (lod < 2) {
+      if (lod === 0 && !isPs1) {
+        const indBtn = buildDomedButtonMesh({
+          radiusMeters: 0.005,
+          thicknessMeters: 0.0032,
+          axis: 'z',
+          lod: 2,
+          style,
+        });
+        ledParts.push(
+          translateMesh(indBtn, cx - 0.028, dialY + 0.004, halfD + 0.001),
+          translateMesh(indBtn, cx + 0.028, dialY + 0.004, halfD + 0.001),
+        );
+      } else if (lod < 2) {
         ledParts.push(
           buildBoxPanel(0.012, 0.006, 0.004, cx - 0.028, dialY + 0.004, halfD + 0.003, 0, 2, panelStyle),
           buildBoxPanel(0.012, 0.006, 0.004, cx + 0.028, dialY + 0.004, halfD + 0.003, 0, 2, panelStyle),

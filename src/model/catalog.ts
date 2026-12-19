@@ -494,7 +494,7 @@ export const PROP_CATALOG: readonly PropFamilyCatalogEntry[] = [
     id: WASHING_MACHINE_GENERATOR_ID,
     categoryId: 'appliances',
     name: 'Washing Machine',
-    summary: 'Front-load porthole, top-load agitator, washer-dryer combo, stacked laundry tower, and 1950s retro wringer washer with perforated steel inner drum, sliding detergent drawer, optional pedestal, and articulated door/lid.',
+    summary: 'Front-load porthole, top-load glass lid, washer-dryer combo, stacked laundry tower, commercial coin-op inox, twin-tub semi-automatic, and 1950s retro wringer washer with true hollow cutout face, concave optical glass porthole, EPDM bellows gasket, diamond-perforated stainless drum, 3-compartment detergent drawer, drain filter hatch, and rear plumbing.',
     generatorVersion: WASHING_MACHINE_GENERATOR_VERSION,
     budgetClass: 'medium',
     engines: ['panel', 'bevel', 'revolution', 'assembly', 'motion'],

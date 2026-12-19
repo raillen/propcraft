@@ -131,6 +131,7 @@ import {
   WASHER_MIN_WIDTH_METERS,
   WASHER_SINGLE_MAX_HEIGHT_METERS,
   WASHER_STACKED_MIN_HEIGHT_METERS,
+  WASHER_TWIN_TUB_MIN_WIDTH_METERS,
   type WasherStyle,
 } from '../../model/families/appliances/washing-machine';
 import {
@@ -1875,7 +1876,9 @@ export function repairWashingMachineCandidate(
     candidate['washerStyle'] === 'top-load' ||
     candidate['washerStyle'] === 'washer-dryer-combo' ||
     candidate['washerStyle'] === 'stacked-laundry' ||
-    candidate['washerStyle'] === 'retro-wringer'
+    candidate['washerStyle'] === 'retro-wringer' ||
+    candidate['washerStyle'] === 'commercial-laundromat' ||
+    candidate['washerStyle'] === 'twin-tub'
       ? candidate['washerStyle']
       : 'front-load';
   let width = typeof candidate['widthMeters'] === 'number' ? candidate['widthMeters'] : 0.6;
@@ -1893,6 +1896,16 @@ export function repairWashingMachineCandidate(
   if (depth < WASHER_MIN_DEPTH_METERS && !lockedSet.has('depthMeters')) {
     depth = WASHER_MIN_DEPTH_METERS;
     candidate['depthMeters'] = depth;
+  }
+
+  if (washerStyle === 'twin-tub' && width < WASHER_TWIN_TUB_MIN_WIDTH_METERS) {
+    if (!lockedSet.has('widthMeters')) {
+      width = 0.74;
+      candidate['widthMeters'] = width;
+    } else if (!lockedSet.has('washerStyle')) {
+      washerStyle = 'front-load';
+      candidate['washerStyle'] = washerStyle;
+    }
   }
 
   if (washerStyle === 'stacked-laundry' && height < WASHER_STACKED_MIN_HEIGHT_METERS) {
@@ -1916,7 +1929,8 @@ export function repairWashingMachineCandidate(
   if (
     candidate['hasPedestal'] === true &&
     washerStyle !== 'front-load' &&
-    washerStyle !== 'washer-dryer-combo'
+    washerStyle !== 'washer-dryer-combo' &&
+    washerStyle !== 'commercial-laundromat'
   ) {
     if (!lockedSet.has('hasPedestal')) {
       candidate['hasPedestal'] = false;
@@ -1928,7 +1942,7 @@ export function repairWashingMachineCandidate(
 
   if (
     drawerRatio > 0 &&
-    (washerStyle === 'top-load' || washerStyle === 'retro-wringer')
+    (washerStyle === 'top-load' || washerStyle === 'retro-wringer' || washerStyle === 'twin-tub')
   ) {
     if (!lockedSet.has('drawerOpenRatio')) {
       candidate['drawerOpenRatio'] = 0;

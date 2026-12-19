@@ -7,6 +7,9 @@ import type { ArtisticStyleId, AssetLod, DesignStyleId } from '../src/model/asse
 import {
   WASHING_MACHINE_DEFAULT_PARAMETERS,
   WASHING_MACHINE_PRESETS,
+  type WasherDoorRimStyle,
+  type WasherGlassTint,
+  type WasherPanelLayout,
   type WasherStyle,
   type WashingMachineParameters,
   createDefaultWashingMachineRecipe,
@@ -62,13 +65,15 @@ function assertHealthyWasher(
 }
 
 describe('Prop Family: appliances.washing-machine', () => {
-  it('supports all 5 washer architectures, porthole door swing, detergent drawer extension, and pedestal module', () => {
+  it('supports all 7 washer architectures, porthole glass/drum/gasket assemblies, door swing, detergent drawer, and pedestal', () => {
     const configs: readonly Partial<WashingMachineParameters>[] = [
       { washerStyle: 'front-load', widthMeters: 0.6, depthMeters: 0.6, heightMeters: 0.86 },
       { washerStyle: 'top-load', widthMeters: 0.64, depthMeters: 0.66, heightMeters: 0.98, doorOpenDegrees: 40 },
       { washerStyle: 'washer-dryer-combo', widthMeters: 0.6, depthMeters: 0.56, heightMeters: 0.86 },
       { washerStyle: 'stacked-laundry', widthMeters: 0.64, depthMeters: 0.68, heightMeters: 1.72 },
       { washerStyle: 'retro-wringer', widthMeters: 0.56, depthMeters: 0.56, heightMeters: 0.96 },
+      { washerStyle: 'commercial-laundromat', widthMeters: 0.68, depthMeters: 0.68, heightMeters: 1.04, hasPedestal: true },
+      { washerStyle: 'twin-tub', widthMeters: 0.74, depthMeters: 0.48, heightMeters: 0.88, drawerOpenRatio: 0 },
     ];
 
     const seenStyles = new Set<WasherStyle>();
@@ -79,12 +84,42 @@ describe('Prop Family: appliances.washing-machine', () => {
       }
       assert.ok(
         asset.parts.some((p) => p.partId === 'washer-drum'),
-        'Washer with hasInternalDrum=true must emit perforated drum mesh',
+        `${cfg.washerStyle}: Washer with hasInternalDrum=true must emit perforated drum mesh`,
       );
+      if (cfg.washerStyle !== 'retro-wringer') {
+        const glassPart = asset.parts.find((p) => p.partId === 'washer-glass');
+        assert.ok(
+          glassPart && glassPart.mesh.indices.length > 0,
+          `${cfg.washerStyle}: Must emit real optical glass window/lid mesh`,
+        );
+      }
     }
-    assert.equal(seenStyles.size, 5);
+    assert.equal(seenStyles.size, 7);
 
+    // Front-load must emit rubber gasket, perforated steel drum surface detail, and front-facing concave glass
     const closed = assertHealthyWasher({ doorOpenDegrees: 0, drawerOpenRatio: 0 });
+    const drumPart = closed.parts.find((p) => p.partId === 'washer-drum');
+    const gasketPart = closed.parts.find((p) => p.partId === 'washer-gasket');
+    const glassPart = closed.parts.find((p) => p.partId === 'washer-glass');
+    const ledPart = closed.parts.find((p) => p.partId === 'washer-leds');
+    assert.equal(drumPart?.material.surfaceDetail, 'perforated-drum');
+    assert.equal(gasketPart?.material.surfaceDetail, 'rubber-gasket');
+    assert.equal(ledPart?.material.screenPattern, 'washer-display');
+    assert.ok(glassPart && glassPart.mesh.indices.length >= 60);
+
+    // Verify concave glass normals predominantly face +Z (toward the viewer, not backface-culled!)
+    let positiveZNormalCount = 0;
+    const totalGlassVerts = glassPart.mesh.normals.length / 3;
+    for (let i = 2; i < glassPart.mesh.normals.length; i += 3) {
+      if ((glassPart.mesh.normals[i] ?? 0) > 0.05) {
+        positiveZNormalCount += 1;
+      }
+    }
+    assert.ok(
+      positiveZNormalCount > totalGlassVerts * 0.5,
+      `Concave glass porthole normals must face +Z toward camera (${positiveZNormalCount}/${totalGlassVerts})`,
+    );
+
     const openDoorAndDrawer = assertHealthyWasher({ doorOpenDegrees: 70, drawerOpenRatio: 0.7 });
     assert.ok(
       openDoorAndDrawer.metadata.bounds.max[2] > closed.metadata.bounds.max[2] + 0.14,
@@ -102,8 +137,54 @@ describe('Prop Family: appliances.washing-machine', () => {
     );
   });
 
-  it('validates and generates all 10 official washing-machine presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
-    assert.equal(WASHING_MACHINE_PRESETS.length, 10);
+  it('supports all door rim styles, glass tints, panel layouts, drain filter hatch, and rear plumbing', () => {
+    const rimStyles: readonly WasherDoorRimStyle[] = [
+      'modern-chrome',
+      'smoked-acrylic',
+      'matte-minimal',
+      'riveted-industrial',
+    ];
+    for (const doorRimStyle of rimStyles) {
+      const asset = assertHealthyWasher({ doorRimStyle });
+      assert.ok(asset.parts.some((p) => p.partId === 'washer-glass'));
+    }
+
+    const glassTints: readonly WasherGlassTint[] = ['clear', 'smoked', 'aqua'];
+    const tintHexes = new Set<string>();
+    for (const glassTint of glassTints) {
+      const asset = assertHealthyWasher({ glassTint });
+      const glass = asset.parts.find((p) => p.partId === 'washer-glass');
+      assert.ok(glass);
+      tintHexes.add(glass.material.baseColor);
+    }
+    assert.equal(tintHexes.size, 3, 'Each glassTint option must visibly differentiate glass color');
+
+    const layouts: readonly WasherPanelLayout[] = ['center-dial', 'dial-right', 'full-touch'];
+    for (const panelLayout of layouts) {
+      const asset = assertHealthyWasher({ panelLayout });
+      assert.ok(asset.parts.some((p) => p.partId === 'washer-leds'));
+    }
+
+    const withDetails = assertHealthyWasher({
+      hasDrainFilterHatch: true,
+      hasRearPlumbing: true,
+    });
+    const withoutDetails = assertHealthyWasher({
+      hasDrainFilterHatch: false,
+      hasRearPlumbing: false,
+    });
+    assert.ok(
+      withDetails.metrics.triangleCount > withoutDetails.metrics.triangleCount,
+      'Enabling drain filter hatch & rear plumbing must add real geometry',
+    );
+    assert.ok(
+      withDetails.metadata.bounds.min[2] < withoutDetails.metadata.bounds.min[2] - 0.015,
+      'Rear plumbing hoses & valves must extend cleanly behind rear cabinet wall',
+    );
+  });
+
+  it('validates and generates all 15 official washing-machine presets within medium LOD0 budgets and exports valid GLB 2.0', () => {
+    assert.equal(WASHING_MACHINE_PRESETS.length, 15);
     assert.equal(WASHING_MACHINE_PRESETS[0]?.id, 'base-neutral');
 
     for (const preset of WASHING_MACHINE_PRESETS) {
@@ -136,6 +217,17 @@ describe('Prop Family: appliances.washing-machine', () => {
     assert.ok(d1.hint && d1.hint.length > 5);
     assert.ok((d1.relatedPaths ?? []).includes('parameters.hasInternalDrum'));
 
+    const narrowTwinTub = validateWashingMachineSemantics({
+      ...WASHING_MACHINE_DEFAULT_PARAMETERS,
+      washerStyle: 'twin-tub',
+      widthMeters: 0.56,
+      drawerOpenRatio: 0,
+    });
+    const dTwin = narrowTwinTub.find((d) => d.code === 'WASHER_TWIN_TUB_MIN_WIDTH');
+    assert.ok(dTwin);
+    assert.ok(dTwin.hint && dTwin.hint.length > 5);
+    assert.ok((dTwin.relatedPaths ?? []).includes('parameters.washerStyle'));
+
     const shortStack = validateWashingMachineSemantics({
       ...WASHING_MACHINE_DEFAULT_PARAMETERS,
       washerStyle: 'stacked-laundry',
@@ -159,7 +251,8 @@ describe('Prop Family: appliances.washing-machine', () => {
 
     const badDrawer = validateWashingMachineSemantics({
       ...WASHING_MACHINE_DEFAULT_PARAMETERS,
-      washerStyle: 'retro-wringer',
+      washerStyle: 'twin-tub',
+      widthMeters: 0.72,
       drawerOpenRatio: 0.5,
     });
     assert.ok(badDrawer.some((d) => d.code === 'WASHER_DRAWER_CONFLICT'));

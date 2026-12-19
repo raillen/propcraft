@@ -1388,6 +1388,20 @@ export const FAMILY_ARCHETYPES: Readonly<Record<string, readonly StructuralArche
       description: 'Lavadora retrô esmaltada arredondada com rolos espremedores superiores.',
       parameterSync: { washerStyle: 'retro-wringer', widthMeters: 0.56, depthMeters: 0.56, heightMeters: 0.96, drawerOpenRatio: 0, hasPedestal: false },
     },
+    {
+      id: 'commercial-laundromat',
+      familyId: 'appliances.washing-machine',
+      label: 'Industrial Lavanderia',
+      description: 'Lavadora industrial inox com moedeiro superior, escotilha parafusada e plinto reforçado.',
+      parameterSync: { washerStyle: 'commercial-laundromat', widthMeters: 0.68, depthMeters: 0.72, heightMeters: 1.06, doorRimStyle: 'riveted-industrial', hasPedestal: false },
+    },
+    {
+      id: 'twin-tub',
+      familyId: 'appliances.washing-machine',
+      label: 'Cuba Dupla / Tanquinho',
+      description: 'Semi-automática de cuba dupla com tanque de lavagem, centrífuga lateral e 3 seletores superiores.',
+      parameterSync: { washerStyle: 'twin-tub', widthMeters: 0.76, depthMeters: 0.48, heightMeters: 0.88, drawerOpenRatio: 0, hasPedestal: false },
+    },
   ],
   'appliances.toaster': [
     {

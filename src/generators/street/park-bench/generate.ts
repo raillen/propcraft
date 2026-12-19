@@ -33,6 +33,7 @@ import {
   buildPedestalSupportComponent,
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -373,6 +374,21 @@ function buildSideFrameMesh(
         buildBox(0.068, padH, 0.082, xPos, 0, legFrontZ + footFlare, 0.002, lod, style),
         buildBox(0.068, padH, 0.082, xPos, 0, legRearZ - footFlare * 1.4, 0.002, lod, style),
       );
+      if (lod === 0 && style !== 'retro-ps1') {
+        const boltMesh = buildDomedButtonMesh({
+          radiusMeters: 0.0065,
+          thicknessMeters: 0.005,
+          axis: 'y',
+          lod: 2,
+          style,
+        });
+        for (const padZ of [legFrontZ + footFlare, legRearZ - footFlare * 1.4]) {
+          parts.push(
+            translateMesh(boltMesh, xPos - 0.02, padH - 0.0005, padZ),
+            translateMesh(boltMesh, xPos + 0.02, padH - 0.0005, padZ),
+          );
+        }
+      }
     }
 
     let armMesh: MeshData | null = null;

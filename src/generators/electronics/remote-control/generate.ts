@@ -35,6 +35,10 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   createSteampunkMaterial,
@@ -328,11 +332,37 @@ export function generateRemoteControlAsset(
     } else if (!isStreaming) {
       // Top power pill button + microphone pinhole boss
       localAccentParts.push(
-        buildBoxPanel(0.01, 0.003, 0.007, -halfW * 0.45, t + 0.001, cursorZ, 0, 2, style),
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0044,
+                thicknessMeters: 0.0028,
+                axis: 'y',
+                lod: 2,
+                style,
+              }),
+              -halfW * 0.45,
+              t - 0.0002,
+              cursorZ,
+            )
+          : buildBoxPanel(0.01, 0.003, 0.007, -halfW * 0.45, t + 0.001, cursorZ, 0, 2, style),
       );
       if (lod === 0) {
         localAccentParts.push(
-          buildBoxPanel(0.006, 0.002, 0.006, halfW * 0.42, t + 0.0008, cursorZ, 0, 2, style),
+          !isPs1
+            ? translateMesh(
+                buildDomedButtonMesh({
+                  radiusMeters: 0.0028,
+                  thicknessMeters: 0.002,
+                  axis: 'y',
+                  lod: 2,
+                  style,
+                }),
+                halfW * 0.42,
+                t - 0.0002,
+                cursorZ,
+              )
+            : buildBoxPanel(0.006, 0.002, 0.006, halfW * 0.42, t + 0.0008, cursorZ, 0, 2, style),
         );
       }
       cursorZ += 0.012;
@@ -397,20 +427,33 @@ export function generateRemoteControlAsset(
         if (lod < 2) {
           // Inner center OK puck
           localBodyParts.push(
-            translateMesh(
-              buildRevolutionSurfaceMesh({
-                profile: [
-                  { y: 0, radius: dpadR * 0.44 },
-                  { y: 0.0035, radius: dpadR * 0.4 },
-                ],
-                radialSegments: segs,
-                capBottom: true,
-                capTop: true,
-              }),
-              0,
-              t,
-              dpadZ,
-            ),
+            lod === 0 && !isPs1
+              ? translateMesh(
+                  buildDomedButtonMesh({
+                    radiusMeters: dpadR * 0.44,
+                    thicknessMeters: 0.0038,
+                    axis: 'y',
+                    lod: 2,
+                    style,
+                  }),
+                  0,
+                  t,
+                  dpadZ,
+                )
+              : translateMesh(
+                  buildRevolutionSurfaceMesh({
+                    profile: [
+                      { y: 0, radius: dpadR * 0.44 },
+                      { y: 0.0035, radius: dpadR * 0.4 },
+                    ],
+                    radialSegments: segs,
+                    capBottom: true,
+                    capTop: true,
+                  }),
+                  0,
+                  t,
+                  dpadZ,
+                ),
           );
         }
       }
@@ -561,7 +604,19 @@ export function generateRemoteControlAsset(
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
         dockParts.push(
-          buildBoxPanel(0.008, padH, 0.008, sx * halfW * 0.55, padH * 0.5, sz * halfL * 0.72, 0, 2, style),
+          lod < 2 && !isPs1
+            ? translateMesh(
+                buildLevelingGlideMesh({
+                  radiusMeters: 0.0048,
+                  heightMeters: padH,
+                  lod: 2,
+                  style,
+                }),
+                sx * halfW * 0.55,
+                0,
+                sz * halfL * 0.72,
+              )
+            : buildBoxPanel(0.008, padH, 0.008, sx * halfW * 0.55, padH * 0.5, sz * halfL * 0.72, 0, 2, style),
         );
       }
     }

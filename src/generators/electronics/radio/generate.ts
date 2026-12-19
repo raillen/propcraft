@@ -43,6 +43,10 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -470,6 +474,29 @@ function buildSpeakerUnit(
       ),
     );
 
+    // Four domed driver mounting screws around perimeter ring at LOD0
+    if (lod === 0 && style !== 'retro-ps1') {
+      const screwR = Math.max(0.002, Math.min(0.0032, radius * 0.042));
+      const boltOrbit = radius * 0.92;
+      for (let i = 0; i < 4; i += 1) {
+        const ang = (i * 0.5 + 0.25) * Math.PI;
+        trimParts.push(
+          translateMesh(
+            buildDomedButtonMesh({
+              radiusMeters: screwR,
+              thicknessMeters: 0.0018,
+              axis: 'z',
+              lod: 2,
+              style,
+            }),
+            cx + Math.cos(ang) * boltOrbit,
+            cy + Math.sin(ang) * boltOrbit,
+            zFront + 0.0026,
+          ),
+        );
+      }
+    }
+
     if (grilleStyle === 'slatted') {
       const slatCount = lod === 0 ? 6 : 4;
       for (let i = 0; i < slatCount; i += 1) {
@@ -612,7 +639,19 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
     for (const fx of [-footInsetX, footInsetX] as const) {
       for (const fz of [-footInsetZ, footInsetZ] as const) {
         accentParts.push(
-          buildBoxPanel(0.02, footH + 0.002, 0.02, fx, (footH + 0.002) * 0.5, fz, 0, 2, style),
+          lod === 0 && !isPs1
+            ? translateMesh(
+                buildLevelingGlideMesh({
+                  radiusMeters: 0.011,
+                  heightMeters: footH + 0.002,
+                  lod: 2,
+                  style,
+                }),
+                fx,
+                0,
+                fz,
+              )
+            : buildBoxPanel(0.02, footH + 0.002, 0.02, fx, (footH + 0.002) * 0.5, fz, 0, 2, style),
         );
       }
     }
@@ -1029,7 +1068,21 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
     const tipY = baseAntY + antLen * 0.97;
     const tipZ = baseAntZ - antLen * 0.06;
 
-    accentParts.push(buildBoxPanel(0.012, 0.014, 0.012, baseAntX, baseAntY + 0.004, baseAntZ, 0, 2, style));
+    accentParts.push(
+      lod === 0 && !isPs1
+        ? translateMesh(
+            buildLevelingGlideMesh({
+              radiusMeters: 0.0068,
+              heightMeters: 0.014,
+              lod: 2,
+              style,
+            }),
+            baseAntX,
+            baseAntY - 0.003,
+            baseAntZ,
+          )
+        : buildBoxPanel(0.012, 0.014, 0.012, baseAntX, baseAntY + 0.004, baseAntZ, 0, 2, style),
+    );
 
     if (lod < 2) {
       // Turned swivel knuckle collar at whip antenna root
@@ -1099,7 +1152,25 @@ export function generateRadioAsset(recipe: AssetRecipe<RadioParameters>): AssetR
         }),
       );
       if (lod === 0) {
-        accentParts.push(buildBoxPanel(0.007, 0.007, 0.007, tipX, tipY, tipZ, 0, 2, style));
+        accentParts.push(
+          !isPs1
+            ? translateMesh(
+                buildRevolutionSurfaceMesh({
+                  profile: [
+                    { y: -0.0036, radius: 0.002 },
+                    { y: 0, radius: 0.0044 },
+                    { y: 0.0036, radius: 0.0016 },
+                  ],
+                  radialSegments: 8,
+                  capBottom: true,
+                  capTop: true,
+                }),
+                tipX,
+                tipY,
+                tipZ,
+              )
+            : buildBoxPanel(0.007, 0.007, 0.007, tipX, tipY, tipZ, 0, 2, style),
+        );
       }
     }
   }

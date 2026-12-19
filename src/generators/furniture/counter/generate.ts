@@ -32,6 +32,7 @@ import {
   buildTubeComponent,
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import { buildArchPullHandleMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -131,12 +132,19 @@ function buildFrontJoinerySpan(
   const totalPilasters = bayCount + 1;
   const bayW = Math.max(0.12, (width - pilasterW * totalPilasters) / bayCount);
 
-  // Outer and intermediate architectural pilasters
+  // Outer and intermediate architectural pilasters with base & capital plinth caps at LOD0
   for (let p = 0; p < totalPilasters; p += 1) {
     const px = -width * 0.5 + pilasterW * 0.5 + p * (bayW + pilasterW);
     parts.push(
       buildBox(pilasterW, innerH, 0.014, px, innerBotY, zFace + 0.007, 0.002, lod, style),
     );
+    if (lod === 0) {
+      const capH = 0.018;
+      parts.push(
+        buildBox(pilasterW + 0.01, capH, 0.018, px, innerBotY, zFace + 0.009, 0.002, lod, style),
+        buildBox(pilasterW + 0.01, capH, 0.018, px, innerBotY + innerH - capH, zFace + 0.009, 0.002, lod, style),
+      );
+    }
   }
 
   for (let b = 0; b < bayCount; b += 1) {
@@ -595,12 +603,21 @@ export function generateCounterAsset(
       if (lod < 2) {
         const pullW = Math.min(0.16, drawerFaceW * 0.38);
         const pullY = drawerFaceY + drawerFaceH * 0.55;
-        const pullZ = drawerFaceZ - 0.014;
-        accentParts.push(
-          buildBox(pullW, 0.01, 0.01, dx, pullY - 0.005, pullZ - 0.008, 0.001, 2, style),
-          buildBox(0.01, 0.01, 0.012, dx - pullW * 0.42, pullY - 0.005, pullZ, 0.001, 2, style),
-          buildBox(0.01, 0.01, 0.012, dx + pullW * 0.42, pullY - 0.005, pullZ, 0.001, 2, style),
+        const pullZ = drawerFaceZ - 0.01;
+        const pull = rotateMeshEulerXYZ(
+          buildArchPullHandleMesh({
+            spanMeters: pullW,
+            projectionMeters: 0.02,
+            barRadiusMeters: 0.0048,
+            horizontal: true,
+            lod: lod === 0 ? 1 : 2,
+            style,
+          }),
+          0,
+          Math.PI,
+          0,
         );
+        accentParts.push(translateMesh(pull, dx, pullY, pullZ));
       }
     }
   }
@@ -995,6 +1012,13 @@ export function generateCounterAsset(
             style,
           }),
         );
+        if (lod === 0) {
+          // Machined stainless glass clamp boss on top shelf & shield junction
+          accentParts.push(
+            translateMesh(buildFlangeCollar(0.018, 0.016, 0.016, lod), px, postTopY - 0.006, postZ),
+            translateMesh(buildFlangeCollar(0.016, 0.014, 0.014, lod), px, postTopY - 0.006, shieldTopZ),
+          );
+        }
       }
     }
 

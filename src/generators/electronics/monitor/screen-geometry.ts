@@ -15,6 +15,7 @@ import type {
 } from '../../../model/assets/contract';
 import type { MonitorParameters } from '../../../model/families/electronics/monitor';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildDomedButtonMesh, buildLouverGrilleMesh } from '../../shared/detail-primitives';
 import {
   buildExtrudedPanelMesh,
   buildStrutMesh,
@@ -799,14 +800,53 @@ export function buildFlatDisplayHead(
     );
   }
 
-  // Rear cooling vent ribs at LOD0/1
+  // Rear cooling vent louver grille & VESA mounting bosses at LOD0/1
   if (lod < 2 && style !== 'retro-ps1') {
     const ventW = outerW * 0.42;
-    const ventY = isUltraThin ? -outerH * 0.06 : outerH * 0.28;
-    const ventZ = isUltraThin ? -bladeDepth - backPackDepth * 0.5 : -bladeDepth - backPackDepth;
-    for (let i = 0; i < 4; i += 1) {
+    const ventY = isUltraThin ? -outerH * 0.08 : outerH * 0.25;
+    const ventZ = isUltraThin ? -bladeDepth - backPackDepth : -bladeDepth - backPackDepth;
+    const louver = buildLouverGrilleMesh({
+      widthMeters: ventW,
+      heightMeters: 0.028,
+      depthMeters: 0.003,
+      slatCount: lod === 0 ? 5 : 3,
+      horizontal: true,
+      lod: 2,
+      style,
+    });
+    bodyParts.push(
+      translateMesh(rotateMeshEulerXYZ(louver, 0, Math.PI, 0), 0, ventY, ventZ),
+    );
+    if (lod === 0) {
+      const vesaBoss = rotateMeshEulerXYZ(
+        buildDomedButtonMesh({
+          radiusMeters: 0.0055,
+          thicknessMeters: 0.0032,
+          axis: 'z',
+          lod: 2,
+          style,
+        }),
+        0,
+        Math.PI,
+        0,
+      );
+      const vesaCenterY = isUltraThin ? -outerH * 0.5 + outerH * 0.22 + 0.008 : 0;
+      const vesaHalf = Math.min(0.05, outerW * 0.14, outerH * 0.14);
+      for (const sx of [-1, 1] as const) {
+        for (const sy of [-1, 1] as const) {
+          bodyParts.push(
+            translateMesh(vesaBoss, sx * vesaHalf, vesaCenterY + sy * vesaHalf, ventZ + 0.0005),
+          );
+        }
+      }
+      // 5-way rear OSD tactile joystick nub on lower-right rear corner
       bodyParts.push(
-        buildBoxPanel(ventW, 0.0025, 0.0025, 0, ventY - i * 0.007, ventZ - 0.001, 0, lod, style),
+        translateMesh(
+          vesaBoss,
+          outerW * 0.28,
+          isUltraThin ? -outerH * 0.36 : -outerH * 0.26,
+          ventZ + 0.0005,
+        ),
       );
     }
   }
@@ -1024,6 +1064,28 @@ export function buildCurvedDisplayHead(
       0.014,
     ),
   );
+  if (lod === 0 && style !== 'retro-ps1') {
+    const vesaBoss = rotateMeshEulerXYZ(
+      buildDomedButtonMesh({
+        radiusMeters: 0.0055,
+        thicknessMeters: 0.0032,
+        axis: 'z',
+        lod: 2,
+        style,
+      }),
+      0,
+      Math.PI,
+      0,
+    );
+    const vesaHalf = Math.min(0.05, outerW * 0.11, outerH * 0.14);
+    for (const sx of [-1, 1] as const) {
+      for (const sy of [-1, 1] as const) {
+        bodyParts.push(
+          translateMesh(vesaBoss, sx * vesaHalf, sy * vesaHalf, -bodyThick - hubDepth + 0.0005),
+        );
+      }
+    }
+  }
 
   // Curved bezel perimeter rails sitting strictly in front of radius (r in [radius - bezelLip, radius])
   const screenBotY = screenCenterY - screenH * 0.5;

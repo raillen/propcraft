@@ -25,6 +25,10 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  buildDomedButtonMesh,
+  buildLegFerruleMesh,
+} from '../../shared/detail-primitives';
 import { buildCushionLoftMesh } from '../../shared/loft';
 import {
   isComponentInstanceEnabled,
@@ -648,20 +652,15 @@ export function generateSofaAsset(
           );
           if (lod === 0) {
             hardwareParts.push(
-              translateMesh(
-                buildRevolutionSurfaceMesh({
-                  profile: [
-                    { y: 0, radius: 0.013 },
-                    { y: Math.min(0.024, legH * 0.2), radius: 0.015 },
-                  ],
-                  radialSegments: 8,
-                  capBottom: true,
-                  capTop: true,
-                }),
-                lx + splayX,
-                0,
-                lz + splayZ,
-              ),
+              buildLegFerruleMesh({
+                radiusMeters: 0.0145,
+                heightMeters: Math.min(0.032, legH * 0.24),
+                x: lx + splayX,
+                z: lz + splayZ,
+                yBottomMeters: 0,
+                lod: 1,
+                style,
+              }),
             );
           }
         }
@@ -851,22 +850,13 @@ export function generateSofaAsset(
       if (lod < 2) {
         const tuftCols = bayCount * 2 + 1;
         const tuftRows = 2;
-        const btnSegs = Math.max(6, Math.round(resolveCurveSegments(10, lod, style, 6)));
-        const btnMesh = rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.011 },
-              { y: 0.007, radius: 0.012 },
-              { y: 0.011, radius: 0.005 },
-            ],
-            radialSegments: btnSegs,
-            capBottom: true,
-            capTop: true,
-          }),
-          Math.PI * 0.5,
-          0,
-          0,
-        );
+        const btnMesh = buildDomedButtonMesh({
+          radiusMeters: 0.012,
+          thicknessMeters: 0.011,
+          axis: 'z',
+          lod,
+          style,
+        });
         for (let r = 0; r < tuftRows; r += 1) {
           const ty = seatTopY + backClearH * (0.28 + r * 0.36);
           const colCount = r % 2 === 0 ? tuftCols : tuftCols - 1;

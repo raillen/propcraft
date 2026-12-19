@@ -43,6 +43,7 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -284,12 +285,22 @@ function buildCameraLensCylinder(
   style: ArtisticStyleId,
 ): MeshData {
   const segs = lod === 2 || style === 'retro-ps1' ? 6 : lod === 1 ? 8 : 12;
+  const profile =
+    lod === 0 && style !== 'retro-ps1'
+      ? [
+          { y: 0, radius: radius * 1.06 },
+          { y: protrusion * 0.72, radius: radius * 1.03 },
+          { y: protrusion, radius: radius * 0.9 },
+          { y: protrusion * 0.84, radius: radius * 0.72 },
+          { y: protrusion * 1.08, radius: radius * 0.34 },
+        ]
+      : [
+          { y: 0, radius: radius * 1.05 },
+          { y: protrusion * 0.72, radius: radius * 1.02 },
+          { y: protrusion, radius: radius * 0.86 },
+        ];
   const raw = buildRevolutionSurfaceMesh({
-    profile: [
-      { y: 0, radius: radius * 1.05 },
-      { y: protrusion * 0.72, radius: radius * 1.02 },
-      { y: protrusion, radius: radius * 0.86 },
-    ],
+    profile,
     radialSegments: segs,
     capBottom: true,
     capTop: true,
@@ -438,6 +449,30 @@ function buildRearCameraAssembly(
       buildCameraLensCylinder(cx - 0.0058, cy - 0.006, zBackFace - bumpDepth, 0.005, 0.0016, lod, style),
       buildCameraLensCylinder(cx + 0.0062, cy, zBackFace - bumpDepth, 0.005, 0.0016, lod, style),
     );
+    if (lod === 0 && style !== 'retro-ps1') {
+      // Domed True-Tone LED flash & LiDAR scanner dots
+      for (const fy of [cy + 0.0075, cy - 0.0075] as const) {
+        lensParts.push(
+          translateMesh(
+            rotateMeshEulerXYZ(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0022,
+                thicknessMeters: 0.001,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              0,
+              Math.PI,
+              0,
+            ),
+            cx + 0.0062,
+            fy,
+            zBackFace - bumpDepth,
+          ),
+        );
+      }
+    }
   }
 
   return {
@@ -495,6 +530,27 @@ function buildChargingDockMesh(
       buildBoxPanel(restW * 0.72, 0.007, 0.006, 0, baseH + 0.0035, 0.02, 0, 2, style),
       buildBoxPanel(restW * 0.36, 0.0022, 0.004, 0, baseH * 0.55, baseD * 0.5 - 0.004, 0, 2, style),
     );
+    if (style !== 'retro-ps1') {
+      trimParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildTubularRingMesh({
+              yCenterMeters: 0,
+              majorRadiusMeters: Math.min(0.018, restW * 0.32),
+              tubeRadiusMeters: 0.0012,
+              radialSegments: 12,
+              tubeSegments: 5,
+            }),
+            Math.PI * 0.5 + tiltRad,
+            0,
+            0,
+          ),
+          0,
+          baseH * 0.65 + restH * 0.55 * Math.cos(tiltRad),
+          restCenterZ + restH * 0.55 * Math.sin(tiltRad) + 0.0015,
+        ),
+      );
+    }
   } else if (lod === 1) {
     trimParts.push(
       buildBoxPanel(restW * 0.72, 0.007, 0.006, 0, baseH + 0.0035, 0.02, 0, 2, style),

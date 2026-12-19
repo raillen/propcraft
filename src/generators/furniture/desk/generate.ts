@@ -26,6 +26,10 @@ import {
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
 import {
+  buildArchPullHandleMesh,
+  buildLevelingGlideMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   readComponentParamString,
@@ -285,33 +289,37 @@ function buildDrawerPedestal(opts: PedestalBuildOptions): PedestalBuildResult {
       );
     }
 
-    // Metallic horizontal pull handle on each drawer front
+    // Metallic contoured arch pull handle on each drawer front
     const handleW = Math.min(0.14, frontW * 0.42);
     const handleY = dyBottom + eachDrawerH * 0.55;
-    const handleZ = frontCenterZ + frontT * 0.5 + 0.018;
-    hardwareParts.push(
-      buildStrutMesh({
-        start: [centerX - handleW * 0.5, handleY, handleZ],
-        end: [centerX + handleW * 0.5, handleY, handleZ],
-        widthMeters: 0.011,
-        isRound: true,
-        lod: 2,
-        style,
-      }),
-    );
     if (lod < 2) {
-      for (const hx of [-handleW * 0.42, handleW * 0.42] as const) {
-        hardwareParts.push(
-          buildStrutMesh({
-            start: [centerX + hx, handleY, frontCenterZ + frontT * 0.5],
-            end: [centerX + hx, handleY, handleZ],
-            widthMeters: 0.008,
-            isRound: true,
-            lod: 2,
+      hardwareParts.push(
+        translateMesh(
+          buildArchPullHandleMesh({
+            spanMeters: handleW,
+            projectionMeters: 0.02,
+            barRadiusMeters: 0.005,
+            horizontal: true,
+            lod,
             style,
           }),
-        );
-      }
+          centerX,
+          handleY,
+          frontCenterZ + frontT * 0.5,
+        ),
+      );
+    } else {
+      const handleZ = frontCenterZ + frontT * 0.5 + 0.018;
+      hardwareParts.push(
+        buildStrutMesh({
+          start: [centerX - handleW * 0.5, handleY, handleZ],
+          end: [centerX + handleW * 0.5, handleY, handleZ],
+          widthMeters: 0.011,
+          isRound: true,
+          lod: 2,
+          style,
+        }),
+      );
     }
   }
 
@@ -795,14 +803,11 @@ export function generateDeskAsset(
       for (const gz of glideZOffsets) {
         hardwareParts.push(
           translateMesh(
-            buildRevolutionSurfaceMesh({
-              profile: [
-                { y: 0, radius: 0.022 },
-                { y: 0.01, radius: 0.018 },
-              ],
-              radialSegments: lod === 2 ? 6 : 10,
-              capBottom: true,
-              capTop: true,
+            buildLevelingGlideMesh({
+              radiusMeters: 0.022,
+              heightMeters: 0.01,
+              lod: lod === 0 ? 1 : 2,
+              style,
             }),
             cx,
             0,
@@ -915,13 +920,14 @@ export function generateDeskAsset(
       ),
     );
     if (lod < 2) {
-      for (const bx of [-0.028, 0.028] as const) {
+      const btnOffsets: readonly number[] = lod === 0 ? [-0.036, -0.012, 0.012, 0.036] : [-0.028, 0.028];
+      for (const bx of btnOffsets) {
         hardwareParts.push(
           translateMesh(
             buildExtrudedPanelMesh({
-              widthMeters: 0.016,
-              depthMeters: 0.008,
-              thicknessMeters: 0.01,
+              widthMeters: lod === 0 ? 0.012 : 0.016,
+              depthMeters: 0.007,
+              thicknessMeters: 0.009,
               shape: 'rectangle',
               bevelMeters: 0.001,
               lod: 2,

@@ -458,9 +458,11 @@ export interface PartMaterialSpec {
     | 'space-cosmos'
     | 'steampunk-clockwork'
     | 'pressure-gauge'
+    | 'washer-display'
     | 'solid-color';
   readonly emissiveIntensity?: number;
   readonly opacity?: number;
+  readonly surfaceDetail?: 'perforated-drum' | 'rubber-gasket';
   readonly labelStyle?:
     | 'classic-vintage'
     | 'minimal-modern'

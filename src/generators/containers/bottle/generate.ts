@@ -204,6 +204,16 @@ function evaluateOuterRadius(
     r *= lerp(0.92, 1.0, th);
   }
 
+  // Subtle blown-glass neck collar ring on wine & flask silhouettes
+  if ((profile === 'wine' || profile === 'flask') && m.vesselHeight > 0.1) {
+    const beadHalf = Math.min(0.006, (m.vesselHeight - m.neckStartY) * 0.14);
+    const dist = Math.abs(yClamped - m.neckStartY);
+    if (beadHalf > 0.001 && dist < beadHalf) {
+      const bump = Math.cos((dist / beadHalf) * Math.PI * 0.5);
+      r += bump * bump * Math.min(0.0018, neckR * 0.07);
+    }
+  }
+
   // Mouth lip collar ring (bague) at top of neck
   if (yClamped >= m.lipBandStartY) {
     const tl = (yClamped - m.lipBandStartY) / Math.max(1e-5, m.vesselHeight - m.lipBandStartY);
@@ -376,9 +386,10 @@ function buildCapMesh(
     const screwProfile: RadialProfilePoint[] = [
       { y: yBottom, radius: collarR },
       { y: yBottom + 0.0022, radius: collarR },
-      { y: yBottom + 0.0028, radius: capR * 0.96 },
-      { y: yBottom + 0.0038, radius: capR },
-      { y: yTop - bevel, radius: capR },
+      { y: yBottom + 0.003, radius: capR * 0.94 },
+      { y: yBottom + 0.004, radius: capR * 1.015 },
+      { y: yTop - bevel * 1.4, radius: capR },
+      { y: yTop - bevel * 0.45, radius: Math.max(0.003, capR - bevel * 0.45) },
       { y: yTop, radius: Math.max(0.003, capR - bevel) },
     ];
     return buildRevolutionSurfaceMesh({
@@ -399,14 +410,15 @@ function buildCapMesh(
     const bottomPlugR = Math.max(0.0025, innerMouthRadius * 0.92);
     const neckPlugR = Math.max(bottomPlugR + 0.0004, innerMouthRadius * 1.02);
     const topCorkR = Math.min(outerMouthRadius * 1.04, neckPlugR + 0.0018);
-    const bevel = Math.min(0.0022, protrusion * 0.22);
+    const bevel = Math.min(0.0024, protrusion * 0.24);
 
     const corkProfile: RadialProfilePoint[] = [
       { y: yInsert, radius: bottomPlugR },
       { y: yMouth - 0.001, radius: neckPlugR },
       { y: yMouth + 0.001, radius: topCorkR * 0.97 },
       { y: yTop - bevel, radius: topCorkR },
-      { y: yTop, radius: Math.max(0.003, topCorkR - bevel) },
+      { y: yTop - bevel * 0.35, radius: Math.max(0.003, topCorkR - bevel * 0.45) },
+      { y: yTop, radius: Math.max(0.003, topCorkR - bevel * 1.1) },
     ];
     return buildRevolutionSurfaceMesh({
       profile: corkProfile,

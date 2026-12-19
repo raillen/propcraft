@@ -38,6 +38,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -237,6 +242,27 @@ function buildDriverTransducer(
         zFront + 0.0065,
       ),
     );
+    if (lod === 0 && style !== 'retro-ps1') {
+      const boltR = Math.max(0.002, Math.min(0.0034, radius * 0.045));
+      const boltOrbit = radius * (isTweeter ? 0.92 : 0.96);
+      for (let i = 0; i < 4; i += 1) {
+        const ang = (i * 0.5 + 0.25) * Math.PI;
+        trimParts.push(
+          translateMesh(
+            buildDomedButtonMesh({
+              radiusMeters: boltR,
+              thicknessMeters: 0.0018,
+              axis: 'z',
+              lod: 2,
+              style,
+            }),
+            cx + Math.cos(ang) * boltOrbit,
+            cy + Math.sin(ang) * boltOrbit,
+            zFront + 0.0072,
+          ),
+        );
+      }
+    }
   } else {
     // Lightweight LOD2 trim ring disc
     trimParts.push(
@@ -594,17 +620,29 @@ export function generateSpeakerAsset(
       for (const sx of [-1, 1] as const) {
         for (const sz of [-1, 1] as const) {
           accentParts.push(
-            buildBoxPanel(
-              footW,
-              standH + 0.002,
-              footD,
-              sx * (hw - 0.022),
-              (standH + 0.002) * 0.5,
-              sz * (hd - 0.022),
-              0,
-              2,
-              'retro-ps1',
-            ),
+            lod < 2 && !isPs1
+              ? translateMesh(
+                  buildLevelingGlideMesh({
+                    radiusMeters: 0.012,
+                    heightMeters: standH + 0.002,
+                    lod: 2,
+                    style,
+                  }),
+                  sx * (hw - 0.022),
+                  0,
+                  sz * (hd - 0.022),
+                )
+              : buildBoxPanel(
+                  footW,
+                  standH + 0.002,
+                  footD,
+                  sx * (hw - 0.022),
+                  (standH + 0.002) * 0.5,
+                  sz * (hd - 0.022),
+                  0,
+                  2,
+                  'retro-ps1',
+                ),
           );
         }
       }
@@ -817,25 +855,39 @@ export function generateSpeakerAsset(
         // Twin vintage L-pad attenuator dials on front face
         for (const dy of [0, -0.036] as const) {
           accentParts.push(
-            translateMesh(
-              rotateMeshEulerXYZ(
-                buildRevolutionSurfaceMesh({
-                  profile: [
-                    { y: 0, radius: 0.01 },
-                    { y: 0.01, radius: 0.008 },
-                  ],
-                  radialSegments: 8,
-                  capBottom: true,
-                  capTop: true,
-                }),
-                Math.PI * 0.5,
-                0,
-                0,
-              ),
-              baffleW * 0.24,
-              cabBotY + cabH * 0.52 + dy,
-              driverZ,
-            ),
+            lod === 0 && !isPs1
+              ? translateMesh(
+                  buildTurnedKnobMesh({
+                    radiusMeters: 0.01,
+                    lengthMeters: 0.011,
+                    axis: 'z',
+                    fluted: true,
+                    lod: 2,
+                    style,
+                  }),
+                  baffleW * 0.24,
+                  cabBotY + cabH * 0.52 + dy,
+                  driverZ,
+                )
+              : translateMesh(
+                  rotateMeshEulerXYZ(
+                    buildRevolutionSurfaceMesh({
+                      profile: [
+                        { y: 0, radius: 0.01 },
+                        { y: 0.01, radius: 0.008 },
+                      ],
+                      radialSegments: 8,
+                      capBottom: true,
+                      capTop: true,
+                    }),
+                    Math.PI * 0.5,
+                    0,
+                    0,
+                  ),
+                  baffleW * 0.24,
+                  cabBotY + cabH * 0.52 + dy,
+                  driverZ,
+                ),
           );
         }
       }
@@ -961,7 +1013,21 @@ export function generateSpeakerAsset(
         for (const sx of [-1, 1] as const) {
           for (const sy of [-1, 1] as const) {
             accentParts.push(
-              buildBoxPanel(0.008, 0.008, 0.01, sx * plateW * 0.22, plateCenterY + sy * plateH * 0.18, -hd - 0.007, 0, 2, 'retro-ps1'),
+              lod === 0 && !isPs1
+                ? translateMesh(
+                    buildTurnedKnobMesh({
+                      radiusMeters: 0.0046,
+                      lengthMeters: 0.011,
+                      axis: '-z',
+                      fluted: true,
+                      lod: 2,
+                      style,
+                    }),
+                    sx * plateW * 0.22,
+                    plateCenterY + sy * plateH * 0.18,
+                    -hd - 0.003,
+                  )
+                : buildBoxPanel(0.008, 0.008, 0.01, sx * plateW * 0.22, plateCenterY + sy * plateH * 0.18, -hd - 0.007, 0, 2, 'retro-ps1'),
             );
           }
           if (lod === 0) {

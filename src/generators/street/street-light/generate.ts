@@ -31,6 +31,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -858,6 +859,22 @@ export function generateStreetLightAsset(
         baseParts.push(
           buildBox(boltR * 2, 0.018, boltR * 2, bx, plateH, bz, 0.002, lod, style),
         );
+        if (lod === 0 && style !== 'retro-ps1') {
+          baseParts.push(
+            translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: boltR * 0.78,
+                thicknessMeters: 0.007,
+                axis: 'y',
+                lod: 2,
+                style,
+              }),
+              bx,
+              plateH + 0.0175,
+              bz,
+            ),
+          );
+        }
 
         const gussetAngle = (b / boltCount) * Math.PI * 2;
         const rawGusset = mergeMeshes([
@@ -883,6 +900,27 @@ export function generateStreetLightAsset(
         capTop: true,
       }),
     );
+    // Recessed utility wiring access hatch cover plate with tamper screws at LOD0
+    if (lod === 0 && style !== 'retro-ps1' && baseH >= 0.3) {
+      const hatchW = Math.min(0.11, p.baseRadiusMeters * 0.72);
+      const hatchH = Math.min(0.24, baseH * 0.36);
+      const hatchY = baseH * 0.22;
+      const hatchZ = p.baseRadiusMeters * 0.82;
+      baseParts.push(
+        buildBox(hatchW, hatchH, 0.012, 0, hatchY, hatchZ, 0.002, lod, style),
+      );
+      const screw = buildDomedButtonMesh({
+        radiusMeters: 0.0045,
+        thicknessMeters: 0.003,
+        axis: 'z',
+        lod: 2,
+        style,
+      });
+      baseParts.push(
+        translateMesh(screw, 0, hatchY + hatchH * 0.16, hatchZ + 0.0055),
+        translateMesh(screw, 0, hatchY + hatchH * 0.84, hatchZ + 0.0055),
+      );
+    }
   }
 
   builder.addPart({

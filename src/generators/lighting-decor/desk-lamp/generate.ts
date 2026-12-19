@@ -27,6 +27,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildCableGrommetMesh, buildTurnedKnobMesh } from '../../shared/detail-primitives';
 import {
   buildBankerArchTroughMesh,
   buildLightBulbMesh,
@@ -560,14 +561,13 @@ export function generateDeskLampAsset(
     // Clamping thumbscrew seated solidly on the front lip (+X side, clear of switch and front-mounted gauge)
     hardwareParts.push(
       translateMesh(
-        buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: 0.0095 },
-            { y: 0.015, radius: 0.0095 },
-          ],
-          radialSegments: 8,
-          capBottom: true,
-          capTop: true,
+        buildTurnedKnobMesh({
+          radiusMeters: 0.01,
+          lengthMeters: 0.016,
+          axis: 'y',
+          fluted: true,
+          lod: 2,
+          style,
         }),
         clampW * 0.24,
         0.012,
@@ -600,20 +600,39 @@ export function generateDeskLampAsset(
         : [-baseR * 0.32, baseH * 0.84, baseR * 0.54];
     hardwareParts.push(
       translateMesh(
-        buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: 0.0075 },
-            { y: 0.012, radius: 0.0062 },
-          ],
-          radialSegments: 8,
-          capBottom: true,
-          capTop: true,
+        buildTurnedKnobMesh({
+          radiusMeters: 0.008,
+          lengthMeters: 0.013,
+          axis: 'y',
+          fluted: true,
+          lod: 2,
+          style,
         }),
         switchPos[0],
         switchPos[1],
         switchPos[2],
       ),
     );
+  }
+  // Rear power-cord strain-relief grommet collar at LOD0
+  if (lod === 0 && style !== 'retro-ps1') {
+    const rearZ = isClamp
+      ? clampBlockZ - clampBlockD * 0.48
+      : params.baseShape === 'weighted-square'
+        ? -baseR * 0.91
+        : -baseR * 0.96;
+    const grommet = rotateMeshEulerXYZ(
+      buildCableGrommetMesh({
+        outerRadiusMeters: 0.0085,
+        thicknessMeters: 0.009,
+        lod: 2,
+        style,
+      }),
+      -Math.PI * 0.5,
+      0,
+      0,
+    );
+    hardwareParts.push(translateMesh(grommet, 0, Math.min(0.012, baseH * 0.4), rearZ));
   }
 
   // 2. Stem, Linkage & Head Pivot

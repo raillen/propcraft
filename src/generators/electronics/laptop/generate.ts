@@ -31,6 +31,7 @@ import {
   buildUprightPanel,
 } from '../monitor/screen-geometry';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import { buildDomedButtonMesh, buildLevelingGlideMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -462,23 +463,39 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
   const footInsetZ = Math.max(0.02, halfD - 0.026);
   for (const fx of [-footInsetX, footInsetX] as const) {
     for (const fz of [-footInsetZ, footInsetZ] as const) {
-      accentParts.push(
-        translateMesh(
-          buildExtrudedPanelMesh({
-            shape: lod === 2 ? 'rectangle' : 'round',
-            widthMeters: isRugged ? 0.022 : 0.018,
-            depthMeters: isRugged ? 0.022 : 0.018,
-            thicknessMeters: footH,
-            bevelMeters: 0,
-            lod: 2,
-            style,
-            yBottomMeters: 0,
-          }),
-          fx,
-          0,
-          fz,
-        ),
-      );
+      if (lod < 2 && !isPs1) {
+        accentParts.push(
+          translateMesh(
+            buildLevelingGlideMesh({
+              radiusMeters: isRugged ? 0.011 : 0.009,
+              heightMeters: footH,
+              lod: 2,
+              style,
+            }),
+            fx,
+            0,
+            fz,
+          ),
+        );
+      } else {
+        accentParts.push(
+          translateMesh(
+            buildExtrudedPanelMesh({
+              shape: lod === 2 ? 'rectangle' : 'round',
+              widthMeters: isRugged ? 0.022 : 0.018,
+              depthMeters: isRugged ? 0.022 : 0.018,
+              thicknessMeters: footH,
+              bevelMeters: 0,
+              lod: 2,
+              style,
+              yBottomMeters: 0,
+            }),
+            fx,
+            0,
+            fz,
+          ),
+        );
+      }
     }
   }
 
@@ -740,7 +757,20 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
       const tpX = mainLeftX + cellW * 6.45;
       const tpZ = kbdCenterZ - kbdD * 0.5 + cellD * 2.5 + 2 * rowGap;
       accentParts.push(
-        buildBoxPanel(0.006, 0.0036, 0.006, tpX, keyBaseY + keyHeight + 0.001, tpZ, 0, 2, style),
+        !isPs1
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0036,
+                thicknessMeters: 0.0036,
+                axis: 'y',
+                lod: 2,
+                style,
+              }),
+              tpX,
+              keyBaseY + keyHeight - 0.0004,
+              tpZ,
+            )
+          : buildBoxPanel(0.006, 0.0036, 0.006, tpX, keyBaseY + keyHeight + 0.001, tpZ, 0, 2, style),
       );
     }
 
@@ -997,7 +1027,20 @@ export function generateLaptopAsset(recipe: AssetRecipe<LaptopParameters>): Asse
   if (lod < 2) {
     accentParts.push(
       placeOnHinge(
-        buildBoxPanel(0.01, 0.0045, 0.002, 0, lidH - topBezel * 0.5, lidBezelT + 0.0005, 0, 2, style),
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.003,
+                thicknessMeters: 0.0018,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              0,
+              lidH - topBezel * 0.5,
+              lidBezelT - 0.0002,
+            )
+          : buildBoxPanel(0.01, 0.0045, 0.002, 0, lidH - topBezel * 0.5, lidBezelT + 0.0005, 0, 2, style),
       ),
     );
     if (!isRetro90s) {

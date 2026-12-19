@@ -41,6 +41,10 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildCableGrommetMesh,
+  buildDomedButtonMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   createSteampunkMaterial,
@@ -73,7 +77,7 @@ function createMouseMaterials(recipe: AssetRecipe<MouseParameters>): {
     baseColor: p.shellColor,
     roughness: p.shellMaterial.startsWith('metal-') ? Math.max(0.2, p.roughness * 0.78) : p.roughness,
     metalness: p.shellMaterial.startsWith('metal-') ? 0.82 : 0.0,
-    textureScale: p.textureScale,
+    textureScale: p.textureScale * 1.8,
     wear: p.wearRatio,
     rust: p.shellMaterial.startsWith('metal-') ? p.wearRatio * 0.14 : 0.0,
     colorVariation: p.colorVariation,
@@ -229,17 +233,19 @@ function evaluateMouseSurfacePoint(
   const bodyH = Math.max(0.018, height - yBottom);
   const z = -halfL + v * length;
 
-  let wFactor = 0.24 + 0.76 * Math.pow(Math.sin(Math.PI * (0.06 + 0.88 * v)), isRetro ? 0.55 : 0.78);
-  if (isGaming && v > 0.6) {
-    wFactor *= 1 - 0.1 * ((v - 0.6) / 0.4);
+  const clampedV = Math.max(0, Math.min(1, v));
+  let wFactor =
+    0.16 + 0.84 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.03 + 0.94 * clampedV))), isRetro ? 0.52 : 0.72);
+  if (isGaming && clampedV > 0.6) {
+    wFactor *= 1 - 0.1 * ((clampedV - 0.6) / 0.4);
   }
 
   let hFactor = isRetro
-    ? 0.45 + 0.55 * Math.sin(Math.PI * (0.08 + 0.84 * v))
-    : v < 0.4
-      ? 0.28 + 0.72 * Math.sin((v / 0.4) * Math.PI * 0.5)
-      : 0.26 + 0.74 * Math.cos(((v - 0.4) / 0.6) * Math.PI * 0.5);
-  if (isGaming && v > 0.58) {
+    ? 0.34 + 0.66 * Math.sin(Math.PI * (0.04 + 0.92 * clampedV))
+    : clampedV < 0.42
+      ? 0.12 + 0.88 * Math.pow(Math.max(0, Math.sin((clampedV / 0.42) * Math.PI * 0.5)), 0.78)
+      : 0.09 + 0.91 * Math.pow(Math.max(0, Math.cos(((clampedV - 0.42) / 0.58) * Math.PI * 0.5)), 0.85);
+  if (isGaming && clampedV > 0.58) {
     hFactor *= 0.88;
   }
 
@@ -461,6 +467,27 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
         hl * 0.06,
       ),
     );
+    if (style !== 'retro-ps1') {
+      wheelParts.push(
+        translateMesh(
+          rotateMeshEulerXYZ(
+            buildDomedButtonMesh({
+              radiusMeters: Math.min(0.0042, hw * 0.14),
+              thicknessMeters: 0.0014,
+              axis: 'y',
+              lod: 2,
+              style,
+            }),
+            Math.PI,
+            0,
+            0,
+          ),
+          0,
+          skateH * 0.9,
+          hl * 0.06,
+        ),
+      );
+    }
   }
 
   // 2. Sculpted Loft Main Hull (+ optional ultralight dorsal honeycomb exoskeleton cage)
@@ -670,7 +697,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
       );
     } else {
       ledParts.push(
-        buildBoxPanel(0.0045, 0.002, 0.006, palmCrown.x, palmCrown.y + 0.0004, palmCrown.z, 0, 2, 'retro-ps1'),
+        buildBoxPanel(0.0038, 0.0012, 0.0055, palmCrown.x, palmCrown.y - 0.0002, palmCrown.z, 0, 2, 'retro-ps1'),
       );
     }
   }
@@ -678,9 +705,26 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
   // 7. Connection Mode: Wired Braided Cord or Wireless Front USB Port
   if (params.connectionMode === 'wired') {
     const bootZ = hl - 0.002;
-    const bootY = skateH + 0.006;
+    const bootY = skateH + 0.0042;
     accentParts.push(
-      buildBoxPanel(0.008, 0.007, 0.012, 0, bootY, bootZ + 0.003, 0, 2, 'retro-ps1'),
+      lod < 2 && style !== 'retro-ps1'
+        ? translateMesh(
+            rotateMeshEulerXYZ(
+              buildCableGrommetMesh({
+                outerRadiusMeters: 0.0048,
+                thicknessMeters: 0.012,
+                lod: 2,
+                style,
+              }),
+              Math.PI * 0.5,
+              0,
+              0,
+            ),
+            0,
+            bootY,
+            bootZ - 0.002,
+          )
+        : buildBoxPanel(0.008, 0.007, 0.012, 0, bootY, bootZ + 0.003, 0, 2, 'retro-ps1'),
     );
     if (lod === 2) {
       accentParts.push(
@@ -710,7 +754,7 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
     }
   } else if (lod < 2) {
     accentParts.push(
-      buildBoxPanel(0.01, 0.0045, 0.003, 0, skateH + 0.0055, hl - 0.002, 0, 2, 'retro-ps1'),
+      buildBoxPanel(0.009, 0.0024, 0.0025, 0, skateH + 0.0018, hl - 0.0018, 0, 2, 'retro-ps1'),
     );
   }
 
@@ -862,10 +906,29 @@ export function generateMouseAsset(recipe: AssetRecipe<MouseParameters>): AssetR
     );
     if (lod < 2) {
       // Gold/metal pogo contact pins + dock underglow bar
-      wheelParts.push(
-        buildBoxPanel(0.003, 0.004, 0.003, -0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
-        buildBoxPanel(0.003, 0.004, 0.003, 0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
-      );
+      if (lod === 0 && style !== 'retro-ps1') {
+        for (const px of [-0.006, 0.006] as const) {
+          wheelParts.push(
+            translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: 0.0018,
+                thicknessMeters: 0.0038,
+                axis: 'y',
+                lod: 2,
+                style,
+              }),
+              px,
+              0.001 + cradleDrop + dockH * 0.32,
+              dockZ - dockD * 0.18,
+            ),
+          );
+        }
+      } else {
+        wheelParts.push(
+          buildBoxPanel(0.003, 0.004, 0.003, -0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
+          buildBoxPanel(0.003, 0.004, 0.003, 0.006, 0.001 + cradleDrop + dockH * 0.5, dockZ - dockD * 0.18, 0, 2, 'retro-ps1'),
+        );
+      }
       if (params.isLit) {
         ledParts.push(
           buildBoxPanel(dockW * 0.72, 0.0025, 0.003, dockX, 0.0035, dockZ + dockD * 0.44, 0, 2, 'retro-ps1'),

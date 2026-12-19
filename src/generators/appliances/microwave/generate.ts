@@ -39,6 +39,12 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildLouverGrilleMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
@@ -298,15 +304,22 @@ export function generateMicrowaveAsset(
           lod,
           style,
         })
-      : buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: 0.015 },
-            { y: footH + 0.002, radius: 0.012 },
-          ],
-          radialSegments: footSegs,
-          capBottom: true,
-          capTop: true,
-        });
+      : lod === 0 && !isPs1
+        ? buildLevelingGlideMesh({
+            radiusMeters: 0.015,
+            heightMeters: footH + 0.002,
+            lod: 2,
+            style,
+          })
+        : buildRevolutionSurfaceMesh({
+            profile: [
+              { y: 0, radius: 0.015 },
+              { y: footH + 0.002, radius: 0.012 },
+            ],
+            radialSegments: footSegs,
+            capBottom: true,
+            capTop: true,
+          });
   for (const sx of [-1, 1] as const) {
     for (const sz of [-1, 1] as const) {
       hardwareParts.push(translateMesh(footMesh, sx * fx, 0, sz * fz));
@@ -464,7 +477,29 @@ export function generateMicrowaveAsset(
   }
 
   // Side cooling vent louvers (LOD0/1)
-  if (lod < 2) {
+  if (lod === 0 && !isPs1) {
+    hardwareParts.push(
+      translateMesh(
+        rotateMeshEulerXYZ(
+          buildLouverGrilleMesh({
+            widthMeters: d * 0.45,
+            heightMeters: cabinetH * 0.44,
+            depthMeters: 0.005,
+            slatCount: 5,
+            horizontal: true,
+            lod: 2,
+            style,
+          }),
+          0,
+          -Math.PI * 0.5,
+          0,
+        ),
+        -halfW - 0.0005,
+        cabinetBotY + cabinetH * 0.5,
+        -0.02,
+      ),
+    );
+  } else if (lod < 2) {
     const slatCount = lod === 0 ? 5 : 2;
     for (let s = 0; s < slatCount; s += 1) {
       const sy = cabinetBotY + cabinetH * (0.28 + (s / Math.max(1, slatCount - 1)) * 0.44);
@@ -625,21 +660,31 @@ export function generateMicrowaveAsset(
     // Rotary dial knob(s)
     const knobCount = isRetroDial ? 2 : 1;
     const knobSegs = lod === 2 ? 6 : 12;
-    const knobMesh = rotateMeshEulerXYZ(
-      buildRevolutionSurfaceMesh({
-        profile: [
-          { y: 0, radius: 0.017 },
-          { y: 0.004, radius: 0.017 },
-          { y: 0.018, radius: 0.013 },
-        ],
-        radialSegments: knobSegs,
-        capBottom: true,
-        capTop: true,
-      }),
-      Math.PI * 0.5,
-      0,
-      0,
-    );
+    const knobMesh =
+      lod === 0 && !isPs1
+        ? buildTurnedKnobMesh({
+            radiusMeters: 0.017,
+            lengthMeters: 0.018,
+            axis: 'z',
+            fluted: true,
+            lod: 2,
+            style,
+          })
+        : rotateMeshEulerXYZ(
+            buildRevolutionSurfaceMesh({
+              profile: [
+                { y: 0, radius: 0.017 },
+                { y: 0.004, radius: 0.017 },
+                { y: 0.018, radius: 0.013 },
+              ],
+              radialSegments: knobSegs,
+              capBottom: true,
+              capTop: true,
+            }),
+            Math.PI * 0.5,
+            0,
+            0,
+          );
     for (let k = 0; k < knobCount; k += 1) {
       const ky = cavityBotY + cavityH * (knobCount === 2 ? (k === 0 ? 0.66 : 0.36) : 0.48);
       hardwareParts.push(translateMesh(knobMesh, panelCenterX, ky, frontZ));
@@ -666,6 +711,22 @@ export function generateMicrowaveAsset(
     hardwareParts.push(
       buildBoxPanel(panelColW * 0.72, 0.03, 0.012, panelCenterX, cavityBotY + 0.022, frontZ + 0.004, 0, 2, style),
     );
+    if (lod === 0 && !isPs1) {
+      ledParts.push(
+        translateMesh(
+          buildDomedButtonMesh({
+            radiusMeters: 0.007,
+            thicknessMeters: 0.004,
+            axis: 'z',
+            lod: 2,
+            style,
+          }),
+          panelCenterX,
+          cavityBotY + 0.052,
+          frontZ + 0.001,
+        ),
+      );
+    }
   }
 
   // 5. Articulated Left-Hinged Door with Translucent Window & Handle

@@ -26,6 +26,11 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import {
+  buildArchPullHandleMesh,
+  buildLegFerruleMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   resolveDesignSlotOverride,
@@ -40,7 +45,6 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
-import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
   createSteampunkMaterial,
@@ -393,6 +397,19 @@ export function generateNightstandAsset(
             style,
           }),
         );
+        if (lod === 0 && carcassBotY >= 0.06) {
+          hardwareParts.push(
+            buildLegFerruleMesh({
+              radiusMeters: 0.0125,
+              heightMeters: Math.min(0.032, carcassBotY * 0.25),
+              x: botX,
+              z: botZ,
+              yBottomMeters: 0,
+              lod: 2,
+              style,
+            }),
+          );
+        }
       }
     }
   }
@@ -523,7 +540,7 @@ export function generateNightstandAsset(
     ),
   );
 
-  // 3. Tabletop Slab & Optional Rear Backsplash Gallery Lip & Bedside Charging Grommet
+  // 3. Tabletop Slab, Subtle Under-Top Cove Reveal & Optional Rear Backsplash Gallery Lip
   topParts.push(
     buildExtrudedPanelMesh({
       widthMeters: totalW,
@@ -531,12 +548,26 @@ export function generateNightstandAsset(
       thicknessMeters: topT,
       shape: lod === 2 ? 'rectangle' : designStyle === 'atompunk' ? 'rounded-rectangle' : 'rectangle',
       cornerRadiusMeters: 0.024,
-      bevelMeters: lod === 2 ? 0 : Math.min(0.004, topT * 0.2),
+      bevelMeters: lod === 2 ? 0 : Math.min(0.005, topT * 0.22),
       lod,
       style,
       yBottomMeters: carcassTopY,
     }),
   );
+  if (lod === 0 && topOverhang >= 0.006) {
+    bodyParts.push(
+      buildExtrudedPanelMesh({
+        widthMeters: carcassW + topOverhang * 0.9,
+        depthMeters: carcassD + topOverhang * 0.9,
+        thicknessMeters: 0.009,
+        shape: 'rectangle',
+        bevelMeters: 0.002,
+        lod: 1,
+        style,
+        yBottomMeters: carcassTopY - 0.009,
+      }),
+    );
+  }
   if (params.hasBacksplashLip) {
     topParts.push(
       translateMesh(
@@ -818,6 +849,30 @@ export function generateNightstandAsset(
           boxCenterZ - boxD * 0.5 + boxWall * 0.5,
         ),
       );
+      // Side metallic ball-bearing drawer glides visible when drawer is opened at LOD0
+      if (lod === 0 && slideZ > 0.02) {
+        const railH = Math.min(0.016, boxH * 0.28);
+        const railY = faceBotY + boxH * 0.42;
+        for (const sx of [-1, 1] as const) {
+          hardwareParts.push(
+            translateMesh(
+              buildExtrudedPanelMesh({
+                widthMeters: 0.005,
+                depthMeters: boxD * 0.9,
+                thicknessMeters: railH,
+                shape: 'rectangle',
+                bevelMeters: 0,
+                lod: 2,
+                style,
+                yBottomMeters: railY,
+              }),
+              sx * (boxW * 0.5 + 0.003),
+              0,
+              boxCenterZ,
+            ),
+          );
+        }
+      }
     }
 
     // Drawer pull hardware (skip fine hardware at LOD2 to stay strictly <= 500 tris!)
@@ -830,52 +885,25 @@ export function generateNightstandAsset(
             : 0;
       const pullZ = faceOuterZ + surfaceOffsetZ;
       if (params.handleStyle === 'knob') {
-        const knob = rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.006 },
-              { y: 0.01, radius: 0.0055 },
-              { y: 0.016, radius: 0.0135 },
-              { y: 0.022, radius: 0.011 },
-            ],
-            radialSegments: 10,
-            capBottom: true,
-            capTop: true,
-          }),
-          Math.PI * 0.5,
-          0,
-          0,
-        );
+        const knob = buildTurnedKnobMesh({
+          radiusMeters: 0.014,
+          lengthMeters: 0.023,
+          axis: 'z',
+          lod: 2,
+          style,
+        });
         hardwareParts.push(translateMesh(knob, 0, faceCenterY, pullZ - 0.001));
       } else if (params.handleStyle === 'bar') {
         const barW = Math.min(0.14, faceW * 0.36);
-        const standoffZ = 0.02;
-        hardwareParts.push(
-          buildStrutMesh({
-            start: [-barW * 0.5, faceCenterY, pullZ + standoffZ],
-            end: [barW * 0.5, faceCenterY, pullZ + standoffZ],
-            widthMeters: 0.009,
-            isRound: true,
-            lod: 2,
-            style,
-          }),
-          buildStrutMesh({
-            start: [-barW * 0.4, faceCenterY, pullZ - 0.002],
-            end: [-barW * 0.4, faceCenterY, pullZ + standoffZ],
-            widthMeters: 0.008,
-            isRound: true,
-            lod: 2,
-            style,
-          }),
-          buildStrutMesh({
-            start: [barW * 0.4, faceCenterY, pullZ - 0.002],
-            end: [barW * 0.4, faceCenterY, pullZ + standoffZ],
-            widthMeters: 0.008,
-            isRound: true,
-            lod: 2,
-            style,
-          }),
-        );
+        const handle = buildArchPullHandleMesh({
+          spanMeters: barW,
+          projectionMeters: 0.021,
+          barRadiusMeters: 0.0046,
+          horizontal: true,
+          lod: 2,
+          style,
+        });
+        hardwareParts.push(translateMesh(handle, 0, faceCenterY, pullZ - 0.001));
       } else if (params.handleStyle === 'cup-pull') {
         const cupW = Math.min(0.072, faceW * 0.24);
         hardwareParts.push(

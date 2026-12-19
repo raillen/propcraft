@@ -31,6 +31,7 @@ import {
   buildPerimeterTrimComponent,
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -572,6 +573,27 @@ export function generateCrateAsset(
           buildRectBoxMesh(spanX, cleatW, cleatOut, 0, 0, faceZ, cleatBevel, lod, style),
           buildRectBoxMesh(spanX, cleatW, cleatOut, 0, wallYTop - cleatW, faceZ, cleatBevel, lod, style),
         );
+
+        // Forged domed corner cleat fasteners at LOD0 on front & back timber frames
+        if (lod === 0 && !isPs1 && !isRetro && !isSteampunk) {
+          const boltR = clamp(cleatW * 0.15, 0.0035, 0.006);
+          const boltRaw = buildDomedButtonMesh({
+            radiusMeters: boltR,
+            thicknessMeters: 0.0024,
+            axis: 'z',
+            lod: 2,
+            style,
+          });
+          const boltMesh = sz > 0 ? boltRaw : rotateMeshEulerXYZ(boltRaw, 0, Math.PI, 0);
+          const boltZ = sz * (halfD + cleatOut - 0.0004);
+          for (const sx of [-1, 1] as const) {
+            const bx = sx * (halfW - cleatW * 0.5);
+            cornerMeshes.push(
+              translateMesh(boltMesh, bx, cleatW * 0.5, boltZ),
+              translateMesh(boltMesh, bx, wallYTop - cleatW * 0.5, boltZ),
+            );
+          }
+        }
 
         // Diagonal timber cross-brace flush inside front & back frame rectangle at LOD0 and LOD1 (omitted on Space-Age & Steampunk)
         if (lod < 2 && !isRetro && !isSteampunk && spanX > 0.08 && usableWallH - cleatW * 2 > 0.06) {

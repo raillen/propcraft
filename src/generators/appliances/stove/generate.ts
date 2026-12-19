@@ -39,6 +39,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildLevelingGlideMesh,
+  buildLouverGrilleMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
@@ -302,28 +307,36 @@ export function generateStoveAsset(
           lod,
           style,
         })
-      : buildRevolutionSurfaceMesh({
-          profile:
-            lod === 2
-              ? [
-                  { y: 0, radius: 0.022 },
-                  { y: footH + 0.004, radius: 0.016 },
-                ]
-              : [
-                  { y: 0, radius: 0.022 },
-                  { y: footH * 0.4, radius: 0.02 },
-                  { y: footH + 0.004, radius: 0.016 },
-                ],
-          radialSegments: lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(10, lod, style, 8))),
-          capBottom: true,
-          capTop: true,
-        });
+      : lod === 0 && style !== 'retro-ps1'
+        ? buildLevelingGlideMesh({
+            radiusMeters: 0.024,
+            heightMeters: footH + 0.004,
+            lod: 1,
+            style,
+          })
+        : buildRevolutionSurfaceMesh({
+            profile:
+              lod === 2
+                ? [
+                    { y: 0, radius: 0.022 },
+                    { y: footH + 0.004, radius: 0.016 },
+                  ]
+                : [
+                    { y: 0, radius: 0.022 },
+                    { y: footH * 0.4, radius: 0.02 },
+                    { y: footH + 0.004, radius: 0.016 },
+                  ],
+            radialSegments: lod === 2 ? 6 : Math.max(8, Math.round(resolveCurveSegments(10, lod, style, 8))),
+            capBottom: true,
+            capTop: true,
+          });
   for (const [fx, fz] of footCoords) {
     grateParts.push(translateMesh(footMesh, fx, 0, fz));
   }
 
   // 2. Hollow Carcass (left wall, right wall, rear panel, bottom base, upper control console)
-  const carcassH = h - cooktopDeckT - footH;
+  // Stop side & rear walls cleanly at ovenTopY so they sit beneath the full-width upper control console without coplanar Z-fighting.
+  const lowerCarcassH = Math.max(0.05, ovenTopY - footH);
   // Side walls
   for (const sx of [-1, 1] as const) {
     bodyParts.push(
@@ -331,7 +344,7 @@ export function generateStoveAsset(
         buildExtrudedPanelMesh({
           widthMeters: wallT,
           depthMeters: d,
-          thicknessMeters: carcassH,
+          thicknessMeters: lowerCarcassH,
           shape: 'rectangle',
           bevelMeters: 0.004,
           lod,
@@ -350,7 +363,7 @@ export function generateStoveAsset(
       buildExtrudedPanelMesh({
         widthMeters: ovenInnerW + 0.004,
         depthMeters: wallT,
-        thicknessMeters: carcassH,
+        thicknessMeters: lowerCarcassH,
         shape: 'rectangle',
         bevelMeters: 0.003,
         lod,
@@ -474,7 +487,29 @@ export function generateStoveAsset(
           -halfD + bsD * 0.5,
         ),
       );
-      if (lod < 2) {
+      if (lod === 0 && style !== 'retro-ps1') {
+        grateParts.push(
+          translateMesh(
+            rotateMeshEulerXYZ(
+              buildLouverGrilleMesh({
+                widthMeters: Math.max(0.24, w - 0.14),
+                heightMeters: 0.036,
+                depthMeters: 0.008,
+                slatCount: 4,
+                horizontal: true,
+                lod: 2,
+                style,
+              }),
+              -Math.PI * 0.5,
+              0,
+              0,
+            ),
+            0,
+            h + trimH - 0.002,
+            -halfD + bsD * 0.5,
+          ),
+        );
+      } else if (lod < 2) {
         const slotCount = 4;
         const slotW = (w - 0.14) / slotCount - 0.014;
         for (let i = 0; i < slotCount; i += 1) {
@@ -941,17 +976,27 @@ export function generateStoveAsset(
           { y: 0.024, radius: 0.018 },
           { y: 0.028, radius: 0.015 },
         ];
-  const knobRaw = rotateMeshEulerXYZ(
-    buildRevolutionSurfaceMesh({
-      profile: knobProfile,
-      radialSegments: knobSegs,
-      capBottom: true,
-      capTop: true,
-    }),
-    Math.PI * 0.5,
-    0,
-    0,
-  );
+  const knobRaw =
+    lod === 0 && style !== 'retro-ps1'
+      ? buildTurnedKnobMesh({
+          radiusMeters: 0.021,
+          lengthMeters: 0.027,
+          axis: 'z',
+          fluted: true,
+          lod: 1,
+          style,
+        })
+      : rotateMeshEulerXYZ(
+          buildRevolutionSurfaceMesh({
+            profile: knobProfile,
+            radialSegments: knobSegs,
+            capBottom: true,
+            capTop: true,
+          }),
+          Math.PI * 0.5,
+          0,
+          0,
+        );
   const knobBezelRaw =
     lod === 0
       ? rotateMeshEulerXYZ(

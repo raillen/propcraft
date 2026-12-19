@@ -27,6 +27,10 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  buildArchPullHandleMesh,
+  buildVerticalFrameMesh,
+} from '../../shared/detail-primitives';
 import { buildCushionLoftMesh } from '../../shared/loft';
 import {
   isComponentInstanceEnabled,
@@ -764,7 +768,6 @@ export function generateBedAsset(
 
       for (const sx of [-1, 1] as const) {
         const frontX = sx * (halfW + 0.004);
-        const handleX = sx * (halfW + 0.026);
         for (const dz of drawerZOffsets) {
           frameParts.push(
             translateMesh(
@@ -787,28 +790,22 @@ export function generateBedAsset(
           if (lod < 2) {
             const handleSpan = Math.min(0.18, drawerLen * 0.34);
             const handleY = drawerBaseY + drawerClearH * 0.58;
+            const arch = buildArchPullHandleMesh({
+              spanMeters: handleSpan,
+              projectionMeters: 0.022,
+              barRadiusMeters: 0.0052,
+              horizontal: true,
+              lod,
+              style,
+            });
             hardwareParts.push(
-              buildStrutMesh({
-                start: [handleX, handleY, dz - handleSpan * 0.5],
-                end: [handleX, handleY, dz + handleSpan * 0.5],
-                widthMeters: 0.011,
-                isRound: true,
-                lod: 2,
-                style,
-              }),
+              translateMesh(
+                rotateMeshEulerXYZ(arch, 0, sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0),
+                frontX + sx * 0.008,
+                handleY,
+                dz,
+              ),
             );
-            for (const hz of [dz - handleSpan * 0.42, dz + handleSpan * 0.42] as const) {
-              hardwareParts.push(
-                buildStrutMesh({
-                  start: [frontX + sx * 0.008, handleY, hz],
-                  end: [handleX, handleY, hz],
-                  widthMeters: 0.008,
-                  isRound: true,
-                  lod: 2,
-                  style,
-                }),
-              );
-            }
           }
         }
       }
@@ -885,6 +882,37 @@ export function generateBedAsset(
           headZ,
         ),
       );
+      // Recessed Shaker/wainscoting panel molding on front headboard face at LOD0
+      if (lod === 0 && headSpanH >= 0.34 && innerHeadW >= 0.65) {
+        const panelCount = innerHeadW >= 1.45 ? 3 : 2;
+        const insetMargin = 0.075;
+        const gapX = 0.04;
+        const panelW = (innerHeadW - insetMargin * 2 - gapX * (panelCount - 1)) / panelCount;
+        const panelH = Math.max(0.14, headSpanH - 0.14);
+        const panelCenterY = headBottomY + headSpanH * 0.48;
+        if (panelW >= 0.18) {
+          for (let pi = 0; pi < panelCount; pi += 1) {
+            const px =
+              -innerHeadW * 0.5 + insetMargin + panelW * 0.5 + pi * (panelW + gapX);
+            frameParts.push(
+              translateMesh(
+                buildVerticalFrameMesh({
+                  widthMeters: panelW,
+                  heightMeters: panelH,
+                  borderWidthMeters: 0.026,
+                  depthMeters: 0.008,
+                  bevelMeters: 0.002,
+                  lod: 1,
+                  style,
+                }),
+                px,
+                panelCenterY,
+                headZ + 0.018,
+              ),
+            );
+          }
+        }
+      }
     } else if (params.headboardStyle === 'slatted') {
       // Top rail + vertical spaced slats
       const capH = 0.045;

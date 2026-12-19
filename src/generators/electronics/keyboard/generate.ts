@@ -39,6 +39,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildCableGrommetMesh,
+  buildDomedButtonMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildRivetedCornerBracketsMesh,
@@ -425,21 +430,35 @@ export function generateKeyboardAsset(
           baseBodyThick,
           knobZ,
         ),
-        translateMesh(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.0068 },
-              { y: knobH * 0.78, radius: 0.0068 },
-              { y: knobH, radius: 0.0056 },
-            ],
-            radialSegments: radialSegs,
-            capBottom: true,
-            capTop: true,
-          }),
-          knobX,
-          baseBodyThick + collarH,
-          knobZ,
-        ),
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildTurnedKnobMesh({
+                radiusMeters: 0.007,
+                lengthMeters: knobH,
+                axis: 'y',
+                fluted: true,
+                lod: 2,
+                style,
+              }),
+              knobX,
+              baseBodyThick + collarH,
+              knobZ,
+            )
+          : translateMesh(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: 0.0068 },
+                  { y: knobH * 0.78, radius: 0.0068 },
+                  { y: knobH, radius: 0.0056 },
+                ],
+                radialSegments: radialSegs,
+                capBottom: true,
+                capTop: true,
+              }),
+              knobX,
+              baseBodyThick + collarH,
+              knobZ,
+            ),
       );
       if (lod === 0) {
         deckKeycapParts.push(
@@ -688,7 +707,20 @@ export function generateKeyboardAsset(
           for (let l = 0; l < 3; l += 1) {
             const lx = numStart + (l + 0.8) * numUnitW;
             deckGlowParts.push(
-              buildBoxPanel(0.004, 0.0025, 0.0025, lx, baseBodyThick + 0.0005, rowZ(0), 0, 2, 'retro-ps1'),
+              !isPs1
+                ? translateMesh(
+                    buildDomedButtonMesh({
+                      radiusMeters: 0.0022,
+                      thicknessMeters: 0.0022,
+                      axis: 'y',
+                      lod: 2,
+                      style,
+                    }),
+                    lx,
+                    baseBodyThick - 0.0002,
+                    rowZ(0),
+                  )
+                : buildBoxPanel(0.004, 0.0025, 0.0025, lx, baseBodyThick + 0.0005, rowZ(0), 0, 2, 'retro-ps1'),
             );
           }
 
@@ -801,25 +833,42 @@ export function generateKeyboardAsset(
 
     // USB-C port collar
     accentParts.push(
-      translateMesh(
-        rotateMeshEulerXYZ(
-          buildRevolutionSurfaceMesh({
-            profile: [
-              { y: 0, radius: 0.0045 },
-              { y: 0.012, radius: 0.004 },
-            ],
-            radialSegments: lod === 2 ? 6 : 8,
-            capBottom: true,
-            capTop: true,
-          }),
-          -Math.PI * 0.5,
-          0,
-          0,
-        ),
-        portX,
-        portY,
-        portZ + 0.004,
-      ),
+      lod < 2 && !isPs1
+        ? translateMesh(
+            rotateMeshEulerXYZ(
+              buildCableGrommetMesh({
+                outerRadiusMeters: 0.0052,
+                thicknessMeters: 0.011,
+                lod: 2,
+                style,
+              }),
+              -Math.PI * 0.5,
+              0,
+              0,
+            ),
+            portX,
+            portY,
+            portZ + 0.004,
+          )
+        : translateMesh(
+            rotateMeshEulerXYZ(
+              buildRevolutionSurfaceMesh({
+                profile: [
+                  { y: 0, radius: 0.0045 },
+                  { y: 0.012, radius: 0.004 },
+                ],
+                radialSegments: lod === 2 ? 6 : 8,
+                capBottom: true,
+                capTop: true,
+              }),
+              -Math.PI * 0.5,
+              0,
+              0,
+            ),
+            portX,
+            portY,
+            portZ + 0.004,
+          ),
     );
 
     if (lod < 2) {

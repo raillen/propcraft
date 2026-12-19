@@ -797,7 +797,7 @@ describe('Steampunk (steampunk) Victorian Brass & Clockwork Artistic Style Pipel
   it('ships at least one official steampunk preset for every implemented family and applies each cleanly via agent API', () => {
     const implementedFamilies = PROP_CATALOG.filter((entry) => entry.status === 'implemented');
     assert.equal(implementedFamilies.length, 41);
-    assert.equal(ALL_PRESETS.length, 438);
+    assert.equal(ALL_PRESETS.length, 443);
 
     const agent = createStudioAgent();
     for (const family of implementedFamilies) {

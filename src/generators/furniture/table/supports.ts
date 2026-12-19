@@ -21,6 +21,10 @@ import {
 import type { AssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
 import {
+  buildLegFerruleMesh,
+  buildLevelingGlideMesh,
+} from '../../shared/detail-primitives';
+import {
   buildExtrudedPanelMesh,
   buildHollowContourSkirtMesh,
   buildStrutMesh,
@@ -68,6 +72,14 @@ function buildFootGlide(
   lod: AssetLod,
   style: ArtisticStyleId,
 ): MeshData {
+  if (isRound && lod === 0) {
+    return buildLevelingGlideMesh({
+      radiusMeters: widthMeters * 0.48,
+      heightMeters,
+      lod: 1,
+      style,
+    });
+  }
   return buildExtrudedPanelMesh({
     widthMeters: widthMeters * 0.92,
     depthMeters: widthMeters * 0.92,
@@ -244,6 +256,21 @@ function buildFourLegsBase(ctx: TableBaseBuildContext): void {
         tz,
       );
       hardwareMeshes.push(plate);
+
+      // Subtle brass/steel protective cuff ferrule on round wooden legs at LOD0
+      if (!isRetroFuturist && lod === 0 && isRound && legHeightMeters >= 0.28) {
+        hardwareMeshes.push(
+          buildLegFerruleMesh({
+            radiusMeters: bottomWidth * 0.54,
+            heightMeters: Math.min(0.036, legHeightMeters * 0.06),
+            x: bx,
+            z: bz,
+            yBottomMeters: glideHeight,
+            lod: 1,
+            style,
+          }),
+        );
+      }
     }
   }
 

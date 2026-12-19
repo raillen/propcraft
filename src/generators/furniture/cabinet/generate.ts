@@ -36,6 +36,11 @@ import {
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
 import {
+  buildArchPullHandleMesh,
+  buildDomedButtonMesh,
+  buildLegFerruleMesh,
+} from '../../shared/detail-primitives';
+import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
   readComponentParamString,
@@ -177,11 +182,21 @@ function buildCupPullMesh(
     buildBox(w, 0.006, 0.006, 0, h * 0.35, 0.003, 0.001, lod, style),
     // Hooded cup shell
     buildBox(w * 0.86, h * 0.72, d, 0, -h * 0.36, d * 0.5, 0.004, lod, style),
-    // Side rivet bosses on LOD0
+    // Domed side rivet bosses on LOD0
     ...(lod === 0
       ? [
-          buildBox(0.006, 0.006, 0.005, -w * 0.44, 0.002, 0.0025, 0.001, lod, style),
-          buildBox(0.006, 0.006, 0.005, w * 0.44, 0.002, 0.0025, 0.001, lod, style),
+          translateMesh(
+            buildDomedButtonMesh({ radiusMeters: 0.0036, thicknessMeters: 0.003, axis: 'z', lod: 1, style }),
+            -w * 0.44,
+            0.002,
+            0.001,
+          ),
+          translateMesh(
+            buildDomedButtonMesh({ radiusMeters: 0.0036, thicknessMeters: 0.003, axis: 'z', lod: 1, style }),
+            w * 0.44,
+            0.002,
+            0.001,
+          ),
         ]
       : []),
   ]);
@@ -239,6 +254,23 @@ function buildDoorHandleParts(
   const handleLen = Math.min(0.22, Math.max(0.09, doorFaceH * 0.18));
   const handleBaseY =
     doorFaceBottomY + clamp(doorFaceH * 0.42, 0.06, Math.max(0.06, doorFaceH - handleLen - 0.06));
+  if (lod < 2) {
+    return [
+      translateMesh(
+        buildArchPullHandleMesh({
+          spanMeters: handleLen,
+          projectionMeters: 0.024,
+          barRadiusMeters: 0.0052,
+          horizontal: false,
+          lod,
+          style,
+        }),
+        localHandleX,
+        handleBaseY + handleLen * 0.5,
+        frontFaceZ,
+      ),
+    ];
+  }
   return [
     buildBox(0.012, handleLen, 0.012, localHandleX, handleBaseY, frontFaceZ + 0.022, 0.002, lod, style),
     buildBox(0.01, 0.01, 0.02, localHandleX, handleBaseY + handleLen * 0.14, frontFaceZ + 0.01, 0, lod, style),
@@ -301,6 +333,23 @@ function buildDrawerHandleParts(
   }
 
   const handleW = Math.min(0.18, frontTotalW * 0.32);
+  if (lod < 2) {
+    return [
+      translateMesh(
+        buildArchPullHandleMesh({
+          spanMeters: handleW,
+          projectionMeters: 0.024,
+          barRadiusMeters: 0.0052,
+          horizontal: true,
+          lod,
+          style,
+        }),
+        0,
+        handleY,
+        handleZ,
+      ),
+    ];
+  }
   return [
     buildBox(handleW, 0.012, 0.012, 0, handleY - 0.006, handleZ + 0.022, 0.002, lod, style),
     buildBox(0.01, 0.01, 0.02, -handleW * 0.38, handleY - 0.005, handleZ + 0.01, 0, lod, style),
@@ -527,6 +576,40 @@ export function generateCabinetAsset(
         buildTaperedChromeConeFootMesh({ topPosition: [0, legTopY, legFrontZ], bottomPosition: [0, 0, legBotFrontZ], topRadiusMeters: topR * 0.9, bottomRadiusMeters: botR, lod, style }),
         buildTaperedChromeConeFootMesh({ topPosition: [0, legTopY, legRearZ], bottomPosition: [0, 0, legBotRearZ], topRadiusMeters: topR * 0.9, bottomRadiusMeters: botR, lod, style }),
       );
+    }
+    // Protective brass leg ferrules on tapered wooden feet at LOD0
+    if (lod === 0 && plinthH >= 0.07) {
+      const ferruleH = Math.min(0.03, plinthH * 0.24);
+      const ferruleR = botR * 1.15;
+      const ferrulePositions: [number, number][] = [
+        [-legBotX, legBotFrontZ],
+        [legBotX, legBotFrontZ],
+        [-legBotX, legBotRearZ],
+        [legBotX, legBotRearZ],
+      ];
+      if (p.widthMeters >= 1.5) {
+        ferrulePositions.push([0, legBotFrontZ], [0, legBotRearZ]);
+      }
+      builder.addPart({
+        partId: 'cabinet-leg-ferrules',
+        parentId: 'carcass',
+        label: 'Protective Leg Ferrules',
+        materialSlot: 'hardware',
+        material: hardwareMat,
+        mesh: mergeMeshes(
+          ferrulePositions.map(([fx, fz]) =>
+            buildLegFerruleMesh({
+              radiusMeters: ferruleR,
+              heightMeters: ferruleH,
+              x: fx,
+              z: fz,
+              yBottomMeters: 0,
+              lod: 1,
+              style,
+            }),
+          ),
+        ),
+      });
     }
   } else if (!useRetroConeFeet && !useSteampunkFeet && baseStyle === 'bun-feet') {
     const footX = Math.max(0.06, halfW - t * 1.65);

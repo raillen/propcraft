@@ -52,6 +52,7 @@ import {
   createSteampunkMaterial,
   harmonizeSteampunkMaterial,
 } from '../../shared/steampunk';
+import { buildLevelingGlideMesh, buildLouverGrilleMesh } from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh, buildTubularRingMesh } from '../../shared/revolution';
 import { buildFilletedPolyline, buildSweepTubeMesh } from '../../shared/sweep';
 
@@ -430,14 +431,50 @@ export function generateRefrigeratorAsset(
       buildBox(p.widthMeters - 0.04, Math.max(0.012, footH * 0.7), 0.022, 0, 0.004, bodyFrontZ + 0.004, 0.002, lod, 'realistic-pbr'),
     );
   } else {
-    footParts.push(
-      buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
-      buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyRearZ + footInsetZ, 0.002, lod, style),
-      buildBox(0.055, footH, 0.055, -halfW + footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
-      buildBox(0.055, footH, 0.055, halfW - footInsetX, 0, bodyFrontZ - footInsetZ, 0.002, lod, style),
-      // Lower front ventilation kick grille
-      buildBox(p.widthMeters - 0.03, footH * 0.85, 0.022, 0, 0.004, bodyFrontZ + 0.005, 0.002, lod, style),
-    );
+    const footCoords: readonly [number, number][] = [
+      [-halfW + footInsetX, bodyRearZ + footInsetZ],
+      [halfW - footInsetX, bodyRearZ + footInsetZ],
+      [-halfW + footInsetX, bodyFrontZ - footInsetZ],
+      [halfW - footInsetX, bodyFrontZ - footInsetZ],
+    ];
+    if (lod < 2 && style !== 'retro-ps1') {
+      const glide = buildLevelingGlideMesh({
+        radiusMeters: 0.032,
+        heightMeters: footH,
+        lod: 1,
+        style,
+      });
+      for (const [fx, fz] of footCoords) {
+        footParts.push(translateMesh(glide, fx, 0, fz));
+      }
+    } else {
+      for (const [fx, fz] of footCoords) {
+        footParts.push(buildBox(0.055, footH, 0.055, fx, 0, fz, 0.002, lod, style));
+      }
+    }
+    // Lower front ventilation kick grille
+    if (lod === 0 && style !== 'retro-ps1') {
+      footParts.push(
+        translateMesh(
+          buildLouverGrilleMesh({
+            widthMeters: p.widthMeters - 0.04,
+            heightMeters: Math.max(0.024, footH * 0.85),
+            depthMeters: 0.022,
+            slatCount: 4,
+            horizontal: true,
+            lod: 2,
+            style,
+          }),
+          0,
+          0.004 + Math.max(0.024, footH * 0.85) * 0.5,
+          bodyFrontZ + 0.005,
+        ),
+      );
+    } else {
+      footParts.push(
+        buildBox(p.widthMeters - 0.03, footH * 0.85, 0.022, 0, 0.004, bodyFrontZ + 0.005, 0.002, lod, style),
+      );
+    }
   }
 
   builder.addPart({

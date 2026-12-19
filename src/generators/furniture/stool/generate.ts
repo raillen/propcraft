@@ -28,6 +28,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildLegFerruleMesh, buildTurnedKnobMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -643,19 +644,52 @@ export function generateStoolAsset(
       );
     }
 
-    // Swivel collar ring under seat
+    // Swivel collar ring & pneumatic height adjustment lever under seat
     if (lod < 2) {
       hardwareParts.push(
         buildRevolutionSurfaceMesh({
           profile: [
-            { y: seatBotY - 0.035, radius: colR * 1.45 },
-            { y: seatBotY - 0.014, radius: colR * 1.45 },
+            { y: seatBotY - 0.038, radius: colR * 1.55 },
+            { y: seatBotY - 0.012, radius: colR * 1.48 },
           ],
-          radialSegments: 10,
+          radialSegments: lod === 0 ? 16 : 10,
           capBottom: true,
           capTop: true,
         }),
       );
+      if (lod === 0) {
+        // Pneumatic lift paddle lever + rubber floor trim lip at base edge
+        const leverEndX = Math.min(seatR * 0.92, 0.16);
+        hardwareParts.push(
+          buildStrutMesh({
+            start: [colR * 1.2, seatBotY - 0.024, 0],
+            end: [leverEndX, seatBotY - 0.032, 0],
+            widthMeters: 0.008,
+            isRound: true,
+            lod: 1,
+            style,
+          }),
+          translateMesh(
+            buildTurnedKnobMesh({
+              radiusMeters: 0.012,
+              lengthMeters: 0.026,
+              axis: 'x',
+              lod: 1,
+              style,
+            }),
+            leverEndX - 0.004,
+            seatBotY - 0.032,
+            0,
+          ),
+          buildTubularRingMesh({
+            yCenterMeters: 0.005,
+            majorRadiusMeters: baseR * 0.985,
+            tubeRadiusMeters: 0.005,
+            radialSegments: 22,
+            tubeSegments: 6,
+          }),
+        );
+      }
     }
 
     if (params.hasFootrest) {
@@ -667,7 +701,7 @@ export function generateStoolAsset(
             end: [ringR, footY, 0],
             widthMeters: 0.016,
             isRound: lod < 2,
-            lod: 2,
+            lod: lod === 0 ? 1 : 2,
             style,
           }),
           buildStrutMesh({
@@ -675,7 +709,7 @@ export function generateStoolAsset(
             end: [0, footY, ringR],
             widthMeters: 0.016,
             isRound: lod < 2,
-            lod: 2,
+            lod: lod === 0 ? 1 : 2,
             style,
           }),
         );
@@ -687,9 +721,9 @@ export function generateStoolAsset(
             buildTubularRingMesh({
               yCenterMeters: ry,
               majorRadiusMeters: ringR,
-              tubeRadiusMeters: 0.008,
-              radialSegments: lod === 2 ? 6 : 12,
-              tubeSegments: lod === 2 ? 4 : 5,
+              tubeRadiusMeters: 0.0085,
+              radialSegments: lod === 2 ? 6 : lod === 1 ? 14 : 24,
+              tubeSegments: lod === 2 ? 4 : lod === 1 ? 6 : 8,
             }),
           );
         }
@@ -829,7 +863,7 @@ export function generateStoolAsset(
           params.footrestStyle === 'double-ring' ? [ringY, Math.max(0.06, ringY - 0.032)] : [ringY];
         for (const ry of ringYs) {
           const rt = ry / Math.max(0.08, hubY);
-          const rr = botR + (topR - botR) * rt;
+          const rr = Math.max(0.05, botR + (topR - botR) * rt - 0.006);
           hardwareParts.push(
             buildTubularRingMesh({
               yCenterMeters: ry,
@@ -982,10 +1016,23 @@ export function generateStoolAsset(
           topWidthMeters: 0.036,
           topDepthMeters: 0.036,
           isRound: true,
-          lod: lod === 0 ? 1 : lod,
+          lod,
           style,
         }),
       );
+      if (lod === 0) {
+        hardwareParts.push(
+          buildLegFerruleMesh({
+            radiusMeters: 0.0145,
+            heightMeters: 0.034,
+            x: botPt[0],
+            z: botPt[2],
+            yBottomMeters: 0,
+            lod: 1,
+            style,
+          }),
+        );
+      }
       const rAtFoot = botR + (topR - botR) * footFrac;
       footPts.push([ca * rAtFoot, footY, sa * rAtFoot]);
     }
@@ -1043,6 +1090,7 @@ export function generateStoolAsset(
     for (const [sx, sz] of corners) {
       const topPt: VectorTuple = [sx * halfTopX, seatBotY - 0.006, sz * halfTopZ];
       const botPt: VectorTuple = [sx * halfBotX, 0, sz * halfBotZ];
+      const isRoundLeg = params.seatShape !== 'square' && params.seatShape !== 'saddle';
       frameParts.push(
         buildTaperedPostMesh({
           bottomCenterX: botPt[0],
@@ -1055,11 +1103,24 @@ export function generateStoolAsset(
           bottomDepthMeters: 0.025,
           topWidthMeters: 0.035,
           topDepthMeters: 0.035,
-          isRound: params.seatShape !== 'square' && params.seatShape !== 'saddle',
-          lod: lod === 0 ? 1 : lod,
+          isRound: isRoundLeg,
+          lod,
           style,
         }),
       );
+      if (lod === 0 && isRoundLeg) {
+        hardwareParts.push(
+          buildLegFerruleMesh({
+            radiusMeters: 0.014,
+            heightMeters: 0.032,
+            x: botPt[0],
+            z: botPt[2],
+            yBottomMeters: 0,
+            lod: 1,
+            style,
+          }),
+        );
+      }
       const fx = sx * (halfBotX + (halfTopX - halfBotX) * footFrac);
       const fz = sz * (halfBotZ + (halfTopZ - halfBotZ) * footFrac);
       footPts.push([fx, footY, fz]);
@@ -1070,17 +1131,18 @@ export function generateStoolAsset(
         const ringYs =
           params.footrestStyle === 'double-ring' ? [footY, Math.max(0.06, footY - 0.032)] : [footY];
         for (const ry of ringYs) {
-          const rFrac = ry / Math.max(0.08, seatBotY);
+          const rFrac = ry / Math.max(0.08, seatBotY - 0.006);
           const rx = halfBotX + (halfTopX - halfBotX) * rFrac;
           const rz = halfBotZ + (halfTopZ - halfBotZ) * rFrac;
-          const ringR = Math.hypot(rx, rz);
+          // Inset ring into the inner half of the splayed legs so the tube never clips outside the leg flanks.
+          const ringR = Math.max(0.06, Math.hypot(rx, rz) - 0.0095);
           hardwareParts.push(
             buildTubularRingMesh({
               yCenterMeters: ry,
               majorRadiusMeters: ringR,
               tubeRadiusMeters: 0.008,
-              radialSegments: lod === 2 ? 6 : 12,
-              tubeSegments: lod === 2 ? 4 : 5,
+              radialSegments: lod === 2 ? 6 : lod === 1 ? 14 : 24,
+              tubeSegments: lod === 2 ? 4 : lod === 1 ? 6 : 8,
             }),
           );
         }

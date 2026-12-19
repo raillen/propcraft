@@ -28,6 +28,10 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import {
+  buildDomedButtonMesh,
+  buildLegFerruleMesh,
+} from '../../shared/detail-primitives';
 import { buildCushionLoftMesh } from '../../shared/loft';
 import {
   isComponentInstanceEnabled,
@@ -378,7 +382,10 @@ export function generateArmchairAsset(
     baseColor: params.upholsteryColor,
     roughness: params.upholsteryMaterial === 'leather-grain' ? Math.min(0.55, params.roughness) : params.roughness,
     metalness: 0.0,
-    textureScale: params.textureScale,
+    textureScale:
+      params.upholsteryMaterial === 'fabric-woven'
+        ? params.textureScale * 1.55
+        : params.textureScale,
     wear: params.wearRatio,
     rust: 0.0,
     colorVariation: params.colorVariation,
@@ -421,7 +428,10 @@ export function generateArmchairAsset(
         : params.accentMaterial === 'fantasy-ornate'
           ? 0.88
           : 0.0,
-    textureScale: params.textureScale,
+    textureScale:
+      params.accentMaterial === 'fabric-woven'
+        ? params.textureScale * 1.55
+        : params.textureScale,
     wear: params.wearRatio * 0.6,
     rust: 0.0,
     colorVariation: params.colorVariation * 0.7,
@@ -756,6 +766,19 @@ export function generateArmchairAsset(
             style,
           }),
         );
+        if (lod === 0 && legH >= 0.08) {
+          accentParts.push(
+            buildLegFerruleMesh({
+              radiusMeters: 0.0145,
+              heightMeters: Math.min(0.036, legH * 0.24),
+              x: botX,
+              z: botZ,
+              yBottomMeters: 0,
+              lod: 1,
+              style,
+            }),
+          );
+        }
       }
     }
   }
@@ -1192,7 +1215,7 @@ export function generateArmchairAsset(
                   { y: armDepth * 0.46, radius: rollR },
                   { y: armDepth * 0.5, radius: rollR * 0.92 },
                 ],
-                radialSegments: lod === 2 ? 6 : 12,
+                radialSegments: lod === 2 ? 6 : lod === 1 ? 12 : 18,
                 capBottom: true,
                 capTop: true,
               }),
@@ -1261,15 +1284,12 @@ export function generateArmchairAsset(
     const tuftSpanH = isShell ? Math.max(0.32, backH - seatH + 0.02) : Math.max(0.34, backH - deckTopY);
     const localFrontZ = (isShell ? backThick * 0.85 : backThick) * 0.5 + 0.014;
     const btnMesh = rotateMeshEulerXYZ(
-      buildRevolutionSurfaceMesh({
-        profile: [
-          { y: 0, radius: 0.009 },
-          { y: 0.007, radius: 0.01 },
-          { y: 0.01, radius: 0.004 },
-        ],
-        radialSegments: 6,
-        capBottom: true,
-        capTop: true,
+      buildDomedButtonMesh({
+        radiusMeters: 0.011,
+        thicknessMeters: 0.009,
+        axis: 'y',
+        lod: lod === 0 ? 1 : 2,
+        style,
       }),
       Math.PI * 0.5 - reclineRad,
       0,

@@ -41,6 +41,11 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -381,21 +386,41 @@ export function generateTabletAsset(
     } else if (isDrawing) {
       // Express shortcut key bar (6 keys + circular rotary wheel dial) on wide left rail
       const railX = -outerW * 0.5 + dims.leftBezelMeters * 0.48;
-      const wheelRaw = rotateMeshEulerXYZ(
-        buildRevolutionSurfaceMesh({
-          profile: [
-            { y: 0, radius: 0.011 },
-            { y: 0.0028, radius: 0.01 },
-          ],
-          radialSegments: lod === 0 ? 12 : 8,
-          capBottom: true,
-          capTop: true,
-        }),
-        Math.PI * 0.5,
-        0,
-        0,
+      localAccent.push(
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildTurnedKnobMesh({
+                radiusMeters: 0.011,
+                lengthMeters: 0.0036,
+                axis: 'z',
+                fluted: true,
+                lod: 2,
+                style,
+              }),
+              railX,
+              cy,
+              frontFaceZ,
+            )
+          : translateMesh(
+              rotateMeshEulerXYZ(
+                buildRevolutionSurfaceMesh({
+                  profile: [
+                    { y: 0, radius: 0.011 },
+                    { y: 0.0028, radius: 0.01 },
+                  ],
+                  radialSegments: lod === 0 ? 12 : 8,
+                  capBottom: true,
+                  capTop: true,
+                }),
+                Math.PI * 0.5,
+                0,
+                0,
+              ),
+              railX,
+              cy,
+              frontFaceZ,
+            ),
       );
-      localAccent.push(translateMesh(wheelRaw, railX, cy, frontFaceZ));
       for (const dy of [-0.054, -0.038, -0.024, 0.024, 0.038, 0.054] as const) {
         localAccent.push(
           buildBoxPanel(0.012, 0.0085, 0.002, railX, cy + dy, frontFaceZ + 0.0005, 0, 2, style),
@@ -463,7 +488,25 @@ export function generateTabletAsset(
       if (lod === 0) {
         localAccent.push(
           makeLens(camY - 0.0055, 0.0042),
-          buildBoxPanel(0.003, 0.003, 0.0012, camX + 0.006, camY, -halfT - 0.002, 0, 2, style),
+          !isPs1
+            ? translateMesh(
+                rotateMeshEulerXYZ(
+                  buildDomedButtonMesh({
+                    radiusMeters: 0.002,
+                    thicknessMeters: 0.0012,
+                    axis: 'z',
+                    lod: 2,
+                    style,
+                  }),
+                  0,
+                  Math.PI,
+                  0,
+                ),
+                camX + 0.006,
+                camY,
+                -halfT - 0.002,
+              )
+            : buildBoxPanel(0.003, 0.003, 0.0012, camX + 0.006, camY, -halfT - 0.002, 0, 2, style),
           // Quad-speaker perimeter grilles + USB-C port bezel
           buildBoxPanel(0.0018, 0.022, 0.0022, -outerW * 0.5 - 0.0002, cy + 0.04, 0, 0, 2, style),
           buildBoxPanel(0.0018, 0.022, 0.0022, -outerW * 0.5 - 0.0002, cy - 0.04, 0, 0, 2, style),
@@ -518,7 +561,21 @@ export function generateTabletAsset(
     const padZ = outerH * 0.42;
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
-        accentParts.push(buildBoxPanel(0.012, 0.0022, 0.012, sx * padX, 0.0011, sz * padZ, 0, 2, style));
+        accentParts.push(
+          lod < 2 && !isPs1
+            ? translateMesh(
+                buildLevelingGlideMesh({
+                  radiusMeters: 0.0068,
+                  heightMeters: 0.0024,
+                  lod: 2,
+                  style,
+                }),
+                sx * padX,
+                0,
+                sz * padZ,
+              )
+            : buildBoxPanel(0.012, 0.0022, 0.012, sx * padX, 0.0011, sz * padZ, 0, 2, style),
+        );
       }
     }
   } else {

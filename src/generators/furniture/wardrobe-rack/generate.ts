@@ -97,7 +97,7 @@ function buildCasterAssembly(
       { y: -wheelHalfT, radius: wheelR },
       { y: wheelHalfT, radius: wheelR },
     ],
-    radialSegments: lod === 0 ? 9 : 6,
+    radialSegments: lod === 0 ? 10 : 6,
     capBottom: true,
     capTop: true,
   });
@@ -105,7 +105,7 @@ function buildCasterAssembly(
 
   const yokeTopY = wheelR * 1.95;
   if (lod === 0) {
-    // Twin fork arms shrouding the caster wheel + axle bolt + swivel plate collar
+    // Twin fork arms shrouding the caster wheel + axle bolt + rear lock-brake tab
     for (const sx of [-1, 1] as const) {
       parts.push(
         buildStrutMesh({
@@ -128,6 +128,22 @@ function buildCasterAssembly(
         lod: 2,
         style,
       }),
+      // Caster brake pedal tab extending slightly behind wheel rim
+      translateMesh(
+        buildExtrudedPanelMesh({
+          widthMeters: 0.016,
+          depthMeters: 0.014,
+          thicknessMeters: 0.0035,
+          shape: 'rectangle',
+          bevelMeters: 0,
+          lod: 2,
+          style,
+          yBottomMeters: yokeTopY - 0.008,
+        }),
+        x,
+        0,
+        z - wheelR * 0.88,
+      ),
     );
   } else {
     parts.push(
@@ -618,7 +634,7 @@ export function generateWardrobeRackAsset(
   let secondaryRailY: number | undefined;
   let secondaryRailZ: number | undefined;
 
-  const collarSegs = lod === 0 ? 8 : 6;
+  const collarSegs = lod === 0 ? 10 : 6;
   const addVerticalFlange = (x: number, y: number, z: number): void => {
     if (lod === 0) {
       accentParts.push(translateMesh(buildPipeCollar(tubeR * 1.15, 0.026, collarSegs), x, y, z));
@@ -924,7 +940,7 @@ export function generateWardrobeRackAsset(
               { y: 0.026, radius: tubeR * 1.35 },
               { y: 0.032, radius: tubeR * 0.4 },
             ],
-            radialSegments: 8,
+            radialSegments: 10,
             capBottom: true,
             capTop: true,
           }),

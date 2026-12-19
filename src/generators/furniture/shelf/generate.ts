@@ -36,6 +36,12 @@ import {
   readComponentParamString,
   resolveDesignSlotOverride,
 } from '../../shared/material-resolver';
+import {
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+  buildVerticalFrameMesh,
+} from '../../shared/detail-primitives';
 import { buildExtrudedPanelMesh, buildStrutMesh } from '../../shared/panel';
 import {
   buildTaperedChromeConeFootMesh,
@@ -278,6 +284,56 @@ export function generateShelfAsset(
       material: frameMat,
       mesh: buildBox(uprightT, sideHeight, p.depthMeters, rightX, sideBottomY, 0, bevel, lod, style),
     });
+
+    // Architectural frieze trim & subtle recessed side panel frames at LOD0
+    if (lod === 0 && sideHeight >= 0.45 && p.depthMeters >= 0.22) {
+      const trimMeshes: MeshData[] = [];
+      const friezeH = Math.min(0.036, Math.max(0.018, t * 1.15));
+      const friezeD = Math.min(0.012, t * 0.55);
+      const innerSpanW = Math.max(0.04, p.widthMeters - uprightT * 2);
+      const topShelfY = shelfBottomsY[shelfBottomsY.length - 1] ?? p.heightMeters - t;
+      // Front under-crown frieze rail tucked flush beneath top shelf
+      trimMeshes.push(
+        buildBox(
+          innerSpanW,
+          friezeH,
+          friezeD,
+          0,
+          Math.max(sideBottomY + t, topShelfY - friezeH),
+          halfD - friezeD * 0.5 - 0.002,
+          0.002,
+          lod,
+          style,
+        ),
+      );
+      // Outer side wainscoting trim frames flush with panel edges (protrudes only 3mm)
+      const frameH = sideHeight - 0.12;
+      const frameD = p.depthMeters - 0.08;
+      if (frameH > 0.24 && frameD > 0.14) {
+        const sideFrame = buildVerticalFrameMesh({
+          widthMeters: frameD,
+          heightMeters: frameH,
+          borderWidthMeters: Math.min(0.028, frameD * 0.14),
+          depthMeters: 0.003,
+          bevelMeters: 0.001,
+          lod: 1,
+          style,
+        });
+        const frameY = sideBottomY + sideHeight * 0.5;
+        trimMeshes.push(
+          translateMesh(rotateMeshEulerXYZ(sideFrame, 0, -Math.PI * 0.5, 0), -halfW, frameY, 0),
+          translateMesh(rotateMeshEulerXYZ(sideFrame, 0, Math.PI * 0.5, 0), halfW, frameY, 0),
+        );
+      }
+      builder.addPart({
+        partId: 'shelf-architectural-trim',
+        parentId: null,
+        label: 'Frieze & Side Panel Trim',
+        materialSlot: 'frame',
+        material: frameMat,
+        mesh: mergeMeshes(trimMeshes),
+      });
+    }
 
     if (useRetroFeet) {
       const footTopX = Math.max(0.06, halfW - uprightT * 1.3);
@@ -578,10 +634,23 @@ export function generateShelfAsset(
       frameMeshes.push(buildBox(postSec, postH, postSec, cx, footPadH, postFrontZ, bevel * 0.5, lod, style));
       frameMeshes.push(buildBox(postSec, postH, postSec, cx, footPadH, postRearZ, bevel * 0.5, lod, style));
 
-      // Floor leveling pads at Y=0
+      // Floor leveling pads at Y=0 (chamfered leveling glides at LOD0)
       const padW = postSec * 1.25;
-      hardwareMeshes.push(buildBox(padW, footPadH, padW, cx, 0, postFrontZ, 0, lod, style));
-      hardwareMeshes.push(buildBox(padW, footPadH, padW, cx, 0, postRearZ, 0, lod, style));
+      if (lod === 0) {
+        const glide = buildLevelingGlideMesh({
+          radiusMeters: padW * 0.54,
+          heightMeters: footPadH,
+          lod: 1,
+          style,
+        });
+        hardwareMeshes.push(
+          translateMesh(glide, cx, 0, postFrontZ),
+          translateMesh(glide, cx, 0, postRearZ),
+        );
+      } else {
+        hardwareMeshes.push(buildBox(padW, footPadH, padW, cx, 0, postFrontZ, 0, lod, style));
+        hardwareMeshes.push(buildBox(padW, footPadH, padW, cx, 0, postRearZ, 0, lod, style));
+      }
 
       // Horizontal side tie-bars under every shelf level
       const tieSpanZ = Math.max(0.02, p.depthMeters - postSec * 2);
@@ -623,26 +692,36 @@ export function generateShelfAsset(
       }
     }
 
-    // Corner gusset plates at LOD0
+    // Corner gusset plates with domed bolt heads at LOD0
     if (lod === 0) {
       const gussetS = Math.min(0.055, metrics.verticalGapMeters * 0.3);
       const gussetT = 0.005;
       const yTopUnder = (shelfBottomsY[shelfBottomsY.length - 1] ?? p.heightMeters - t) - gussetS * 0.5;
+      const boltHead = buildDomedButtonMesh({
+        radiusMeters: 0.004,
+        thicknessMeters: 0.003,
+        axis: 'z',
+        lod: 1,
+        style,
+      });
       for (let c = 0; c <= p.columnCount; c += 1) {
         const cx = uprightCentersX[c] ?? 0;
         const dir = c === p.columnCount ? -1 : 1;
+        const gx = cx + dir * (postSec * 0.5 + gussetS * 0.4);
+        const gz = postFrontZ - postSec * 0.25;
         hardwareMeshes.push(
           buildBox(
             gussetS,
             gussetS * 0.65,
             gussetT,
-            cx + dir * (postSec * 0.5 + gussetS * 0.4),
+            gx,
             yTopUnder,
-            postFrontZ - postSec * 0.25,
-            0,
+            gz,
+            0.001,
             lod,
             style,
           ),
+          translateMesh(boltHead, gx, yTopUnder + gussetS * 0.32, gz + gussetT * 0.5),
         );
       }
     }
@@ -838,20 +917,36 @@ export function generateShelfAsset(
     });
   }
 
-  // Shelf support pins at LOD0 on panel style
+  // Turned cylindrical shelf support pins at LOD0 on panel style
   if (p.frameStyle === 'panel' && lod === 0 && p.shelfCount > 2) {
     const pinMeshes: MeshData[] = [];
-    const pinR = 0.004;
-    const pinL = 0.01;
-    const pinZOffsets = [shelfZMin + 0.04, shelfZMax - 0.04];
+    const pinR = 0.0042;
+    const pinL = 0.012;
+    const pinZOffsets = [shelfZMin + 0.045, shelfZMax - 0.045];
+    const leftPin = buildTurnedKnobMesh({
+      radiusMeters: pinR,
+      lengthMeters: pinL,
+      axis: 'x',
+      lod: 1,
+      style,
+    });
+    const rightPin = buildTurnedKnobMesh({
+      radiusMeters: pinR,
+      lengthMeters: pinL,
+      axis: '-x',
+      lod: 1,
+      style,
+    });
     for (let i = 1; i < p.shelfCount - 1; i += 1) {
-      const pinY = (shelfBottomsY[i] ?? 0) - pinR;
+      const pinY = (shelfBottomsY[i] ?? 0) - pinR * 0.85;
       for (let c = 0; c < p.columnCount; c += 1) {
-        const xL = (uprightCentersX[c] ?? -halfW) + uprightT * 0.5 + pinL * 0.45;
-        const xR = (uprightCentersX[c + 1] ?? halfW) - uprightT * 0.5 - pinL * 0.45;
+        const xL = (uprightCentersX[c] ?? -halfW) + uprightT * 0.5;
+        const xR = (uprightCentersX[c + 1] ?? halfW) - uprightT * 0.5;
         for (const pz of pinZOffsets) {
-          pinMeshes.push(buildBox(pinL, pinR * 1.6, pinR * 1.6, xL, pinY, pz, 0, lod, style));
-          pinMeshes.push(buildBox(pinL, pinR * 1.6, pinR * 1.6, xR, pinY, pz, 0, lod, style));
+          pinMeshes.push(
+            translateMesh(leftPin, xL, pinY, pz),
+            translateMesh(rightPin, xR, pinY, pz),
+          );
         }
       }
     }

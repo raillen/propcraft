@@ -32,6 +32,7 @@ import {
 } from '../../components';
 import { createAssemblyBuilder } from '../../shared/assembly';
 import { resolveCurveSegments } from '../../shared/bevel';
+import { buildDomedButtonMesh } from '../../shared/detail-primitives';
 import {
   isComponentInstanceEnabled,
   readComponentParamNumber,
@@ -204,10 +205,32 @@ function buildServiceDoorMesh(
     buildBox(doorW, frameT, frameD, 0, -doorH * 0.5, midZ + frameD * 0.35, 0.001, lod, style),
     buildBox(frameT, doorH - frameT * 2, frameD + Math.abs(edgeZ), -doorW * 0.5 + frameT * 0.5, -doorH * 0.5 + frameT, edgeZ * 0.5 + frameD * 0.3, 0.001, lod, style),
     buildBox(frameT, doorH - frameT * 2, frameD + Math.abs(edgeZ), doorW * 0.5 - frameT * 0.5, -doorH * 0.5 + frameT, edgeZ * 0.5 + frameD * 0.3, 0.001, lod, style),
-    // Two barrel hinges flush on left jamb
-    buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
-    buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, -doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
   ];
+  // Two barrel hinges flush on left jamb
+  if (lod === 0 && style !== 'retro-ps1') {
+    const barrel = buildRevolutionSurfaceMesh({
+      profile: [
+        { y: 0, radius: 0.0052 },
+        { y: hingeH * 0.12, radius: 0.0062 },
+        { y: hingeH * 0.88, radius: 0.0062 },
+        { y: hingeH, radius: 0.0052 },
+      ],
+      radialSegments: 8,
+      capBottom: true,
+      capTop: true,
+    });
+    const hx = -doorW * 0.5 + frameT * 0.35;
+    const hz = edgeZ + frameD * 0.55;
+    parts.push(
+      translateMesh(barrel, hx, doorH * 0.24 - hingeH * 0.5, hz),
+      translateMesh(barrel, hx, -doorH * 0.24 - hingeH * 0.5, hz),
+    );
+  } else {
+    parts.push(
+      buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
+      buildBox(0.009, hingeH, 0.012, -doorW * 0.5 + frameT * 0.35, -doorH * 0.24 - hingeH * 0.5, edgeZ + frameD * 0.45, 0.002, lod, style),
+    );
+  }
   // Triangle utility lock escutcheon on right chord face
   const lockX = doorW * 0.3;
   const lockZ =
@@ -405,12 +428,32 @@ export function generateStreetBinAsset(
       { y: bodyTopY, radius: innerR },
     ];
 
-    const basePlinthMesh = buildRevolutionSurfaceMesh({
-      profile: baseProfile,
-      radialSegments: radialSegs,
-      capBottom: true,
-      capTop: false,
-    });
+    const plinthParts: MeshData[] = [
+      buildRevolutionSurfaceMesh({
+        profile: baseProfile,
+        radialSegments: radialSegs,
+        capBottom: true,
+        capTop: false,
+      }),
+    ];
+    if (lod === 0 && style !== 'retro-ps1') {
+      const anchorBolt = buildDomedButtonMesh({
+        radiusMeters: 0.007,
+        thicknessMeters: 0.005,
+        axis: 'y',
+        lod: 2,
+        style,
+      });
+      const boltOrbit = outerR * 0.99;
+      const boltY = plinthH * 0.72;
+      for (let b = 0; b < 4; b += 1) {
+        const theta = (b / 4) * Math.PI * 2 + Math.PI * 0.25;
+        plinthParts.push(
+          translateMesh(anchorBolt, Math.cos(theta) * boltOrbit, boltY, -Math.sin(theta) * boltOrbit),
+        );
+      }
+    }
+    const basePlinthMesh = mergeMeshes(plinthParts);
 
     const shellParts: MeshData[] = [
       ...(useSlatted ? [] : [basePlinthMesh]),

@@ -37,6 +37,12 @@ import {
   createRetroFuturistMaterial,
   harmonizeRetroFuturistMaterial,
 } from '../../shared/retro-futurist';
+import {
+  buildCableGrommetMesh,
+  buildDomedButtonMesh,
+  buildLevelingGlideMesh,
+  buildTurnedKnobMesh,
+} from '../../shared/detail-primitives';
 import { buildRevolutionSurfaceMesh } from '../../shared/revolution';
 import {
   buildEdisonFilamentTubeMesh,
@@ -199,15 +205,29 @@ function buildAntennaAssembly(
   // Swivel knuckle base collar
   if (lod < 2) {
     parts.push(
-      buildRevolutionSurfaceMesh({
-        profile: [
-          { y: -0.002, radius: 0.007 },
-          { y: 0.012, radius: 0.0062 },
-        ],
-        radialSegments: segs,
-        capBottom: true,
-        capTop: true,
-      }),
+      lod === 0 && style !== 'retro-ps1'
+        ? translateMesh(
+            buildTurnedKnobMesh({
+              radiusMeters: 0.0072,
+              lengthMeters: 0.013,
+              axis: 'y',
+              fluted: true,
+              lod: 2,
+              style,
+            }),
+            0,
+            -0.002,
+            0,
+          )
+        : buildRevolutionSurfaceMesh({
+            profile: [
+              { y: -0.002, radius: 0.007 },
+              { y: 0.012, radius: 0.0062 },
+            ],
+            radialSegments: segs,
+            capBottom: true,
+            capTop: true,
+          }),
     );
   }
 
@@ -355,25 +375,42 @@ export function generateRouterAsset(
       }
       if (lod === 0) {
         accentParts.push(
-          translateMesh(
-            rotateMeshEulerXYZ(
-              buildRevolutionSurfaceMesh({
-                profile: [
-                  { y: 0, radius: 0.005 },
-                  { y: 0.004, radius: 0.0045 },
-                ],
-                radialSegments: 8,
-                capBottom: true,
-                capTop: true,
-              }),
-              Math.PI * 0.5,
-              0,
-              0,
-            ),
-            0,
-            0.02 + Math.min(4, params.portCount) * 0.016 + 0.004,
-            -rx * 0.99,
-          ),
+          !isPs1
+            ? translateMesh(
+                rotateMeshEulerXYZ(
+                  buildCableGrommetMesh({
+                    outerRadiusMeters: 0.0054,
+                    thicknessMeters: 0.0045,
+                    lod: 2,
+                    style,
+                  }),
+                  -Math.PI * 0.5,
+                  0,
+                  0,
+                ),
+                0,
+                0.02 + Math.min(4, params.portCount) * 0.016 + 0.004,
+                -rx * 0.99,
+              )
+            : translateMesh(
+                rotateMeshEulerXYZ(
+                  buildRevolutionSurfaceMesh({
+                    profile: [
+                      { y: 0, radius: 0.005 },
+                      { y: 0.004, radius: 0.0045 },
+                    ],
+                    radialSegments: 8,
+                    capBottom: true,
+                    capTop: true,
+                  }),
+                  Math.PI * 0.5,
+                  0,
+                  0,
+                ),
+                0,
+                0.02 + Math.min(4, params.portCount) * 0.016 + 0.004,
+                -rx * 0.99,
+              ),
         );
       }
     } else {
@@ -487,17 +524,30 @@ export function generateRouterAsset(
     const ledCount = lod === 0 ? 5 : 2;
     for (let i = 0; i < ledCount; i += 1) {
       ledParts.push(
-        buildBoxPanel(
-          stripW * 0.65,
-          0.0045,
-          0.0025,
-          0,
-          0.032 + i * (h * 0.12),
-          halfD + 0.0022,
-          0,
-          2,
-          style,
-        ),
+        lod === 0 && !isPs1
+          ? translateMesh(
+              buildDomedButtonMesh({
+                radiusMeters: Math.min(0.0032, stripW * 0.28),
+                thicknessMeters: 0.0024,
+                axis: 'z',
+                lod: 2,
+                style,
+              }),
+              0,
+              0.032 + i * (h * 0.12),
+              halfD + 0.0018,
+            )
+          : buildBoxPanel(
+              stripW * 0.65,
+              0.0045,
+              0.0025,
+              0,
+              0.032 + i * (h * 0.12),
+              halfD + 0.0022,
+              0,
+              2,
+              style,
+            ),
       );
     }
     if (lod < 2) {
@@ -546,7 +596,21 @@ export function generateRouterAsset(
     const fz = halfD * 0.68;
     for (const sx of [-1, 1] as const) {
       for (const sz of [-1, 1] as const) {
-        accentParts.push(buildBoxPanel(0.016, footH, 0.016, sx * fx, footH * 0.5, sz * fz, 0, 2, style));
+        accentParts.push(
+          lod < 2 && !isPs1
+            ? translateMesh(
+                buildLevelingGlideMesh({
+                  radiusMeters: 0.009,
+                  heightMeters: footH,
+                  lod: 2,
+                  style,
+                }),
+                sx * fx,
+                0,
+                sz * fz,
+              )
+            : buildBoxPanel(0.016, footH, 0.016, sx * fx, footH * 0.5, sz * fz, 0, 2, style),
+        );
       }
     }
 
@@ -592,25 +656,42 @@ export function generateRouterAsset(
       );
       if (lod === 0) {
         accentParts.push(
-          translateMesh(
-            rotateMeshEulerXYZ(
-              buildRevolutionSurfaceMesh({
-                profile: [
-                  { y: 0, radius: 0.0052 },
-                  { y: 0.005, radius: 0.0046 },
-                ],
-                radialSegments: 8,
-                capBottom: true,
-                capTop: true,
-              }),
-              Math.PI * 0.5,
-              0,
-              0,
-            ),
-            halfW * 0.68,
-            bodyBotY + lowerT * 0.65,
-            -halfD * 0.94,
-          ),
+          !isPs1
+            ? translateMesh(
+                rotateMeshEulerXYZ(
+                  buildCableGrommetMesh({
+                    outerRadiusMeters: 0.0054,
+                    thicknessMeters: 0.005,
+                    lod: 2,
+                    style,
+                  }),
+                  -Math.PI * 0.5,
+                  0,
+                  0,
+                ),
+                halfW * 0.68,
+                bodyBotY + lowerT * 0.65,
+                -halfD * 0.94,
+              )
+            : translateMesh(
+                rotateMeshEulerXYZ(
+                  buildRevolutionSurfaceMesh({
+                    profile: [
+                      { y: 0, radius: 0.0052 },
+                      { y: 0.005, radius: 0.0046 },
+                    ],
+                    radialSegments: 8,
+                    capBottom: true,
+                    capTop: true,
+                  }),
+                  Math.PI * 0.5,
+                  0,
+                  0,
+                ),
+                halfW * 0.68,
+                bodyBotY + lowerT * 0.65,
+                -halfD * 0.94,
+              ),
         );
       }
     }
